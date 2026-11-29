@@ -146,8 +146,9 @@ const STUDENT_IMPORT_COLUMNS: ImportColumnDef[] = [
       }
       return { ok: true, value: clean.replace(/\s+/g, "") };
     },
+    required: true,
     validate: (val) => {
-      if (!val) return null;
+      if (!val) return "Parent phone is required";
       if (!/^\d{10}$/.test(String(val))) return `Phone must be 10 digits`;
       return null;
     },

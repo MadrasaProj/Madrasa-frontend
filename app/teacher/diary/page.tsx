@@ -400,9 +400,16 @@ export default function TeacherDiaryPage() {
     finally { setDeletingId(null); }
   };
 
-  const filteredStudents = students.filter(
-    (s) => s.name.toLowerCase().includes(studentSearch.toLowerCase()),
-  );
+  const filteredStudents = students.filter((s) => {
+    const q = studentSearch.toLowerCase().trim();
+    if (!q) return true;
+    const digits = q.replace(/\D/g, "");
+    return (
+      s.name.toLowerCase().includes(q) ||
+      (s.adno && s.adno.toLowerCase().includes(q)) ||
+      (s.parentPhone && (s.parentPhone.toLowerCase().includes(q) || (digits.length >= 4 && s.parentPhone.replace(/\D/g, "").includes(digits))))
+    );
+  });
 
   useEffect(() => {
     if ((step === 2 || editingEntry) && editorRef.current && content) {
