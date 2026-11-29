@@ -66,6 +66,13 @@ import CommissionsDashboard from "../app/admin/crm/commissions";
 import RenewalsDashboard from "../app/admin/crm/renewals";
 import DistrictsPage from "../app/admin/crm/districts";
 import ExpensesPage from "../app/admin/crm/expenses";
+
+// ── CRM-AI (Beta) Standalone Facility ──────────────────────────────────────────
+import CrmAiIndexPage from "../app/admin/crm-ai/page";
+import CrmAiLeadsPage from "../app/admin/crm-ai/leads";
+import CrmAiWhatsAppPage from "../app/admin/crm-ai/whatsapp";
+import CrmAiCampaignsPage from "../app/admin/crm-ai/campaigns";
+import CrmAiUnansweredPage from "../app/admin/crm-ai/unanswered";
 // ClassReportPage is role-agnostic; teacher route reuses the same component
 const TeacherClassReportPage = AdminClassReportPage;
 
@@ -231,6 +238,13 @@ export default function App() {
         <Route path="/admin/crm/renewals" element={<RenewalsDashboard />} />
         <Route path="/admin/crm/districts" element={<DistrictsPage />} />
         <Route path="/admin/crm/expenses" element={<ExpensesPage />} />
+
+        {/* CRM-AI (Beta) Standalone Facility */}
+        <Route path="/admin/crm-ai" element={<CrmAiIndexPage />} />
+        <Route path="/admin/crm-ai/leads" element={<CrmAiLeadsPage />} />
+        <Route path="/admin/crm-ai/whatsapp" element={<CrmAiWhatsAppPage />} />
+        <Route path="/admin/crm-ai/campaigns" element={<CrmAiCampaignsPage />} />
+        <Route path="/admin/crm-ai/unanswered" element={<CrmAiUnansweredPage />} />
         <Route path="/admin/profile" element={<AdminProfilePage />} />
 
         {/* Super Admin (legacy /super-admin/* paths) */}

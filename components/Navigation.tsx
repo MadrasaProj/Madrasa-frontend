@@ -48,6 +48,7 @@ import {
   RefreshCw,
   CalendarDays,
   CalendarRange,
+  Sparkles,
 } from "lucide-react";
 import { ResponsivePopover } from "@/components/ui/responsivePopover";
 import OnboardingDrawer from "@/components/twa/OnboardingDrawer";
@@ -113,6 +114,7 @@ type NavKey =
   | "districts"
   | "expenses"
   | "crmOperations"
+  | "crmAiBeta"
   | "crmSales"
   | "contentMedia"
   | "coreManagement"
@@ -299,6 +301,7 @@ const superAdminLinks: NavLink[] = [
     icon: BarChart3,
     key: "platformReports" as NavKey,
   },
+  { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
   { href: "/admin/crm/operations", icon: Briefcase, key: "crmOperations" as NavKey },
   { href: "/admin/crm/leads", icon: Target, key: "leads" as NavKey },
   { href: "/admin/crm/support", icon: LifeBuoy, key: "support" as NavKey },
@@ -332,6 +335,7 @@ const getSuperAdminCategories = (role: string, actorType?: string) => {
       titleKey: "crmSales" as NavKey,
       icon: Target,
       links: [
+        { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
         { href: "/admin/crm/operations", icon: Briefcase, key: "crmOperations" as NavKey },
         { href: "/admin/crm/leads", icon: Target, key: "leads" as NavKey },
         { href: "/admin/crm/support", icon: LifeBuoy, key: "support" as NavKey },
@@ -485,6 +489,7 @@ function getLinksByRole(
       return [
         { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
         { href: "/admin/crm/leads", icon: Building2, key: "leads" as NavKey },
+        { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
         {
           href: "/admin/crm/commissions",
           icon: CreditCard,
@@ -497,6 +502,7 @@ function getLinksByRole(
       return [
         { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
         { href: "/admin/crm/leads", icon: Building2, key: "leads" as NavKey },
+        { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
         {
           href: "/admin/crm/commissions",
           icon: CreditCard,
@@ -551,6 +557,7 @@ function getLinksByRole(
       return [
         { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
         { href: "/admin/crm/leads", icon: Building2, key: "leads" as NavKey },
+        { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
         {
           href: "/admin/crm/support",
           icon: ShieldCheck,

@@ -308,6 +308,7 @@ const translations = {
     settings: { en: "Settings", ml: "ക്രമീകരണങ്ങൾ" },
     bestPerformance: { en: "Best Performance", ml: "മികച്ച പ്രകടനം" },
     leads: { en: "Leads CRM", ml: "ലെയ്ഡ്സ് സിആർഎം" },
+    crmAiBeta: { en: "CRM-AI (Beta)", ml: "സിആർഎം-എഐ (ബീറ്റ)" },
     commissions: { en: "Commissions", ml: "കമ്മീഷനുകൾ" },
     support: { en: "Support Desk", ml: "സപ്പോർട്ട് ഡെസ്ക്" },
     renewals: { en: "Renewals", ml: "റിന്യൂവലുകൾ" },
