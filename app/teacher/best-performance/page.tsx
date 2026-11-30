@@ -137,6 +137,7 @@ export default function TeacherBestPerformancePage({ scope = "teacher" }: { scop
     const photo = raw && !/^(data:|blob:|https?:|\/)/.test(raw) ? `data:image/jpeg;base64,${raw}` : raw;
     return [student.id, photo ?? null] as const;
   }));
+  const genderById = new Map((studentList?.data ?? []).map((student) => [student.id, student.gender ?? null] as const));
   const isOverall = rankingCategory === "total";
   const isLoading = (isAdmin ? adminClassesLoading : classLoading) || (enabled && (isOverall ? loadingOverall : loadingIbadah));
   const error = (isAdmin ? adminClassesError : classError) ?? (isOverall ? errorOverall : errorIbadah);
@@ -298,7 +299,7 @@ export default function TeacherBestPerformancePage({ scope = "teacher" }: { scop
             </ResponsivePopover>
 
             {selectedPoster && <div className="pointer-events-none fixed left-[-10000px] top-0" aria-hidden="true" ref={posterRef}>
-              <PerformanceSvgPoster key={`${rankingCategory}-${selectedPoster.rank}-${selectedPoster.name}`} studentName={selectedPoster.name} rank={selectedPoster.rank} category={rankingCategory} madrasaName={user?.madrasaName || "Smart Madrasa"} photoUrl={selectedPoster.photoUrl ?? (selectedPoster.studentId ? photoById.get(selectedPoster.studentId) : null)} />
+              <PerformanceSvgPoster key={`${rankingCategory}-${selectedPoster.rank}-${selectedPoster.name}`} studentName={selectedPoster.name} rank={selectedPoster.rank} category={rankingCategory} madrasaName={user?.madrasaName || "Smart Madrasa"} photoUrl={selectedPoster.photoUrl ?? (selectedPoster.studentId ? photoById.get(selectedPoster.studentId) : null)} gender={selectedPoster.studentId ? genderById.get(selectedPoster.studentId) : null} />
             </div>}
 
             <section aria-label={listTitle} className="mb-10">
