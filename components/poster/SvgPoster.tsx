@@ -295,6 +295,8 @@ export interface PerformanceSvgPosterProps {
   category?: 'total' | 'ibadah';
   /** Replaces the template's sample portrait when present. */
   photoUrl?: string | null;
+  /** Student gender (e.g. 'FEMALE'); hides the default avatar for girls when no photoUrl is set. */
+  gender?: string | null;
   className?: string;
 }
 
@@ -305,6 +307,7 @@ export function PerformanceSvgPoster({
   madrasaName,
   category = 'ibadah',
   photoUrl,
+  gender,
   className,
 }: PerformanceSvgPosterProps) {
   const name = studentName.trim().toUpperCase() || 'STUDENT NAME';
@@ -330,6 +333,8 @@ export function PerformanceSvgPoster({
         .replace(/xlink:href="[^"]*"/, `xlink:href="${escapeSvgText(photoUrl)}"`)
         .replace(/preserveAspectRatio="none"/, 'preserveAspectRatio="xMidYMid slice"'),
     );
+  } else if (gender?.toUpperCase() === 'FEMALE') {
+    markup = markup.replace(photoTag, '');
   }
 
   const nameSize = fitFontSize(name, 71, 730, 0.74);

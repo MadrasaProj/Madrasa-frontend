@@ -12,6 +12,7 @@ import TenantAdminLoginPage from "../app/m/[slug]/admin/login/page";
 import TenantTeacherLoginPage from "../app/m/[slug]/teacher/login/page";
 import TenantParentLoginPage from "../app/m/[slug]/parent/login/page";
 import TeacherOAuthAuthorizePage from "../app/oauth/authorize/page";
+import AiDemoPage from "../app/ai-demo/page";
 
 // ── Admin ─────────────────────────────────────────────────────────────────────
 import AdminAbsentPage from "../app/admin/absent/page";
@@ -136,6 +137,9 @@ export default function App() {
       <PwaRegister />
       <PwaInstallBanner />
       <Routes>
+        {/* AI interactive components playground */}
+        <Route path="/ai-demo" element={<AiDemoPage />} />
+
         {/* TWA Landing */}
         <Route path="/" element={<TwaLandingPage />} />
         <Route path="/twa" element={<TwaLandingPage />} />
