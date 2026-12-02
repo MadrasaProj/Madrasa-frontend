@@ -346,7 +346,17 @@ export default function TeacherBestPerformancePage({ scope = "teacher" }: { scop
                   }))}
                 />
               ) : (
-                <PerformanceSvgPoster key={`${rankingCategory}-${selectedPoster.student.rank}-${selectedPoster.student.name}`} studentName={selectedPoster.student.name} rank={selectedPoster.student.rank} category={rankingCategory} madrasaName={user?.madrasaName || "Smart Madrasa"} photoUrl={selectedPoster.student.photoUrl ?? (selectedPoster.student.studentId ? photoById.get(selectedPoster.student.studentId) : null)} gender={selectedPoster.student.studentId ? genderById.get(selectedPoster.student.studentId) : null} />
+                <PerformanceSvgPoster
+                  key={`${rankingCategory}-${selectedPoster.student.rank}-${selectedPoster.student.name}`}
+                  studentName={selectedPoster.student.name}
+                  rank={selectedPoster.student.rank}
+                  category={rankingCategory}
+                  madrasaName={user?.madrasaName || "Smart Madrasa"}
+                  durationLabel={durationLabel}
+                  durationSubLabel={dateRange}
+                  photoUrl={selectedPoster.student.photoUrl ?? (selectedPoster.student.studentId ? photoById.get(selectedPoster.student.studentId) : null)}
+                  gender={selectedPoster.student.studentId ? genderById.get(selectedPoster.student.studentId) : null}
+                />
               )}
             </div>}
 

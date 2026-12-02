@@ -19,7 +19,7 @@ export default defineConfig({
       },
       includeAssets: ["icons/**", "favicon.ico"],
       workbox: {
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
       },
       manifest: {
         name: "Smart Madrasa",

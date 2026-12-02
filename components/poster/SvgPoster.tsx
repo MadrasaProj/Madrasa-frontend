@@ -299,6 +299,8 @@ export interface PerformanceSvgPosterProps {
   photoUrl?: string | null;
   /** Student gender (e.g. 'FEMALE'); hides the default avatar for girls when no photoUrl is set. */
   gender?: string | null;
+  durationLabel?: string | null;
+  durationSubLabel?: string | null;
   className?: string;
 }
 
@@ -310,6 +312,8 @@ export function PerformanceSvgPoster({
   category = 'ibadah',
   photoUrl,
   gender,
+  durationLabel,
+  durationSubLabel,
   className,
 }: PerformanceSvgPosterProps) {
   const name = studentName.trim().toUpperCase() || 'STUDENT NAME';
@@ -343,7 +347,16 @@ export function PerformanceSvgPoster({
   const nameText = `<text x="100.9" y="974.8" fill="url(#ibada-linear-gradient-1)" font-family="Geist, Inter, Arial, sans-serif" font-size="${nameSize.toFixed(1)}" font-weight="800" letter-spacing="0.5">${escapeSvgText(name)}</text>`;
   const placeText = `<text fill="url(#ibada-linear-gradient-1)" font-family="Geist, Inter, Arial, sans-serif" font-size="47" font-weight="800"><tspan x="100.2" y="1036">${escapeSvgText(placeLine)}</tspan><tspan x="100.7" y="1082.6">PERFORMANCE</tspan></text>`;
 
-  markup = markup.replace(/<\/g><\/svg>$/, `${nameText}${placeText}</g></svg>`);
+  const durationStr = durationLabel?.trim()
+    ? durationSubLabel?.trim()
+      ? `${durationLabel.trim().toUpperCase()} (${durationSubLabel.trim()})`
+      : durationLabel.trim().toUpperCase()
+    : durationSubLabel?.trim() || '';
+  const durationText = durationStr
+    ? `<text x="100.7" y="1126" fill="url(#ibada-linear-gradient-1)" font-family="Geist, Inter, Arial, sans-serif" font-size="26" font-weight="700" opacity="0.9">${escapeSvgText(durationStr)}</text>`
+    : '';
+
+  markup = markup.replace(/<\/g><\/svg>$/, `${nameText}${placeText}${durationText}</g></svg>`);
 
   return (
     <div className={className ?? 'mx-auto w-full max-w-[500px] overflow-hidden'}>
