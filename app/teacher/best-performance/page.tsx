@@ -10,7 +10,7 @@ import { BestPerformanceMetric } from "@/components/BestPerformanceMetric";
 import { ScrollableRangeNavigator, commonRangePreset } from "@/components/ScrollableRangeNavigator";
 import { StudentAvatar } from "@/components/teacher/StudentAvatar";
 import type { PosterStudent } from "@/components/teacher/BestPerformancePoster";
-import { PerformanceSvgPoster } from "@/components/poster/SvgPoster";
+import { BestPerformanceFullRankSvgPoster, PerformanceSvgPoster } from "@/components/poster/SvgPoster";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -110,8 +110,8 @@ export default function TeacherBestPerformancePage({ scope = "teacher" }: { scop
   const [dates, setDates] = useState(() => periodDates(searchParams.get("period") === "week" ? "week" : "month"));
   const [downloading, setDownloading] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
-  const [downloadingPoster, setDownloadingPoster] = useState<number | null>(null);
-  const [selectedPoster, setSelectedPoster] = useState<PosterStudent | null>(null);
+  const [downloadingPoster, setDownloadingPoster] = useState<string | null>(null);
+  const [selectedPoster, setSelectedPoster] = useState<{ type: "single"; student: PosterStudent } | { type: "full" } | null>(null);
   const posterRef = useRef<HTMLDivElement>(null);
   const cid = activeClientId || user?.clientId || "";
   const token = accessToken ?? "";
@@ -148,10 +148,18 @@ export default function TeacherBestPerformancePage({ scope = "teacher" }: { scop
   const performerCount = isOverall ? overallData.length : ibadahData.length;
   const presets = commonRangePreset().map((preset, index) => ({ ...preset, label: lang === "ml" ? ["കഴിഞ്ഞ 7 ദിവസം", "ഈ മാസം", "കഴിഞ്ഞ മാസം", "കഴിഞ്ഞ 90 ദിവസം"][index] : preset.label }));
   const dateRange = `${new Date(`${dates.from}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} – ${new Date(`${dates.to}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+  const rangeDays = Math.max(1, Math.round((new Date(`${dates.to}T00:00:00`).getTime() - new Date(`${dates.from}T00:00:00`).getTime()) / 86400000) + 1);
+  const durationLabel = rangeDays <= 8 ? "WEEKLY" : rangeDays <= 32 ? "MONTHLY" : "PERIOD";
   const listTitle = lang === "ml" ? "മികച്ച വിദ്യാർത്ഥികൾ" : "Best Students";
-  const posterStudents: PosterStudent[] = isOverall
-    ? overallData.slice(0, 3).map((student, index) => ({ studentId: student.studentId, name: student.name, photoUrl: photoById.get(student.studentId) ?? ibadahData.find((entry) => entry.studentId === student.studentId)?.photoUrl, rank: index + 1, scorePercentage: student.totalPercentage }))
-    : ibadahData.slice(0, 3).map((student, index) => ({ studentId: student.studentId, name: student.name, photoUrl: photoById.get(student.studentId) ?? student.photoUrl, rank: index + 1, scorePercentage: student.scorePercentage }));
+  const rawPosterStudents = isOverall
+    ? overallData.slice(0, 3).map((student) => ({ studentId: student.studentId, name: student.name, photoUrl: photoById.get(student.studentId) ?? ibadahData.find((entry) => entry.studentId === student.studentId)?.photoUrl, scorePercentage: student.totalPercentage }))
+    : ibadahData.slice(0, 3).map((student) => ({ studentId: student.studentId, name: student.name, photoUrl: photoById.get(student.studentId) ?? student.photoUrl, scorePercentage: student.scorePercentage }));
+  const posterStudents: PosterStudent[] = rawPosterStudents.reduce<PosterStudent[]>((acc, student, index) => {
+    const prev = acc[index - 1];
+    const rank = prev && prev.scorePercentage === student.scorePercentage ? prev.rank : index + 1;
+    acc.push({ ...student, rank });
+    return acc;
+  }, []);
 
   const selectCategory = (category: string) => setSearchParams((previous) => {
     const next = new URLSearchParams(previous);
@@ -179,11 +187,11 @@ export default function TeacherBestPerformancePage({ scope = "teacher" }: { scop
     }
   };
 
-  const handlePosterDownload = async (student: PosterStudent) => {
+  const downloadRenderedPoster = async (key: string, poster: { type: "single"; student: PosterStudent } | { type: "full" }, filename: string) => {
     if (downloadingPoster !== null) return;
-    setDownloadingPoster(student.rank);
+    setDownloadingPoster(key);
     try {
-      flushSync(() => setSelectedPoster(student));
+      flushSync(() => setSelectedPoster(poster));
       const element = posterRef.current?.firstElementChild as HTMLElement | null;
       if (!element) throw new Error("Poster is unavailable");
       await document.fonts.ready;
@@ -192,15 +200,23 @@ export default function TeacherBestPerformancePage({ scope = "teacher" }: { scop
       // data URL before capture; otherwise the exported PNG can miss it.
       await inlineImagesForCapture(element);
       const { snapdom } = await import("@zumer/snapdom");
-      const result = await snapdom(element, { scale: 2 });
-      const safeName = student.name.normalize("NFKD").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || `student-${student.rank}`;
-      await result.download({ format: "png", filename: `best-performance-${rankingCategory}-${student.rank}-${safeName}.png` });
+      const result = await snapdom(element, { scale: 4 });
+      await result.download({ format: "png", filename });
     } catch (posterError) {
       console.error("Failed to create best performance poster", posterError);
       toast.error(lang === "ml" ? "പോസ്റ്റർ ഡൗൺലോഡ് ചെയ്യാനായില്ല" : "Could not download the poster");
     } finally {
       setDownloadingPoster(null);
     }
+  };
+
+  const handlePosterDownload = async (student: PosterStudent, key: string) => {
+    const safeName = student.name.normalize("NFKD").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || `student-${student.rank}`;
+    await downloadRenderedPoster(key, { type: "single", student }, `best-performance-${rankingCategory}-${student.rank}-${safeName}.png`);
+  };
+
+  const handleFullPosterDownload = async () => {
+    await downloadRenderedPoster("full", { type: "full" }, `best-performance-${rankingCategory}-top-3.png`);
   };
 
   return (
@@ -285,21 +301,53 @@ export default function TeacherBestPerformancePage({ scope = "teacher" }: { scop
               title={lang === "ml" ? "വിദ്യാർത്ഥിയുടെ പോസ്റ്റർ തിരഞ്ഞെടുക്കുക" : "Choose a student poster"}
              >
               <div className="divide-y  divide-gray-100 mb-6 border border-gray-100 mx-2 rounded-2xl bg-white ">
-                {posterStudents.map((student) => (
-                  <div key={`${rankingCategory}-${student.rank}`} className="flex items-center gap-3     p-3">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-sm font-bold text-amber-800">{student.rank}</span>
-                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-gray-950">{student.name}</p><p className="text-xs text-gray-500">{(lang === "ml" ? ["ഒന്നാം സ്ഥാനം", "രണ്ടാം സ്ഥാനം", "മൂന്നാം സ്ഥാനം"] : ["First", "Second", "Third"])[student.rank - 1]} · {Number.isFinite(student.scorePercentage) ? Math.round(student.scorePercentage) : 0}%</p></div>
-                    <Button type="button" size="xs" onClick={() => void handlePosterDownload(student)} disabled={downloadingPoster !== null} className="gap-1.5">
-                      {downloadingPoster === student.rank ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
+                {posterStudents.length > 0 && (
+                  <div className="flex items-center gap-3 p-3 bg-pink-50/40">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-pink-100 text-xs font-bold text-pink-700">1–3</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-gray-950">{lang === "ml" ? "മികച്ച 3 പേരുടെ പോസ്റ്റർ" : "Top 3 Rankers Poster"}</p>
+                      <p className="text-xs text-gray-500">{lang === "ml" ? "ഒറ്റ പോസ്റ്ററിൽ മികച്ച 3 വിദ്യാർത്ഥികൾ" : "All top 3 ranks in one poster"}</p>
+                    </div>
+                    <Button type="button" size="xs" onClick={() => void handleFullPosterDownload()} disabled={downloadingPoster !== null} className="gap-1.5">
+                      {downloadingPoster === "full" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
                       {lang === "ml" ? "ഡൗൺലോഡ്" : "Download"}
                     </Button>
                   </div>
-                ))}
+                )}
+                {posterStudents.map((student, index) => {
+                  const posterKey = `${rankingCategory}-${student.studentId ?? student.name}-${index}`;
+                  return (
+                    <div key={posterKey} className="flex items-center gap-3     p-3">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-sm font-bold text-amber-800">{student.rank}</span>
+                      <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-gray-950">{student.name}</p><p className="text-xs text-gray-500">{(lang === "ml" ? ["ഒന്നാം സ്ഥാനം", "രണ്ടാം സ്ഥാനം", "മൂന്നാം സ്ഥാനം"] : ["First", "Second", "Third"])[student.rank - 1]} · {Number.isFinite(student.scorePercentage) ? Math.round(student.scorePercentage) : 0}%</p></div>
+                      <Button type="button" size="xs" onClick={() => void handlePosterDownload(student, posterKey)} disabled={downloadingPoster !== null} className="gap-1.5">
+                        {downloadingPoster === posterKey ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
+                        {lang === "ml" ? "ഡൗൺലോഡ്" : "Download"}
+                      </Button>
+                    </div>
+                  );
+                })}
               </div>
             </ResponsivePopover>
 
             {selectedPoster && <div className="pointer-events-none fixed left-[-10000px] top-0" aria-hidden="true" ref={posterRef}>
-              <PerformanceSvgPoster key={`${rankingCategory}-${selectedPoster.rank}-${selectedPoster.name}`} studentName={selectedPoster.name} rank={selectedPoster.rank} category={rankingCategory} madrasaName={user?.madrasaName || "Smart Madrasa"} photoUrl={selectedPoster.photoUrl ?? (selectedPoster.studentId ? photoById.get(selectedPoster.studentId) : null)} gender={selectedPoster.studentId ? genderById.get(selectedPoster.studentId) : null} />
+              {selectedPoster.type === "full" ? (
+                <BestPerformanceFullRankSvgPoster
+                  key={`${rankingCategory}-full`}
+                  madrasaName={user?.madrasaName || "Smart Madrasa"}
+                  classNameLabel={className || (lang === "ml" ? "എല്ലാ ക്ലാസുകളും" : "All Classes")}
+                  durationLabel={durationLabel}
+                  durationSubLabel={dateRange}
+                  toppers={posterStudents.map((student) => ({
+                    rank: student.rank,
+                    name: student.name,
+                    photoUrl: student.photoUrl ?? (student.studentId ? photoById.get(student.studentId) : null),
+                    gender: student.studentId ? genderById.get(student.studentId) : null,
+                  }))}
+                />
+              ) : (
+                <PerformanceSvgPoster key={`${rankingCategory}-${selectedPoster.student.rank}-${selectedPoster.student.name}`} studentName={selectedPoster.student.name} rank={selectedPoster.student.rank} category={rankingCategory} madrasaName={user?.madrasaName || "Smart Madrasa"} photoUrl={selectedPoster.student.photoUrl ?? (selectedPoster.student.studentId ? photoById.get(selectedPoster.student.studentId) : null)} gender={selectedPoster.student.studentId ? genderById.get(selectedPoster.student.studentId) : null} />
+              )}
             </div>}
 
             <section aria-label={listTitle} className="mb-10">

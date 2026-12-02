@@ -4,6 +4,7 @@ import resultAnnounceSvg from './_posterSvgs/resultannounce.svg?raw';
 import rankPosterSvg from './_posterSvgs/rankposter.svg?raw';
 import rankIndividualSvg from './_posterSvgs/rankPosterIndividual.svg?raw';
 import ibadaPerformanceSvg from './_posterSvgs/ibadaPerformance Poster.svg?raw';
+import bestPerformanceFullRankSvg from './_posterSvgs/bestperformance-full-rank.svg?raw';
 
 // Make the source SVGs responsive and namespace defs ids so multiple inlined
 // templates on the same page don't reference each other's clip paths/gradients.
@@ -18,6 +19,7 @@ const resultAnnounceMarkup = inlineSvgMarkup(resultAnnounceSvg, 'announce');
 const rankPosterMarkup = inlineSvgMarkup(rankPosterSvg, 'group');
 const rankIndividualMarkup = inlineSvgMarkup(rankIndividualSvg, 'individual');
 const ibadaPerformanceMarkup = inlineSvgMarkup(ibadaPerformanceSvg, 'ibada');
+const bestPerformanceFullRankMarkup = inlineSvgMarkup(bestPerformanceFullRankSvg, 'bp-full');
 
 const IBADA_SAMPLE_PHOTO_ID = 'Gemini_Generated_Image_f5hcyqf5hcyqf5hc-removebg-preview.png';
 
@@ -342,6 +344,124 @@ export function PerformanceSvgPoster({
   const placeText = `<text fill="url(#ibada-linear-gradient-1)" font-family="Geist, Inter, Arial, sans-serif" font-size="47" font-weight="800"><tspan x="100.2" y="1036">${escapeSvgText(placeLine)}</tspan><tspan x="100.7" y="1082.6">PERFORMANCE</tspan></text>`;
 
   markup = markup.replace(/<\/g><\/svg>$/, `${nameText}${placeText}</g></svg>`);
+
+  return (
+    <div className={className ?? 'mx-auto w-full max-w-[500px] overflow-hidden'}>
+      <SvgPoster svg={<div dangerouslySetInnerHTML={{ __html: markup }} />} />
+    </div>
+  );
+}
+
+export interface BestPerformanceFullRankTopper {
+  rank: number;
+  name: string;
+  photoUrl?: string | null;
+  gender?: string | null;
+}
+
+export interface BestPerformanceFullRankSvgPosterProps {
+  madrasaName: string;
+  madrasaPlace?: string | null;
+  classNameLabel: string;
+  durationLabel: string;
+  durationSubLabel?: string | null;
+  toppers: BestPerformanceFullRankTopper[];
+  className?: string;
+}
+
+const FULL_RANK_SLOTS = [
+  { groupId: 'positions', imageId: 'no_bg_image__2_.png' },
+  { groupId: 'positions-2', imageId: 'no_bg_image__1_.png' },
+  { groupId: 'positions-3', imageId: 'no_bg_image.png' },
+] as const;
+
+function splitNameIntoTwoLines(name: string, maxSingleLineChars = 10): string[] {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 1 || name.length <= maxSingleLineChars) {
+    return [name];
+  }
+  const mid = Math.ceil(name.length / 2);
+  let bestIdx = 1;
+  let bestDiff = Infinity;
+  let running = 0;
+  for (let i = 0; i < words.length - 1; i++) {
+    running += words[i].length + (i > 0 ? 1 : 0);
+    const diff = Math.abs(running - mid);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestIdx = i + 1;
+    }
+  }
+  return [words.slice(0, bestIdx).join(' '), words.slice(bestIdx).join(' ')];
+}
+
+/** The combined top-3 best-performance SVG poster, filled in with live student data. */
+export function BestPerformanceFullRankSvgPoster({
+  madrasaName,
+  madrasaPlace,
+  classNameLabel,
+  durationLabel,
+  durationSubLabel,
+  toppers,
+  className,
+}: BestPerformanceFullRankSvgPosterProps) {
+  const durationText = durationSubLabel?.trim()
+    ? `${durationLabel.trim().toUpperCase() || 'PERFORMANCE'} (${durationSubLabel.trim()})`
+    : durationLabel.trim().toUpperCase() || 'PERFORMANCE';
+  const durationElement = `<text transform="matrix(1 0 0 1 141.659 445)" x="0" y="0" font-family="'Inter Display', Inter, sans-serif" font-size="24" font-weight="700" fill="#111111">${escapeSvgText(durationText)}</text>`;
+
+  let markup = bestPerformanceFullRankMarkup
+    .replace(
+      /<tspan x="0\.5" y="0">Madrasa Name<\/tspan>/,
+      `<tspan x="0.5" y="0">${escapeSvgText(madrasaName.trim() || 'Madrasa Name')}</tspan>`,
+    )
+    .replace(
+      /<tspan x="0\.4" y="0">Madrasa Place<\/tspan>/,
+      `<tspan x="0.4" y="0">${escapeSvgText(madrasaPlace?.trim() || '')}</tspan>`,
+    )
+    .replace(
+      /<tspan x="0\.25" y="0">CLASS NAME<\/tspan>/,
+      `<tspan x="0.25" y="0">${escapeSvgText(classNameLabel.trim().toUpperCase() || 'ALL CLASSES')}</tspan>`,
+    )
+    .replace(
+      /<text[^>]*><tspan x="0" y="0">DURATION<\/tspan><\/text>/,
+      '',
+    )
+    .replace(
+      /(<tspan x="0" y="0">PERFORMER<\/tspan><\/text>)/,
+      `$1${durationElement}`,
+    );
+
+  FULL_RANK_SLOTS.forEach(({ groupId, imageId }, index) => {
+    const topper = toppers[index];
+    const escapedImageId = imageId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const imageTagRegex = new RegExp(`<image id="${escapedImageId}"[^>]*/>`);
+
+    if (!topper) {
+      markup = markup
+        .replace(`<g id="${groupId}"`, `<g id="${groupId}" display="none"`)
+        .replace(imageTagRegex, '');
+      return;
+    }
+
+    const rawName = topper.name.trim().toUpperCase() || 'STUDENT';
+    const lines = splitNameIntoTwoLines(rawName);
+    const tspans =
+      lines.length === 2
+        ? `<tspan x="0" y="-12" font-size="26">${escapeSvgText(lines[0])}</tspan><tspan x="0" y="20" font-size="26">${escapeSvgText(lines[1])}</tspan>`
+        : `<tspan x="0" y="0" font-size="26">${escapeSvgText(lines[0])}</tspan>`;
+    markup = markup.replace(/<tspan x="0" y="0">HADI<\/tspan>/, tspans);
+
+    if (topper.photoUrl) {
+      markup = markup.replace(imageTagRegex, (tag) =>
+        tag
+          .replace(/xlink:href="[^"]*"/, `xlink:href="${escapeSvgText(topper.photoUrl!)}"`)
+          .replace(/preserveAspectRatio="none"/, 'preserveAspectRatio="xMidYMid slice"'),
+      );
+    } else if (topper.gender?.toUpperCase() === 'FEMALE') {
+      markup = markup.replace(imageTagRegex, '');
+    }
+  });
 
   return (
     <div className={className ?? 'mx-auto w-full max-w-[500px] overflow-hidden'}>
