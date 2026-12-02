@@ -216,6 +216,8 @@ export interface CreateClientDto {
   classLevels?: number[];
   divisions?: Record<string, string[]>;
   assigneeId?: string;
+  autoCreateClassTeacher?: boolean;
+  teacherAssignedClasses?: { gradeLevelId: string; division: string }[];
 }
 
 export function createClient(dto: CreateClientDto, token: string) {

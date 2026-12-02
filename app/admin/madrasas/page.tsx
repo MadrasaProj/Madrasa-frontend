@@ -844,6 +844,15 @@ function slugify(s: string) {
     .slice(0, 40);
 }
 
+function generateRandomPassword(length = 10) {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  let result = "";
+  for (let i = 0; i < length; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return result;
+}
+
 function NewMadrasaDrawer({
   token,
   onCreated,
@@ -860,8 +869,13 @@ function NewMadrasaDrawer({
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
-  const [form, setForm] = useState<CreateClientDto>(emptyForm);
+  const [form, setForm] = useState<CreateClientDto>(() => ({
+    ...emptyForm,
+    committiePassword: generateRandomPassword(),
+  }));
   const [glDivisions, setGlDivisions] = useState<Record<string, string[]>>({});
+  const [autoCreateClassTeacher, setAutoCreateClassTeacher] = useState(false);
+  const [teacherAssignedClasses, setTeacherAssignedClasses] = useState<{ gradeLevelId: string; division: string }[]>([]);
   const [saving, setSaving] = useState(false);
   const [eduSystems, setEduSystems] = useState<EducationSystemInfo[]>([]);
   const [systemsLoading, setSystemsLoading] = useState(true);
@@ -885,7 +899,29 @@ function NewMadrasaDrawer({
     setForm((f) => {
       const next = { ...f, [k]: v };
       if (k === "name") next.slug = slugify(v);
+      if (k === "adminIdentifier") next.committieUsername = v;
       return next;
+    });
+  };
+
+  const enabledClasses = useMemo(() => {
+    const list: { gradeLevelId: string; division: string; label: string }[] = [];
+    for (const gl of selectedSystem?.gradeLevels ?? []) {
+      const divs = glDivisions[gl.id] ?? [];
+      for (const div of divs) {
+        list.push({ gradeLevelId: gl.id, division: div, label: `${gl.name} ${div}` });
+      }
+    }
+    return list;
+  }, [selectedSystem, glDivisions]);
+
+  const toggleTeacherClass = (gradeLevelId: string, division: string) => {
+    setTeacherAssignedClasses((prev) => {
+      const exists = prev.some((c) => c.gradeLevelId === gradeLevelId && c.division === division);
+      if (exists) {
+        return prev.filter((c) => !(c.gradeLevelId === gradeLevelId && c.division === division));
+      }
+      return [...prev, { gradeLevelId, division }];
     });
   };
 
@@ -915,12 +951,25 @@ function NewMadrasaDrawer({
       for (const glId of gradeLevelIds) {
         divisions[glId] = glDivisions[glId];
       }
+      const validTeacherClasses = autoCreateClassTeacher
+        ? teacherAssignedClasses.filter((tc) =>
+            enabledClasses.some(
+              (ec) => ec.gradeLevelId === tc.gradeLevelId && ec.division === tc.division,
+            ),
+          )
+        : undefined;
       const payload = {
         ...form,
+        committieUsername: form.committieUsername?.trim() || form.adminIdentifier,
         assigneeId: form.assigneeId?.trim() || undefined,
         educationSystemId: selectedSystem?.id,
         gradeLevelIds: gradeLevelIds.length > 0 ? gradeLevelIds : undefined,
         divisions: Object.keys(divisions).length > 0 ? divisions : undefined,
+        autoCreateClassTeacher: autoCreateClassTeacher || undefined,
+        teacherAssignedClasses:
+          validTeacherClasses && validTeacherClasses.length > 0
+            ? validTeacherClasses
+            : undefined,
       };
       const created = await createClient(payload, token);
       if (!form.assigneeId) {
@@ -1181,12 +1230,12 @@ function NewMadrasaDrawer({
               />
             </div>
             <div>
-              <label className={labelCls}>Admin Username *</label>
+              <label className={labelCls}>Admin Phone Number *</label>
               <input
                 value={form.adminIdentifier}
                 onChange={(e) => set("adminIdentifier", e.target.value)}
                 className={inputCls}
-                placeholder="e.g. admin@smartmadrasa"
+                placeholder="e.g. 9876543210"
               />
             </div>
             {/* Browser autofill decoy trap to prevent Chrome from auto-injecting credentials */}
@@ -1215,29 +1264,119 @@ function NewMadrasaDrawer({
               Committee Account
             </p>
             <div>
-              <label className={labelCls}>Committee Username</label>
+              <label className={labelCls}>Committee Username (same as Admin Phone Number)</label>
               <input
                 value={form.committieUsername ?? ""}
                 onChange={(e) => set("committieUsername", e.target.value)}
                 className={inputCls}
-                placeholder="e.g. committee.smartmadrasa"
+                placeholder="Auto-filled from Admin Phone Number"
               />
             </div>
             <div>
-              <label className={labelCls}>Committee Password</label>
-              <input
-                type="password"
-                name="madrasa_committie_create_pwd_custom"
-                autoComplete="new-password"
-                readOnly
-                onFocus={(e) => e.target.removeAttribute("readOnly")}
-                onMouseDown={(e) => (e.target as HTMLInputElement).removeAttribute("readOnly")}
-                value={form.committiePassword ?? ""}
-                onChange={(e) => set("committiePassword", e.target.value)}
-                className={inputCls}
-                placeholder="Min 8 characters"
-              />
+              <label className={labelCls}>Committee Password (autogenerated)</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  name="madrasa_committie_create_pwd_custom"
+                  autoComplete="new-password"
+                  value={form.committiePassword ?? ""}
+                  onChange={(e) => set("committiePassword", e.target.value)}
+                  className={inputCls}
+                  placeholder="Min 8 characters"
+                />
+                <button
+                  type="button"
+                  onClick={() => set("committiePassword", generateRandomPassword())}
+                  className="px-3 py-2 text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl shrink-0 transition-colors"
+                >
+                  Regenerate
+                </button>
+              </div>
             </div>
+
+            <p className="text-xs font-bold text-gray-500 uppercase tracking-wide border-t border-gray-100 pt-6 mt-8">
+              Class Teacher Account
+            </p>
+            <label className="flex items-center gap-2.5 cursor-pointer select-none bg-gray-50 rounded-2xl px-4 py-3 border border-gray-100">
+              <input
+                type="checkbox"
+                checked={autoCreateClassTeacher}
+                onChange={(e) => setAutoCreateClassTeacher(e.target.checked)}
+                className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              />
+              <div>
+                <p className="text-sm font-semibold text-gray-800">
+                  Auto-generate Class Teacher
+                </p>
+                <p className="text-xs text-gray-400">
+                  Creates a class teacher using the same credentials as Admin
+                </p>
+              </div>
+            </label>
+
+            {autoCreateClassTeacher && (
+              <div className="bg-gray-50/70 rounded-2xl p-4 border border-gray-100 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-gray-600">
+                    Assign Enabled Classes to Teacher
+                  </label>
+                  {enabledClasses.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (teacherAssignedClasses.length === enabledClasses.length) {
+                          setTeacherAssignedClasses([]);
+                        } else {
+                          setTeacherAssignedClasses(
+                            enabledClasses.map((c) => ({
+                              gradeLevelId: c.gradeLevelId,
+                              division: c.division,
+                            })),
+                          );
+                        }
+                      }}
+                      className="text-xs font-semibold text-primary-600 hover:text-primary-700"
+                    >
+                      {teacherAssignedClasses.length === enabledClasses.length
+                        ? "Clear All"
+                        : "Select All"}
+                    </button>
+                  )}
+                </div>
+                {enabledClasses.length === 0 ? (
+                  <p className="text-xs text-gray-400">
+                    No classes enabled yet. Select classes in the Classes section above.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {enabledClasses.map((cls) => {
+                      const isSelected = teacherAssignedClasses.some(
+                        (tc) =>
+                          tc.gradeLevelId === cls.gradeLevelId &&
+                          tc.division === cls.division,
+                      );
+                      return (
+                        <button
+                          key={`${cls.gradeLevelId}-${cls.division}`}
+                          type="button"
+                          onClick={() =>
+                            toggleTeacherClass(cls.gradeLevelId, cls.division)
+                          }
+                          className={cn(
+                            "px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all",
+                            isSelected
+                              ? "bg-primary-600 border-primary-600 text-white shadow-sm"
+                              : "bg-white border-gray-200 text-gray-600 hover:bg-gray-100",
+                          )}
+                        >
+                          {cls.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
