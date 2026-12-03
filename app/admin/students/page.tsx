@@ -42,6 +42,7 @@ import StudentEditDrawer from "@/components/admin/StudentEditDrawer";
 import { useAuthStore } from "@/store/auth";
 import { useLanguageStore } from "@/store/language";
 import { t } from "@/lib/i18n";
+import { validatePasswordStrength } from "@/lib/password-validation";
 import { toast } from "sonner";
 import {
   Plus,
@@ -146,9 +147,12 @@ const STUDENT_IMPORT_COLUMNS: ImportColumnDef[] = [
       }
       return { ok: true, value: clean.replace(/\s+/g, "") };
     },
+    required: true,
     validate: (val) => {
-      if (!val) return null;
-      if (!/^\d{10}$/.test(String(val))) return `Phone must be 10 digits`;
+      if (!val) return "Parent phone is required";
+      if (!/^[+\d\s().-]+$/.test(String(val))) return `Use digits, spaces, +, hyphens, parentheses, or periods.`;
+      const digits = String(val).replace(/\D/g, "");
+      if (digits.length < 7 || digits.length > 15) return `Enter a phone number with 7–15 digits.`;
       return null;
     },
   },
@@ -197,12 +201,10 @@ const STUDENT_IMPORT_COLUMNS: ImportColumnDef[] = [
   {
     header: "Parent Password",
     field: "parentPassword",
-    example: "pass123",
+    example: "RiverStone42",
     validate: (val) => {
       if (!val) return null;
-      if (String(val).length < 6)
-        return "Password must be at least 6 characters";
-      return null;
+      return validatePasswordStrength(String(val));
     },
   },
   {

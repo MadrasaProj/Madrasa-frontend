@@ -315,7 +315,7 @@ export default function ParentDashboard() {
               <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] font-medium sm:text-xs">
                 <span className="inline-flex items-center gap-1 text-primary-800"><span className="size-1.5 rounded-full bg-primary" />{attPresent} {t("common", "present", lang)}</span>
                 <span className="inline-flex items-center gap-1 text-red-700"><span className="size-1.5 rounded-full bg-red-300" />{attAbsent} {t("common", "absent", lang)}</span>
-                <span className="text-gray-500">{attTotal} {t("parentPages", "presentDays", lang)}</span>
+                <span className="text-gray-500">{attTotal} {t("parentPages", "totalDays", lang)}</span>
               </div>
             )}
           </div>

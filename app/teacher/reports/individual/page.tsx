@@ -1005,10 +1005,12 @@ export default function TeacherIndividualReportPage() {
   const searchTerm = search.trim().toLowerCase();
   const filteredStudents = useMemo(() => {
     if (!searchTerm) return students;
+    const cleanSearch = searchTerm.replace(/\D/g, "");
     return students.filter(
       (s) =>
         s.name.toLowerCase().includes(searchTerm) ||
-        s.adno.toLowerCase().includes(searchTerm),
+        s.adno.toLowerCase().includes(searchTerm) ||
+        (s.parentPhone && (s.parentPhone.toLowerCase().includes(searchTerm) || (cleanSearch.length >= 4 && s.parentPhone.replace(/\D/g, "").includes(cleanSearch)))),
     );
   }, [students, searchTerm]);
 

@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/fetch";
+import { apiFetch, friendlyApiMessage, friendlyErrorMessage } from "@/lib/fetch";
 
 const API_ORIGIN =
   import.meta.env.VITE_API_ORIGIN ?? "http://localhost:3000";
@@ -51,11 +51,11 @@ async function publicFetch<T>(url: string, init?: RequestInit): Promise<T> {
       headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     });
     const payload = await res.json().catch(() => null);
-    if (!res.ok) throw new SocialFramesApiError(payload?.message ?? `Request failed (${res.status})`, { statusCode: res.status });
+    if (!res.ok) throw new SocialFramesApiError(friendlyApiMessage(payload, res.status), { statusCode: res.status });
     return payload as T;
   } catch (err) {
     if (err instanceof SocialFramesApiError) throw err;
-    throw new SocialFramesApiError((err as Error)?.message ?? "Something went wrong.");
+    throw new SocialFramesApiError(friendlyErrorMessage(err));
   } finally {
     clearTimeout(timer);
   }

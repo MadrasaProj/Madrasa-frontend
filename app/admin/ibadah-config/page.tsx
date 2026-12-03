@@ -304,7 +304,9 @@ export default function IbadahConfigPage() {
         try {
           const p = JSON.parse(cfg.customItems);
           if (Array.isArray(p)) parsedCustomItems = p;
-        } catch {}
+        } catch {
+          // Invalid saved JSON falls back to the default item list.
+        }
       }
       setCustomItems(parsedCustomItems);
 

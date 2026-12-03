@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/fetch";
+import { apiFetch, friendlyApiMessage, friendlyErrorMessage } from "@/lib/fetch";
 
 const API_ORIGIN = import.meta.env.VITE_API_ORIGIN ?? "http://localhost:3000";
 const API_BASE_PATH = import.meta.env.VITE_API_BASE_PATH ?? "/api/v2";
@@ -216,6 +216,8 @@ export interface CreateClientDto {
   classLevels?: number[];
   divisions?: Record<string, string[]>;
   assigneeId?: string;
+  autoCreateClassTeacher?: boolean;
+  teacherAssignedClasses?: { gradeLevelId: string; division: string }[];
 }
 
 export function createClient(dto: CreateClientDto, token: string) {
@@ -445,35 +447,43 @@ export async function uploadProfilePhoto(
   formData.append("photo", file);
 
   const url = `${API_BASE}/auth/profile/photo`;
-  const res = await fetch(url, {
-    method: "PATCH",
-    headers: { Authorization: `Bearer ${token}` },
-    body: formData,
-  });
+  try {
+    const res = await fetch(url, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
 
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ message: "Upload failed" }));
-    throw new Error(err.message || "Upload failed");
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ message: "Upload failed" }));
+      throw new Error(friendlyApiMessage(err, res.status));
+    }
+
+    return await res.json();
+  } catch (error) {
+    throw new Error(friendlyErrorMessage(error, "Could not upload your profile photo. Try again."));
   }
-
-  return res.json();
 }
 
 export async function deleteProfilePhoto(
   token: string,
 ): Promise<{ message: string; photo: null; photoUrl: null }> {
   const url = `${API_BASE}/auth/profile/photo`;
-  const res = await fetch(url, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  try {
+    const res = await fetch(url, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
 
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ message: "Delete failed" }));
-    throw new Error(err.message || "Delete failed");
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ message: "Delete failed" }));
+      throw new Error(friendlyApiMessage(err, res.status));
+    }
+
+    return await res.json();
+  } catch (error) {
+    throw new Error(friendlyErrorMessage(error, "Could not remove your profile photo. Try again."));
   }
-
-  return res.json();
 }
 
 // Client-scoped log (for admin/committee viewing own logs)

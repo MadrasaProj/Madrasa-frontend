@@ -1,25 +1,68 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { PosterExportButton } from './PosterExportButton';
-import resultAnnounceSvg from './_posterSvgs/resultannounce.svg?raw';
-import rankPosterSvg from './_posterSvgs/rankposter.svg?raw';
-import rankIndividualSvg from './_posterSvgs/rankPosterIndividual.svg?raw';
-import ibadaPerformanceSvg from './_posterSvgs/ibadaPerformance Poster.svg?raw';
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { PosterExportButton } from "./PosterExportButton";
+import bestPerformanceFullRankSvg from "./_posterSvgs/bestperformance-full-rank.svg?raw";
 
 // Make the source SVGs responsive and namespace defs ids so multiple inlined
 // templates on the same page don't reference each other's clip paths/gradients.
 const inlineSvgMarkup = (markup: string, prefix: string) =>
   markup
-    .replace('<svg ', '<svg style="display:block;width:100%;height:auto" ')
+    .replace("<svg ", '<svg style="display:block;width:100%;height:auto" ')
     .replace(
       /(clip-path-|linear-gradient-)(\d)/g,
       (_match, name: string, index: string) => `${prefix}-${name}${index}`,
     );
-const resultAnnounceMarkup = inlineSvgMarkup(resultAnnounceSvg, 'announce');
-const rankPosterMarkup = inlineSvgMarkup(rankPosterSvg, 'group');
-const rankIndividualMarkup = inlineSvgMarkup(rankIndividualSvg, 'individual');
-const ibadaPerformanceMarkup = inlineSvgMarkup(ibadaPerformanceSvg, 'ibada');
 
-const IBADA_SAMPLE_PHOTO_ID = 'Gemini_Generated_Image_f5hcyqf5hcyqf5hc-removebg-preview.png';
+type SvgTemplateLoader = () => Promise<{ default: string }>;
+
+function useSvgTemplate(loader: SvgTemplateLoader, prefix: string) {
+  const [template, setTemplate] = useState<{ markup: string; failed: boolean }>(
+    { markup: "", failed: false },
+  );
+
+  useEffect(() => {
+    let active = true;
+    loader()
+      .then(({ default: markup }) => {
+        if (active)
+          setTemplate({
+            markup: inlineSvgMarkup(markup, prefix),
+            failed: false,
+          });
+      })
+      .catch(() => {
+        if (active) setTemplate({ markup: "", failed: true });
+      });
+    return () => {
+      active = false;
+    };
+  }, [loader, prefix]);
+
+  return template;
+}
+
+const loadResultAnnounceSvg = () =>
+  import("./_posterSvgs/resultannounce.svg?raw");
+const loadRankPosterSvg = () => import("./_posterSvgs/rankposter.svg?raw");
+const loadRankIndividualSvg = () =>
+  import("./_posterSvgs/rankPosterIndividual.svg?raw");
+const loadIbadaPerformanceSvg = () =>
+  import("./_posterSvgs/ibadaPerformance Poster.svg?raw");
+
+function PosterTemplateFallback({ failed }: { failed: boolean }) {
+  return (
+    <div
+      className="grid min-h-48 place-items-center text-sm text-muted-foreground"
+      role={failed ? "alert" : "status"}
+    >
+      {failed
+        ? "Poster design could not load. Refresh the page and try again."
+        : "Loading poster design…"}
+    </div>
+  );
+}
+
+const IBADA_SAMPLE_PHOTO_ID =
+  "Gemini_Generated_Image_f5hcyqf5hcyqf5hc-removebg-preview.png";
 
 type SvgAttrMap = {
   id: string;
@@ -59,13 +102,17 @@ export function SvgPoster({ svg, maps, defaultMaps = [] }: SvgPosterProps) {
     }
 
     for (const [key, { attr, value }] of appliedUpdates.entries()) {
-      const id = key.slice(0, key.indexOf(':'));
+      const id = key.slice(0, key.indexOf(":"));
       const target = root.querySelector<SVGElement>(`#${CSS.escape(id)}`);
       if (!target) continue;
-      if (attr === 'textContent' || attr === 'text') {
+      if (attr === "textContent" || attr === "text") {
         target.textContent = value;
-      } else if (attr === 'xlink:href') {
-        target.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', value);
+      } else if (attr === "xlink:href") {
+        target.setAttributeNS(
+          "http://www.w3.org/1999/xlink",
+          "xlink:href",
+          value,
+        );
       } else {
         target.setAttribute(attr, value);
       }
@@ -90,8 +137,8 @@ export interface ResultAnnouncementSvgPosterProps {
 function formatPosterDate(value?: string | null): string {
   const parsed = value ? new Date(value) : new Date();
   const date = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
-  const dd = String(date.getDate()).padStart(2, '0');
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
   return `${dd}.${mm}.${date.getFullYear()}`;
 }
 
@@ -104,25 +151,39 @@ export function ResultAnnouncementSvgPoster({
   className,
 }: ResultAnnouncementSvgPosterProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const { markup, failed } = useSvgTemplate(loadResultAnnounceSvg, "announce");
+
+  if (failed || !markup) return <PosterTemplateFallback failed={failed} />;
 
   const maps: SvgAttrMap[] = [
-    { id: 'poster-exam-name', attr: 'textContent', value: examName },
-    { id: 'poster-madrasa-name', attr: 'textContent', value: madrasaName },
-    { id: 'poster-pass-rate', attr: 'textContent', value: `${Math.round(passRate ?? 0)}% Pass Rate` },
-    { id: 'poster-result-date', attr: 'textContent', value: `at ${formatPosterDate(publishedDate)}` },
+    { id: "poster-exam-name", attr: "textContent", value: examName },
+    { id: "poster-madrasa-name", attr: "textContent", value: madrasaName },
+    {
+      id: "poster-pass-rate",
+      attr: "textContent",
+      value: `${Math.round(passRate ?? 0)}% Pass Rate`,
+    },
+    {
+      id: "poster-result-date",
+      attr: "textContent",
+      value: `at ${formatPosterDate(publishedDate)}`,
+    },
   ];
 
   return (
-    <div className={className ?? 'space-y-3'}>
+    <div className={className ?? "space-y-3"}>
       <div className="flex items-center gap-2 flex-wrap">
         <PosterExportButton
           getElement={() => rootRef.current}
-          stem={`result-announcement-${examName}`.replace(/\s+/g, '-')}
+          stem={`result-announcement-${examName}`.replace(/\s+/g, "-")}
         />
       </div>
-      <div ref={rootRef} className="mx-auto w-full max-w-[500px] overflow-hidden">
+      <div
+        ref={rootRef}
+        className="mx-auto w-full max-w-[500px] overflow-hidden"
+      >
         <SvgPoster
-          svg={<div dangerouslySetInnerHTML={{ __html: resultAnnounceMarkup }} />}
+          svg={<div dangerouslySetInnerHTML={{ __html: markup }} />}
           maps={maps}
         />
       </div>
@@ -155,13 +216,17 @@ interface RankableRow {
 }
 
 /** First three ranked rows by rank, then percentage — ties (e.g. two firsts) are kept. */
-export function getTopRankers<T extends RankableRow>(rows: T[], limit = 3): T[] {
+export function getTopRankers<T extends RankableRow>(
+  rows: T[],
+  limit = 3,
+): T[] {
   return rows
     .filter((row) => row.summary.rank != null && row.summary.rank > 0)
     .slice()
-    .sort((a, b) =>
-      (a.summary.rank! - b.summary.rank!) ||
-      ((b.summary.totalPercentage ?? 0) - (a.summary.totalPercentage ?? 0)),
+    .sort(
+      (a, b) =>
+        a.summary.rank! - b.summary.rank! ||
+        (b.summary.totalPercentage ?? 0) - (a.summary.totalPercentage ?? 0),
     )
     .slice(0, limit);
 }
@@ -169,28 +234,52 @@ export function getTopRankers<T extends RankableRow>(rows: T[], limit = 3): T[] 
 const PODIUM_SLOTS = [1, 2, 3] as const;
 
 /** Medal / position-badge colours keyed by the real rank (gold, silver, bronze). */
-const MEDAL_THEME: Record<number, {
-  medalFill: string;
-  medalStroke: string;
-  ring: string;
-  ribbonLeft: string;
-  ribbonRight: string;
-  badgeFill: string;
-}> = {
-  1: { medalFill: 'url(#medal-gold)', medalStroke: '#fff3b0', ring: '#fffbeb', ribbonLeft: '#b4690e', ribbonRight: '#d98a16', badgeFill: '#78350f' },
-  2: { medalFill: 'url(#medal-silver)', medalStroke: '#f9fafb', ring: '#ffffff', ribbonLeft: '#4b5563', ribbonRight: '#6b7280', badgeFill: '#1f2937' },
-  3: { medalFill: 'url(#medal-bronze)', medalStroke: '#ffedd5', ring: '#fff7ed', ribbonLeft: '#7c2d12', ribbonRight: '#9a3412', badgeFill: '#431407' },
+const MEDAL_THEME: Record<
+  number,
+  {
+    medalFill: string;
+    medalStroke: string;
+    ring: string;
+    ribbonLeft: string;
+    ribbonRight: string;
+    badgeFill: string;
+  }
+> = {
+  1: {
+    medalFill: "url(#medal-gold)",
+    medalStroke: "#fff3b0",
+    ring: "#fffbeb",
+    ribbonLeft: "#b4690e",
+    ribbonRight: "#d98a16",
+    badgeFill: "#78350f",
+  },
+  2: {
+    medalFill: "url(#medal-silver)",
+    medalStroke: "#f9fafb",
+    ring: "#ffffff",
+    ribbonLeft: "#4b5563",
+    ribbonRight: "#6b7280",
+    badgeFill: "#1f2937",
+  },
+  3: {
+    medalFill: "url(#medal-bronze)",
+    medalStroke: "#ffedd5",
+    ring: "#fff7ed",
+    ribbonLeft: "#7c2d12",
+    ribbonRight: "#9a3412",
+    badgeFill: "#431407",
+  },
 };
 
 const medalMaps = (idPrefix: string, rank: number): SvgAttrMap[] => {
   const theme = MEDAL_THEME[rank] ?? MEDAL_THEME[3];
   return [
-    { id: `${idPrefix}-medal`, attr: 'fill', value: theme.medalFill },
-    { id: `${idPrefix}-medal`, attr: 'stroke', value: theme.medalStroke },
-    { id: `${idPrefix}-ring`, attr: 'stroke', value: theme.ring },
-    { id: `${idPrefix}-ribbon-left`, attr: 'fill', value: theme.ribbonLeft },
-    { id: `${idPrefix}-ribbon-right`, attr: 'fill', value: theme.ribbonRight },
-    { id: `${idPrefix}-badge`, attr: 'fill', value: theme.badgeFill },
+    { id: `${idPrefix}-medal`, attr: "fill", value: theme.medalFill },
+    { id: `${idPrefix}-medal`, attr: "stroke", value: theme.medalStroke },
+    { id: `${idPrefix}-ring`, attr: "stroke", value: theme.ring },
+    { id: `${idPrefix}-ribbon-left`, attr: "fill", value: theme.ribbonLeft },
+    { id: `${idPrefix}-ribbon-right`, attr: "fill", value: theme.ribbonRight },
+    { id: `${idPrefix}-badge`, attr: "fill", value: theme.badgeFill },
   ];
 };
 
@@ -203,59 +292,90 @@ export function RankSvgPoster({
   className,
 }: RankSvgPosterProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const { markup, failed } = useSvgTemplate(loadRankPosterSvg, "group");
+
+  if (failed || !markup) return <PosterTemplateFallback failed={failed} />;
 
   // Reset every podium slot first so stale data/photos never linger between updates.
   const defaultMaps: SvgAttrMap[] = PODIUM_SLOTS.flatMap((slot) => [
-    { id: `topper-${slot}`, attr: 'display', value: 'none' },
-    { id: `rank-poster-${slot}-badge`, attr: 'textContent', value: String(slot) },
-    { id: `rank-poster-${slot}-name`, attr: 'textContent', value: '' },
-    { id: `rank-poster-${slot}-percent`, attr: 'textContent', value: '—' },
-    { id: `rank-poster-${slot}-avatar`, attr: 'display', value: 'none' },
-    { id: `rank-poster-${slot}-avatar`, attr: 'href', value: '' },
-    { id: `rank-poster-${slot}-avatar`, attr: 'xlink:href', value: '' },
+    { id: `topper-${slot}`, attr: "display", value: "none" },
+    {
+      id: `rank-poster-${slot}-badge`,
+      attr: "textContent",
+      value: String(slot),
+    },
+    { id: `rank-poster-${slot}-name`, attr: "textContent", value: "" },
+    { id: `rank-poster-${slot}-percent`, attr: "textContent", value: "—" },
+    { id: `rank-poster-${slot}-avatar`, attr: "display", value: "none" },
+    { id: `rank-poster-${slot}-avatar`, attr: "href", value: "" },
+    { id: `rank-poster-${slot}-avatar`, attr: "xlink:href", value: "" },
     ...medalMaps(`rank-poster-${slot}`, slot),
   ]);
 
   const maps: SvgAttrMap[] = [
-    { id: 'rank-poster-madrasa-name', attr: 'textContent', value: madrasaName },
-    { id: 'rank-poster-exam-name', attr: 'textContent', value: examName },
-    { id: 'rank-poster-class-name', attr: 'textContent', value: classNameLabel },
+    { id: "rank-poster-madrasa-name", attr: "textContent", value: madrasaName },
+    { id: "rank-poster-exam-name", attr: "textContent", value: examName },
+    {
+      id: "rank-poster-class-name",
+      attr: "textContent",
+      value: classNameLabel,
+    },
   ];
 
   toppers.slice(0, 3).forEach((topper, index) => {
     const slot = PODIUM_SLOTS[index];
     maps.push(
-      { id: `topper-${slot}`, attr: 'display', value: 'inline' },
-      { id: `rank-poster-${slot}-badge`, attr: 'textContent', value: String(topper.rank) },
-      { id: `rank-poster-${slot}-name`, attr: 'textContent', value: topper.name },
+      { id: `topper-${slot}`, attr: "display", value: "inline" },
+      {
+        id: `rank-poster-${slot}-badge`,
+        attr: "textContent",
+        value: String(topper.rank),
+      },
+      {
+        id: `rank-poster-${slot}-name`,
+        attr: "textContent",
+        value: topper.name,
+      },
       {
         id: `rank-poster-${slot}-percent`,
-        attr: 'textContent',
-        value: topper.percentage != null ? `${topper.percentage.toFixed(2)}%` : '—',
+        attr: "textContent",
+        value:
+          topper.percentage != null ? `${topper.percentage.toFixed(2)}%` : "—",
       },
       ...medalMaps(`rank-poster-${slot}`, topper.rank),
     );
 
     if (topper.avatarUrl) {
       maps.push(
-        { id: `rank-poster-${slot}-avatar`, attr: 'href', value: topper.avatarUrl },
-        { id: `rank-poster-${slot}-avatar`, attr: 'xlink:href', value: topper.avatarUrl },
-        { id: `rank-poster-${slot}-avatar`, attr: 'display', value: 'inline' },
+        {
+          id: `rank-poster-${slot}-avatar`,
+          attr: "href",
+          value: topper.avatarUrl,
+        },
+        {
+          id: `rank-poster-${slot}-avatar`,
+          attr: "xlink:href",
+          value: topper.avatarUrl,
+        },
+        { id: `rank-poster-${slot}-avatar`, attr: "display", value: "inline" },
       );
     }
   });
 
   return (
-    <div className={className ?? 'space-y-3'}>
+    <div className={className ?? "space-y-3"}>
       <div className="flex items-center gap-2 flex-wrap">
         <PosterExportButton
           getElement={() => rootRef.current}
-          stem={`rank-poster-${examName}`.replace(/\s+/g, '-')}
+          stem={`rank-poster-${examName}`.replace(/\s+/g, "-")}
         />
       </div>
-      <div ref={rootRef} className="mx-auto w-full max-w-[500px] overflow-hidden">
+      <div
+        ref={rootRef}
+        className="mx-auto w-full max-w-[500px] overflow-hidden"
+      >
         <SvgPoster
-          svg={<div dangerouslySetInnerHTML={{ __html: rankPosterMarkup }} />}
+          svg={<div dangerouslySetInnerHTML={{ __html: markup }} />}
           maps={maps}
           defaultMaps={defaultMaps}
         />
@@ -267,22 +387,38 @@ export function RankSvgPoster({
 // ── Best-performance poster (SVG template) ───────────────────────────────────
 
 const escapeSvgText = (value: string) =>
-  value.replace(/[&<>"']/g, (char) => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[char] ?? char
-  ));
+  value.replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&apos;",
+      })[char] ?? char,
+  );
 
 function ordinalPlace(rank: number): string {
   const mod100 = rank % 100;
-  const suffix = mod100 >= 11 && mod100 <= 13
-    ? 'TH'
-    : (['TH', 'ST', 'ND', 'RD'][rank % 10] ?? 'TH');
+  const suffix =
+    mod100 >= 11 && mod100 <= 13
+      ? "TH"
+      : (["TH", "ST", "ND", "RD"][rank % 10] ?? "TH");
   return `${rank}${suffix}`;
 }
 
 /** Pick the largest font size that keeps the given text inside `maxWidth`. */
-function fitFontSize(text: string, base: number, maxWidth: number, widthPerEm: number): number {
+function fitFontSize(
+  text: string,
+  base: number,
+  maxWidth: number,
+  widthPerEm: number,
+): number {
   const estimated = text.length * widthPerEm * base;
-  return estimated > maxWidth ? Math.max(26, (maxWidth / (text.length * widthPerEm))) : base;
+  return estimated > maxWidth
+    ? Math.max(26, maxWidth / (text.length * widthPerEm))
+    : base;
 }
 
 export interface PerformanceSvgPosterProps {
@@ -292,9 +428,13 @@ export interface PerformanceSvgPosterProps {
   rank: number;
   madrasaName: string;
   /** Which ranking the student placed in. */
-  category?: 'total' | 'ibadah';
+  category?: "total" | "ibadah";
   /** Replaces the template's sample portrait when present. */
   photoUrl?: string | null;
+  /** Student gender (e.g. 'FEMALE'); hides the default avatar for girls when no photoUrl is set. */
+  gender?: string | null;
+  durationLabel?: string | null;
+  durationSubLabel?: string | null;
   className?: string;
 }
 
@@ -303,43 +443,204 @@ export function PerformanceSvgPoster({
   studentName,
   rank,
   madrasaName,
-  category = 'ibadah',
+  category = "ibadah",
   photoUrl,
+  gender,
+  durationLabel,
+  durationSubLabel,
   className,
 }: PerformanceSvgPosterProps) {
-  const name = studentName.trim().toUpperCase() || 'STUDENT NAME';
-  const placeLine = `${ordinalPlace(rank)} PLACE IN ${category === 'total' ? 'OVERALL' : 'IBADA'}`;
+  const { markup: templateMarkup, failed } = useSvgTemplate(
+    loadIbadaPerformanceSvg,
+    "ibada",
+  );
+
+  if (failed || !templateMarkup)
+    return <PosterTemplateFallback failed={failed} />;
+
+  const name = studentName.trim().toUpperCase() || "STUDENT NAME";
+  const placeLine = `${ordinalPlace(rank)} PLACE IN ${category === "total" ? "OVERALL" : "IBADA"}`;
 
   // The template stores the placeholder name/place as vector paths, so drop that
   // group and draw live text in the same spots instead.
-  let markup = ibadaPerformanceMarkup.replace(
+  let markup = templateMarkup.replace(
     /<g role="img" aria-label="[^"]*">[\s\S]*?<\/g>/,
-    '',
+    "",
   );
 
-  const escapedName = escapeSvgText(madrasaName.trim() || 'Madrasa Name');
+  const escapedName = escapeSvgText(madrasaName.trim() || "Madrasa Name");
   markup = markup.replace(
     /<tspan x="0" y="0">Madrasa Name<\/tspan>/,
     `<tspan x="0" y="0">${escapedName}</tspan>`,
   );
 
-  const photoTag = new RegExp(`<image id="${IBADA_SAMPLE_PHOTO_ID.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*/>`);
+  const photoTag = new RegExp(
+    `<image id="${IBADA_SAMPLE_PHOTO_ID.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*/>`,
+  );
   if (photoUrl) {
     markup = markup.replace(photoTag, (tag) =>
       tag
-        .replace(/xlink:href="[^"]*"/, `xlink:href="${escapeSvgText(photoUrl)}"`)
-        .replace(/preserveAspectRatio="none"/, 'preserveAspectRatio="xMidYMid slice"'),
+        .replace(
+          /xlink:href="[^"]*"/,
+          `xlink:href="${escapeSvgText(photoUrl)}"`,
+        )
+        .replace(
+          /preserveAspectRatio="none"/,
+          'preserveAspectRatio="xMidYMid slice"',
+        ),
     );
+  } else if (gender?.toUpperCase() === "FEMALE") {
+    markup = markup.replace(photoTag, "");
   }
 
   const nameSize = fitFontSize(name, 71, 730, 0.74);
   const nameText = `<text x="100.9" y="974.8" fill="url(#ibada-linear-gradient-1)" font-family="Geist, Inter, Arial, sans-serif" font-size="${nameSize.toFixed(1)}" font-weight="800" letter-spacing="0.5">${escapeSvgText(name)}</text>`;
   const placeText = `<text fill="url(#ibada-linear-gradient-1)" font-family="Geist, Inter, Arial, sans-serif" font-size="47" font-weight="800"><tspan x="100.2" y="1036">${escapeSvgText(placeLine)}</tspan><tspan x="100.7" y="1082.6">PERFORMANCE</tspan></text>`;
 
-  markup = markup.replace(/<\/g><\/svg>$/, `${nameText}${placeText}</g></svg>`);
+  const durationStr = durationLabel?.trim()
+    ? durationSubLabel?.trim()
+      ? `${durationLabel.trim().toUpperCase()} (${durationSubLabel.trim()})`
+      : durationLabel.trim().toUpperCase()
+    : durationSubLabel?.trim() || "";
+  const durationText = durationStr
+    ? `<text x="100.7" y="1126" fill="url(#ibada-linear-gradient-1)" font-family="Geist, Inter, Arial, sans-serif" font-size="26" font-weight="700" opacity="0.9">${escapeSvgText(durationStr)}</text>`
+    : "";
+
+  markup = markup.replace(
+    /<\/g><\/svg>$/,
+    `${nameText}${placeText}${durationText}</g></svg>`,
+  );
 
   return (
-    <div className={className ?? 'mx-auto w-full max-w-[500px] overflow-hidden'}>
+    <div
+      className={className ?? "mx-auto w-full max-w-[500px] overflow-hidden"}
+    >
+      <SvgPoster svg={<div dangerouslySetInnerHTML={{ __html: markup }} />} />
+    </div>
+  );
+}
+
+export interface BestPerformanceFullRankTopper {
+  rank: number;
+  name: string;
+  photoUrl?: string | null;
+  gender?: string | null;
+}
+
+export interface BestPerformanceFullRankSvgPosterProps {
+  madrasaName: string;
+  madrasaPlace?: string | null;
+  classNameLabel: string;
+  durationLabel: string;
+  durationSubLabel?: string | null;
+  toppers: BestPerformanceFullRankTopper[];
+  className?: string;
+}
+
+const FULL_RANK_SLOTS = [
+  { groupId: "positions", imageId: "no_bg_image__2_.png" },
+  { groupId: "positions-2", imageId: "no_bg_image__1_.png" },
+  { groupId: "positions-3", imageId: "no_bg_image.png" },
+] as const;
+
+function splitNameIntoTwoLines(
+  name: string,
+  maxSingleLineChars = 10,
+): string[] {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 1 || name.length <= maxSingleLineChars) {
+    return [name];
+  }
+  const mid = Math.ceil(name.length / 2);
+  let bestIdx = 1;
+  let bestDiff = Infinity;
+  let running = 0;
+  for (let i = 0; i < words.length - 1; i++) {
+    running += words[i].length + (i > 0 ? 1 : 0);
+    const diff = Math.abs(running - mid);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestIdx = i + 1;
+    }
+  }
+  return [words.slice(0, bestIdx).join(" "), words.slice(bestIdx).join(" ")];
+}
+
+/** The combined top-3 best-performance SVG poster, filled in with live student data. */
+export function BestPerformanceFullRankSvgPoster({
+  madrasaName,
+  madrasaPlace,
+  classNameLabel,
+  durationLabel,
+  durationSubLabel,
+  toppers,
+  className,
+}: BestPerformanceFullRankSvgPosterProps) {
+  const durationText = durationSubLabel?.trim()
+    ? `${durationLabel.trim().toUpperCase() || "PERFORMANCE"} (${durationSubLabel.trim()})`
+    : durationLabel.trim().toUpperCase() || "PERFORMANCE";
+  const durationElement = `<text transform="matrix(1 0 0 1 141.659 445)" x="0" y="0" font-family="'Inter Display', Inter, sans-serif" font-size="24" font-weight="700" fill="#111111">${escapeSvgText(durationText)}</text>`;
+
+  let markup = bestPerformanceFullRankMarkup
+    .replace(
+      /<tspan x="0\.5" y="0">Madrasa Name<\/tspan>/,
+      `<tspan x="0.5" y="0">${escapeSvgText(madrasaName.trim() || "Madrasa Name")}</tspan>`,
+    )
+    .replace(
+      /<tspan x="0\.4" y="0">Madrasa Place<\/tspan>/,
+      `<tspan x="0.4" y="0">${escapeSvgText(madrasaPlace?.trim() || "")}</tspan>`,
+    )
+    .replace(
+      /<tspan x="0\.25" y="0">CLASS NAME<\/tspan>/,
+      `<tspan x="0.25" y="0">${escapeSvgText(classNameLabel.trim().toUpperCase() || "ALL CLASSES")}</tspan>`,
+    )
+    .replace(/<text[^>]*><tspan x="0" y="0">DURATION<\/tspan><\/text>/, "")
+    .replace(
+      /(<tspan x="0" y="0">PERFORMER<\/tspan><\/text>)/,
+      `$1${durationElement}`,
+    );
+
+  FULL_RANK_SLOTS.forEach(({ groupId, imageId }, index) => {
+    const topper = toppers[index];
+    const escapedImageId = imageId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const imageTagRegex = new RegExp(`<image id="${escapedImageId}"[^>]*/>`);
+
+    if (!topper) {
+      markup = markup
+        .replace(`<g id="${groupId}"`, `<g id="${groupId}" display="none"`)
+        .replace(imageTagRegex, "");
+      return;
+    }
+
+    const rawName = topper.name.trim().toUpperCase() || "STUDENT";
+    const lines = splitNameIntoTwoLines(rawName);
+    const tspans =
+      lines.length === 2
+        ? `<tspan x="0" y="-12" font-size="26">${escapeSvgText(lines[0])}</tspan><tspan x="0" y="20" font-size="26">${escapeSvgText(lines[1])}</tspan>`
+        : `<tspan x="0" y="0" font-size="26">${escapeSvgText(lines[0])}</tspan>`;
+    markup = markup.replace(/<tspan x="0" y="0">HADI<\/tspan>/, tspans);
+
+    if (topper.photoUrl) {
+      markup = markup.replace(imageTagRegex, (tag) =>
+        tag
+          .replace(
+            /xlink:href="[^"]*"/,
+            `xlink:href="${escapeSvgText(topper.photoUrl!)}"`,
+          )
+          .replace(
+            /preserveAspectRatio="none"/,
+            'preserveAspectRatio="xMidYMid slice"',
+          ),
+      );
+    } else if (topper.gender?.toUpperCase() === "FEMALE") {
+      markup = markup.replace(imageTagRegex, "");
+    }
+  });
+
+  return (
+    <div
+      className={className ?? "mx-auto w-full max-w-[500px] overflow-hidden"}
+    >
       <SvgPoster svg={<div dangerouslySetInnerHTML={{ __html: markup }} />} />
     </div>
   );
@@ -364,50 +665,60 @@ export function RankIndividualSvgPoster({
   className,
 }: RankIndividualSvgPosterProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const { markup, failed } = useSvgTemplate(
+    loadRankIndividualSvg,
+    "individual",
+  );
+
+  if (failed || !markup) return <PosterTemplateFallback failed={failed} />;
 
   const defaultMaps: SvgAttrMap[] = [
-    { id: 'individual-badge', attr: 'textContent', value: String(topper.rank) },
-    { id: 'individual-name', attr: 'textContent', value: '' },
-    { id: 'individual-percent', attr: 'textContent', value: '—' },
-    { id: 'individual-guardian', attr: 'display', value: 'none' },
-    { id: 'individual-avatar', attr: 'display', value: 'none' },
-    { id: 'individual-avatar', attr: 'href', value: '' },
-    { id: 'individual-avatar', attr: 'xlink:href', value: '' },
-    ...medalMaps('individual', topper.rank),
+    { id: "individual-badge", attr: "textContent", value: String(topper.rank) },
+    { id: "individual-name", attr: "textContent", value: "" },
+    { id: "individual-percent", attr: "textContent", value: "—" },
+    { id: "individual-guardian", attr: "display", value: "none" },
+    { id: "individual-avatar", attr: "display", value: "none" },
+    { id: "individual-avatar", attr: "href", value: "" },
+    { id: "individual-avatar", attr: "xlink:href", value: "" },
+    ...medalMaps("individual", topper.rank),
   ];
 
   const maps: SvgAttrMap[] = [
-    { id: 'individual-madrasa-name', attr: 'textContent', value: madrasaName },
-    { id: 'individual-exam-name', attr: 'textContent', value: examName },
-    { id: 'individual-class-name', attr: 'textContent', value: classNameLabel },
-    { id: 'individual-badge', attr: 'textContent', value: String(topper.rank) },
-    { id: 'individual-name', attr: 'textContent', value: topper.name },
+    { id: "individual-madrasa-name", attr: "textContent", value: madrasaName },
+    { id: "individual-exam-name", attr: "textContent", value: examName },
+    { id: "individual-class-name", attr: "textContent", value: classNameLabel },
+    { id: "individual-badge", attr: "textContent", value: String(topper.rank) },
+    { id: "individual-name", attr: "textContent", value: topper.name },
     {
-      id: 'individual-percent',
-      attr: 'textContent',
-      value: topper.percentage != null ? `${topper.percentage.toFixed(2)}%` : '—',
+      id: "individual-percent",
+      attr: "textContent",
+      value:
+        topper.percentage != null ? `${topper.percentage.toFixed(2)}%` : "—",
     },
   ];
 
   if (topper.avatarUrl) {
     maps.push(
-      { id: 'individual-avatar', attr: 'href', value: topper.avatarUrl },
-      { id: 'individual-avatar', attr: 'xlink:href', value: topper.avatarUrl },
-      { id: 'individual-avatar', attr: 'display', value: 'inline' },
+      { id: "individual-avatar", attr: "href", value: topper.avatarUrl },
+      { id: "individual-avatar", attr: "xlink:href", value: topper.avatarUrl },
+      { id: "individual-avatar", attr: "display", value: "inline" },
     );
   }
 
   return (
-    <div className={className ?? 'space-y-3'}>
+    <div className={className ?? "space-y-3"}>
       <div className="flex items-center gap-2 flex-wrap">
         <PosterExportButton
           getElement={() => rootRef.current}
-          stem={`rank-${topper.rank}-${topper.name}`.replace(/\s+/g, '-')}
+          stem={`rank-${topper.rank}-${topper.name}`.replace(/\s+/g, "-")}
         />
       </div>
-      <div ref={rootRef} className="mx-auto w-full max-w-[500px] overflow-hidden">
+      <div
+        ref={rootRef}
+        className="mx-auto w-full max-w-[500px] overflow-hidden"
+      >
         <SvgPoster
-          svg={<div dangerouslySetInnerHTML={{ __html: rankIndividualMarkup }} />}
+          svg={<div dangerouslySetInnerHTML={{ __html: markup }} />}
           maps={maps}
           defaultMaps={defaultMaps}
         />

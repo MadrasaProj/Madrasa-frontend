@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/fetch";
+import { apiFetch, friendlyApiMessage, friendlyErrorMessage } from "@/lib/fetch";
 
 const API_ORIGIN =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_ORIGIN) ?? "http://localhost:3000";
@@ -74,7 +74,7 @@ export interface CreateStudentPayload {
   medicalNotes?: string;
 }
 
-export interface UpdateStudentPayload extends Partial<CreateStudentPayload> {}
+export type UpdateStudentPayload = Partial<CreateStudentPayload>;
 
 /** Maps field name → error message, e.g. { adno: "Admission number already in use" } */
 export type FieldErrors = Record<string, string>;
@@ -189,18 +189,22 @@ export async function uploadStudentPhoto(
   formData.append("photo", file);
 
   const url = `${V2_BASE}/${clientId}/students/${studentId}/photo`;
-  const res = await fetch(url, {
-    method: "PATCH",
-    headers: { Authorization: `Bearer ${token}` },
-    body: formData,
-  });
+  try {
+    const res = await fetch(url, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
 
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ message: "Upload failed" }));
-    throw new Error(err.message || "Upload failed");
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ message: "Upload failed" }));
+      throw new Error(friendlyApiMessage(err, res.status));
+    }
+
+    return await res.json();
+  } catch (error) {
+    throw new Error(friendlyErrorMessage(error, "Could not upload the student photo. Try again."));
   }
-
-  return res.json();
 }
 
 export function deleteStudent(

@@ -19,7 +19,9 @@ export default function PwaInstallBanner() {
       if (sessionStorage.getItem("pwa_banner_dismissed") === "true") {
         setDismissed(true);
       }
-    } catch {}
+    } catch {
+      // The install prompt can still be used for this session.
+    }
   }, []);
 
   useEffect(() => {
@@ -37,7 +39,9 @@ export default function PwaInstallBanner() {
     setOpen(false);
     try {
       sessionStorage.setItem("pwa_banner_dismissed", "true");
-    } catch {}
+    } catch {
+      // The banner stays dismissed until the page reloads.
+    }
   };
 
   const handleInstall = async () => {
