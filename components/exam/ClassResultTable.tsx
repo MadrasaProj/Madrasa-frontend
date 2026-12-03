@@ -49,6 +49,7 @@ function drawPdfText(
   pdf.setFontSize(fontSize);
 
   // jsPDF's built-in font cannot shape Malayalam. Rasterize only those text runs.
+  // eslint-disable-next-line no-control-regex
   if (/[^\x00-\x7F]/.test(text)) {
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("2d");

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
+import { friendlyApiMessage, friendlyErrorMessage } from "@/lib/fetch";
 import { queryKeys } from "@/lib/queryKeys";
 import {
   getParentStudents,
@@ -36,19 +37,23 @@ export function useUpdateStudent(ctx: AuthCtx) {
   const qc = useQueryClient();
   return useMutation<StudentRecord, Error, { studentId: string; data: Record<string, unknown> }>({
     mutationFn: async ({ studentId, data }) => {
-      const res = await fetch(`${V2_BASE}/${ctx.clientId}/students/${studentId}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${ctx.token}`,
-        },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ message: "Update failed" }));
-        throw new Error(err.message ?? "Update failed");
+      try {
+        const res = await fetch(`${V2_BASE}/${ctx.clientId}/students/${studentId}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${ctx.token}`,
+          },
+          body: JSON.stringify(data),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ message: "Update failed" }));
+          throw new Error(friendlyApiMessage(err, res.status));
+        }
+        return await res.json();
+      } catch (error) {
+        throw new Error(friendlyErrorMessage(error, "Could not update the student. Please try again."));
       }
-      return res.json();
     },
     onSuccess: (updated, vars) => {
       qc.setQueryData(queryKeys.students.profile(ctx.clientId, vars.studentId), updated);

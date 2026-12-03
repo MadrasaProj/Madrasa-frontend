@@ -1,4 +1,5 @@
 import { AuthApiError } from "@/lib/auth-api";
+import { friendlyApiMessage, friendlyErrorMessage } from "@/lib/fetch";
 
 async function registerFcmToken(
   clientId: string,
@@ -27,15 +28,16 @@ async function registerFcmToken(
 
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const message =
-        typeof payload?.message === "string"
-          ? payload.message
-          : "Failed to register FCM token";
+      const message = friendlyApiMessage(payload, response.status);
       throw new AuthApiError(message, {
         code: payload?.errorCode,
         statusCode: payload?.statusCode ?? response.status,
       });
     }
+  } catch (error) {
+    throw new AuthApiError(friendlyErrorMessage(error), {
+      code: (error as Error)?.name === "AbortError" ? "TIMEOUT" : "NETWORK",
+    });
   } finally {
     clearTimeout(timer);
   }

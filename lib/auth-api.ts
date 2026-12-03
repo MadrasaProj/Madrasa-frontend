@@ -1,4 +1,4 @@
-import { NETWORK_ERROR, TIMEOUT_ERROR, apiFetch } from "@/lib/fetch";
+import { friendlyApiMessage, friendlyErrorMessage, NETWORK_ERROR, TIMEOUT_ERROR, apiFetch } from "@/lib/fetch";
 
 const API_ORIGIN =
   import.meta.env.VITE_API_ORIGIN ?? "http://localhost:3000";
@@ -50,12 +50,7 @@ export async function postJson<T>(
 
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const message =
-        typeof payload?.message === "string"
-          ? payload.message
-          : Array.isArray(payload?.message)
-            ? payload.message.join(", ")
-            : payload?.error || "Request failed";
+      const message = friendlyApiMessage(payload, response.status);
       throw new AuthApiError(message, {
         code: payload?.errorCode,
         statusCode: payload?.statusCode ?? response.status,
@@ -87,7 +82,7 @@ export async function postJson<T>(
       throw new AuthApiError(NETWORK_ERROR, { code: "NETWORK" });
     }
 
-    throw err;
+    throw new AuthApiError(friendlyErrorMessage(err), { code: "UNKNOWN" });
   } finally {
     clearTimeout(timer);
   }

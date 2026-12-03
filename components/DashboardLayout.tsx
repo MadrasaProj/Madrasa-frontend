@@ -415,6 +415,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { lang } = useLanguageStore();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [resolvingClient, setResolvingClient] = useState(false);
+  const [clientResolutionError, setClientResolutionError] = useState(false);
+  const [clientResolutionAttempt, setClientResolutionAttempt] = useState(0);
 
   const slug = getTenantSlugFromPath(pathname);
   const needsResolution = !!(
@@ -452,6 +454,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     }
 
     // Otherwise, we need to resolve the clientId for this slug
+    setClientResolutionError(false);
     setResolvingClient(true);
     import("@/lib/super-admin-api")
       .then(({ listClients }) => listClients(accessToken))
@@ -460,17 +463,17 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         if (client) {
           switchToClient(client.id, client.slug);
         } else {
-          console.error(`Client not found for slug: ${slug}`);
+          setClientResolutionError(true);
           // No redirect per spec – stay on page and let inline handling show fallback
         }
       })
-      .catch((e) => {
-        console.error("Failed to list clients for super-admin slug sync:", e);
+      .catch(() => {
+        setClientResolutionError(true);
       })
       .finally(() => {
         setResolvingClient(false);
       });
-  }, [hasHydrated, user, accessToken, pathname, activeTenantSlug, activeClientId, switchToClient, navigate]);
+  }, [hasHydrated, user, accessToken, pathname, activeTenantSlug, activeClientId, switchToClient, navigate, clientResolutionAttempt]);
 
   // Fetch client config using cached query hook
   const { data: clientConfig } = useClientConfig({
@@ -492,10 +495,39 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     syncActiveForPath(pathname);
   }, [hasHydrated, pathname, syncActiveForPath]);
 
-  const isResolving = resolvingClient || needsResolution;
+  const isResolving = resolvingClient || (needsResolution && !clientResolutionError);
 
   if (!hasHydrated || isResolving) {
     return <DashboardLayoutSkeleton />;
+  }
+
+  if (user?.actorType === "SUPER_ADMIN" && needsResolution && clientResolutionError) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-[#f7f8f5] p-6">
+        <section className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-sm" role="alert">
+          <h1 className="text-lg font-semibold text-gray-900">This madrasa couldn’t be opened</h1>
+          <p className="mt-2 text-sm text-gray-600">
+            We couldn’t load this madrasa workspace. Check your connection, then try again.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              onClick={() => setClientResolutionAttempt((attempt) => attempt + 1)}
+            >
+              Try again
+            </button>
+            <button
+              type="button"
+              className="rounded-xl border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-500"
+              onClick={() => navigate("/admin", { replace: true })}
+            >
+              Back to platform
+            </button>
+          </div>
+        </section>
+      </main>
+    );
   }
 
   if (!user) {

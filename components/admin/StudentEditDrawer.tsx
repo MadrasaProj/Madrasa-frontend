@@ -23,6 +23,7 @@ import { t } from "@/lib/i18n";
 import { useLanguageStore } from "@/store/language";
 import { toast } from "sonner";
 import { useAvatarCropper } from "@/hooks/useAvatarCropper";
+import { validatePasswordStrength } from "@/lib/password-validation";
 
 interface FormState {
   name: string; uid: string; adno: string; classId: string; gender: "MALE" | "FEMALE";
@@ -81,50 +82,6 @@ export interface StudentEditDrawerProps {
   onSaved: (student: StudentRecord) => void;
   onDelete?: () => void;
 }
-
-const validatePasswordStrength = (password: string, phone?: string, dobVal?: string): string | null => {
-  if (!password || password.length < 8) {
-    return "Password must be at least 8 characters long.";
-  }
-
-  const hasUppercase = /[A-Z]/.test(password);
-  const hasLowercase = /[a-z]/.test(password);
-  const hasDigit = /[0-9]/.test(password);
-
-  if (!hasUppercase || !hasLowercase || !hasDigit) {
-    return "Password must contain at least one uppercase letter, one lowercase letter, and one number.";
-  }
-
-  const normalized = password.toLowerCase();
-
-  const WEAK_PASSWORDS = [
-    'password', '123456', '12345678', '123456789', 'qwerty', '123123', '111111',
-    'password123', 'admin123', 'madrasa', 'madrasa123', 'welcome', 'letmein',
-    'school123', 'parent123', 'student123', 'pass123', 'user123', 'changekey'
-  ];
-
-  const isWeak = WEAK_PASSWORDS.some((weak) => normalized.includes(weak));
-  if (isWeak) {
-    return "Password is too common or easy to guess. Please choose a stronger password.";
-  }
-
-  if (phone) {
-    const cleanPhone = phone.replace(/\+/g, '').trim();
-    if (cleanPhone.length >= 4 && normalized.includes(cleanPhone.toLowerCase())) {
-      return "Password must not contain parent's phone number.";
-    }
-  }
-
-  if (dobVal) {
-    const match = dobVal.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    const dobStr = match ? `${match[3]}${match[2]}${match[1]}` : dobVal.replace(/[^0-9]/g, "");
-    if (dobStr.length >= 6 && normalized.includes(dobStr)) {
-      return "Password must not contain student's date of birth.";
-    }
-  }
-
-  return null;
-};
 
 export default function StudentEditDrawer({
   open, onClose, mode, student, classes, onSaved, onDelete,
@@ -202,20 +159,22 @@ export default function StudentEditDrawer({
   const validateTab2 = (): boolean => {
     const errs: Record<string, string> = {};
     if (!form.parentPhone.trim()) {
-      errs.parentPhone = "Parent phone number is required";
+      errs.parentPhone = "Enter the parent’s phone number.";
+    } else if (!/^[+\d\s().-]+$/.test(form.parentPhone.trim())) {
+      errs.parentPhone = "Use digits, spaces, +, hyphens, parentheses, or periods.";
     } else {
       const clean = form.parentPhone.replace(/\D/g, "");
       if (clean.length < 7 || clean.length > 15) {
-        errs.parentPhone = "Enter a valid mobile number (7–15 digits)";
+        errs.parentPhone = "Enter a phone number with 7–15 digits.";
       }
     }
     if (form.parentAltPhone && !/^\+?\d{7,15}$/.test(form.parentAltPhone.replace(/[\s\-()]/g, ""))) {
       errs.parentAltPhone = "Enter a valid phone (7–15 digits)";
     }
     if (!isEditing) {
-      if (!siblingInfo) {
+      if (!siblingInfo?.hasExistingPassword) {
         if (!form.parentPassword.trim()) {
-          errs.parentPassword = "Password is required for new parent accounts";
+          errs.parentPassword = "Enter a password for this new parent account.";
         } else {
           const strengthError = validatePasswordStrength(form.parentPassword, form.parentPhone, form.dateOfBirth);
           if (strengthError) errs.parentPassword = strengthError;
@@ -260,20 +219,22 @@ export default function StudentEditDrawer({
     if (!form.name.trim()) errs.name = "Name is required";
     if (!form.adno.trim()) errs.adno = "Admission number is required";
     if (!form.parentPhone.trim()) {
-      errs.parentPhone = "Parent phone number is required";
+      errs.parentPhone = "Enter the parent’s phone number.";
+    } else if (!/^[+\d\s().-]+$/.test(form.parentPhone.trim())) {
+      errs.parentPhone = "Use digits, spaces, +, hyphens, parentheses, or periods.";
     } else {
       const clean = form.parentPhone.replace(/\D/g, "");
       if (clean.length < 7 || clean.length > 15) {
-        errs.parentPhone = "Enter a valid mobile number (7–15 digits)";
+        errs.parentPhone = "Enter a phone number with 7–15 digits.";
       }
     }
     if (form.parentAltPhone && !/^\+?\d{7,15}$/.test(form.parentAltPhone.replace(/[\s\-()]/g, ""))) {
       errs.parentAltPhone = "Enter a valid phone (7–15 digits)";
     }
     if (!isEditing) {
-      if (!siblingInfo) {
+      if (!siblingInfo?.hasExistingPassword) {
         if (!form.parentPassword.trim()) {
-          errs.parentPassword = "Password is required for new parent accounts";
+          errs.parentPassword = "Enter a password for this new parent account.";
         } else {
           const strengthError = validatePasswordStrength(form.parentPassword, form.parentPhone, form.dateOfBirth);
           if (strengthError) errs.parentPassword = strengthError;
@@ -366,13 +327,13 @@ export default function StudentEditDrawer({
     if (!isEditing && !form.parentPassword.trim() && form.parentPhone.trim()) {
       try {
         const check = await checkParentPhone(activeClientId, accessToken, form.parentPhone);
-        if (!check.exists || check.students.length === 0) {
+        if (!check.exists || check.students.length === 0 || !check.hasExistingPassword) {
           setFieldErrors((prev) => ({
             ...prev,
-            parentPassword: "Password is required for new parent accounts",
+            parentPassword: "Enter a password for this new parent account.",
           }));
           setTab("parent");
-          toast.error("Password is required for new parent accounts.");
+          toast.error("Enter a password for this new parent account.");
           return;
         }
       } catch {
@@ -628,15 +589,15 @@ export default function StudentEditDrawer({
                 <label htmlFor="student-parent-password" className={labelClass}>
                   {isEditing
                     ? "New parent password"
-                    : siblingInfo
+                    : siblingInfo?.hasExistingPassword
                       ? `${t("adminPages", "parentLoginPwd", lang)} (optional - inherited)`
                       : `${t("adminPages", "parentLoginPwd", lang)} *`}
                 </label>
                 {isEditing && <p className="text-xs text-gray-500">Leave blank to keep the current password.</p>}
-                {!isEditing && siblingInfo && (
+                {!isEditing && siblingInfo?.hasExistingPassword && (
                   <p className="text-xs text-amber-700">Existing parent phone found. Password will be inherited from sibling accounts unless you enter a new one.</p>
                 )}
-                {!isEditing && !siblingInfo && (
+                {!isEditing && !siblingInfo?.hasExistingPassword && (
                   <p className="text-xs text-gray-500">Required. Parent will use their phone number and this password to log in.</p>
                 )}
                 <div className="relative">
@@ -654,9 +615,9 @@ export default function StudentEditDrawer({
                     placeholder={
                       isEditing
                         ? "Leave blank to keep current"
-                        : siblingInfo
+                        : siblingInfo?.hasExistingPassword
                           ? "Leave blank to inherit sibling password"
-                          : t("adminPages", "minSixChars", lang)
+                        : t("adminPages", "parentPasswordHint", lang)
                     }
                     aria-invalid={!!fieldErrors.parentPassword}
                     onChange={(event) => {

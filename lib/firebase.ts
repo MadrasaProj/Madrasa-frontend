@@ -51,32 +51,22 @@ export async function requestFcmToken(
   serviceWorkerRegistration?: ServiceWorkerRegistration,
 ): Promise<string | null> {
   if (!("Notification" in window)) {
-    console.log("[FCM] Notification API not available");
     return null;
   }
 
-  console.log("[FCM] Current permission:", Notification.permission);
   const permission = await Notification.requestPermission();
-  console.log("[FCM] Permission result:", permission);
-  if (permission !== "granted") {
-    console.log("[FCM] Notification permission not granted");
-    return null;
-  }
+  if (permission !== "granted") return null;
 
   const msg = getFirebaseMessaging();
-  if (!msg) {
-    console.log("[FCM] Firebase messaging not available");
-    return null;
-  }
+  if (!msg) return null;
 
   // If no registration passed, wait for any existing SW to be ready
   let swReg = serviceWorkerRegistration;
   if (!swReg && "serviceWorker" in navigator) {
     try {
       swReg = await navigator.serviceWorker.ready;
-      console.log("[FCM] Got SW from ready promise:", swReg?.scope);
-    } catch (e) {
-      console.log("[FCM] No SW ready:", e);
+    } catch {
+      // FCM can still request a token without an explicit registration.
     }
   }
 
@@ -87,10 +77,8 @@ export async function requestFcmToken(
       vapidKey: vKey,
       serviceWorkerRegistration: swReg,
     });
-    console.log("[FCM] Token result:", token );
     return token || null;
-  } catch (err) {
-    console.error("[FCM] getToken failed:", err);
+  } catch {
     return null;
   }
 }
@@ -100,8 +88,7 @@ export async function deleteFcmToken(): Promise<boolean> {
   if (!msg) return false;
   try {
     return await deleteToken(msg);
-  } catch (err) {
-    console.error("[FCM] deleteToken failed:", err);
+  } catch {
     return false;
   }
 }
@@ -116,8 +103,8 @@ export async function dismissActiveNotifications(): Promise<void> {
         n.close();
       }
     }
-  } catch (err) {
-    console.warn("[FCM] Failed to dismiss active notifications:", err);
+  } catch {
+    // Closing notifications is best-effort and must not disrupt navigation.
   }
 }
 

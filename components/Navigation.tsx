@@ -653,21 +653,22 @@ export function Sidebar({
     }
   }, [pathname]);
 
-  if (!user) return null;
-
-  const isSuperAdmin = user.actorType === "SUPER_ADMIN";
+  const isSuperAdmin = user?.actorType === "SUPER_ADMIN";
   const hasActiveClient = !!activeClientId;
   const isSuperAdminPortal = isSuperAdmin && !hasActiveClient;
-  const isClientAdminView =
+  const isClientAdminView = Boolean(user && (
     (user.role === "admin" && !isSuperAdmin) ||
-    (isSuperAdmin && hasActiveClient);
+    (isSuperAdmin && hasActiveClient)
+  ));
 
   const isCategorizedView = isClientAdminView || isSuperAdminPortal;
 
-  const categories = isSuperAdminPortal
-    ? getSuperAdminCategories(user.role, user.actorType)
-    : isClientAdminView
-      ? getAdminCategories(user.role, user.actorType)
+  const categories = !user
+    ? []
+    : isSuperAdminPortal
+      ? getSuperAdminCategories(user.role, user.actorType)
+      : isClientAdminView
+        ? getAdminCategories(user.role, user.actorType)
       : [];
 
   const [expandedCategories, setExpandedCategories] = useState<
@@ -705,7 +706,9 @@ export function Sidebar({
       if (saved) {
         return { ...initial, ...JSON.parse(saved) };
       }
-    } catch (e) {}
+    } catch {
+      // Navigation remains usable when browser storage is unavailable.
+    }
     return initial;
   });
 
@@ -731,12 +734,16 @@ export function Sidebar({
               "sidebar_expanded_categories",
               JSON.stringify(next),
             );
-          } catch (e) {}
+          } catch {
+            // Keep the expanded state in memory if storage is unavailable.
+          }
           return next;
         });
       }
     });
   }, [pathname, isCategorizedView, slugPrefix]);
+
+  if (!user) return null;
 
   const toggleCategory = (id: string) => {
     setExpandedCategories((prev) => {
@@ -746,7 +753,9 @@ export function Sidebar({
           "sidebar_expanded_categories",
           JSON.stringify(next),
         );
-      } catch (e) {}
+      } catch {
+        // Keep the expanded state in memory if storage is unavailable.
+      }
       return next;
     });
   };

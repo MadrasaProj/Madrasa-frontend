@@ -21,6 +21,7 @@ import { useAuthStore } from "@/store/auth";
 import { useActiveClass } from "@/store/activeClass";
 import { useLanguageStore } from "@/store/language";
 import { t, type Lang } from "@/lib/i18n";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 import { cn } from "@/lib/utils";
 import {
   FileText, Plus, Save, CheckCircle2, Loader2, Trash2, Pencil,
@@ -137,7 +138,7 @@ function JournalList({ entries, openEdit, handleDelete, deletingId, lang }: {
                     </div>
 
                     {/* Content */}
-                    <div className="text-base leading-relaxed line-clamp-4 [&_ul]:pl-5 [&_ol]:pl-5 [&_img]:max-w-full [&_img]:rounded-lg [&_p]:mb-2" dangerouslySetInnerHTML={{ __html: entry.content }} />
+                    <div className="text-base leading-relaxed line-clamp-4 [&_ul]:pl-5 [&_ol]:pl-5 [&_img]:max-w-full [&_img]:rounded-lg [&_p]:mb-2" dangerouslySetInnerHTML={{ __html: sanitizeHtml(entry.content) }} />
 
                     {/* Footer */}
                     <div className="flex items-center gap-3 mt-4 pt-3 border-t border-black/5">

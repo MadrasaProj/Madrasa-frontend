@@ -15,6 +15,7 @@ import { useAuthStore } from "@/store/auth";
 import { useLanguageStore } from "@/store/language";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { passwordStrengthScore, validatePasswordStrength } from "@/lib/password-validation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Loader2, CheckCircle, AlertCircle, Phone, Mail,
@@ -38,52 +39,7 @@ const readOnlyCls =
 
 type Strength = 0 | 1 | 2 | 3 | 4;
 
-function passwordStrength(pw: string): Strength {
-  if (!pw) return 0;
-  let s = 0;
-  if (pw.length >= 8) s++;
-  if (/[A-Z]/.test(pw)) s++;
-  if (/[0-9]/.test(pw)) s++;
-  if (/[^A-Za-z0-9]/.test(pw)) s++;
-  return Math.min(s, 4) as Strength;
-}
-
-const validatePasswordStrength = (password: string, phone?: string): string | null => {
-  if (!password || password.length < 8) {
-    return "Password must be at least 8 characters long.";
-  }
-
-  const hasUppercase = /[A-Z]/.test(password);
-  const hasLowercase = /[a-z]/.test(password);
-  const hasDigit = /[0-9]/.test(password);
-  const hasSpecial = /[^A-Za-z0-9]/.test(password);
-
-  if (!hasUppercase || !hasLowercase || !hasDigit || !hasSpecial) {
-    return "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character.";
-  }
-
-  const normalized = password.toLowerCase();
-
-  const WEAK_PASSWORDS = [
-    'password', '123456', '12345678', '123456789', 'qwerty', '123123', '111111',
-    'password123', 'admin123', 'madrasa', 'madrasa123', 'welcome', 'letmein',
-    'school123', 'parent123', 'student123', 'pass123', 'user123', 'changekey'
-  ];
-
-  const isWeak = WEAK_PASSWORDS.some((weak) => normalized.includes(weak));
-  if (isWeak) {
-    return "Password is too common or easy to guess. Please choose a stronger password.";
-  }
-
-  if (phone) {
-    const cleanPhone = phone.replace(/\+/g, '').trim();
-    if (cleanPhone.length >= 4 && normalized.includes(cleanPhone.toLowerCase())) {
-      return "Password must not contain your phone number.";
-    }
-  }
-
-  return null;
-};
+const passwordStrength = (password: string): Strength => passwordStrengthScore(password);
 
 const STRENGTH_KEYS: Record<number, string> = {
   0: "—",
@@ -899,7 +855,7 @@ export default function ProfilePage({ config, layout }: ProfilePageProps) {
                         { label: t("common", "char8plus", lang), done: newPassword.length >= 8 },
                         { label: t("common", "upperLower", lang), done: /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword) },
                         { label: t("common", "hasNumber", lang),    done: /[0-9]/.test(newPassword) },
-                        { label: t("common", "hasSymbol", lang),    done: /[^A-Za-z0-9]/.test(newPassword) },
+                        { label: t("common", "noOuterSpaces", lang), done: !!newPassword && newPassword === newPassword.trim() },
                       ].map((c) => (
                         <li key={c.label} className="flex items-center gap-1.5 text-[11px]">
                           {c.done ? <CheckCircle2 className="w-3.5 h-3.5 text-primary-500 shrink-0" />

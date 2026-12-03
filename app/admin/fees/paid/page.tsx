@@ -77,13 +77,17 @@ export default function AdminFeesPaidPage() {
       try {
         const teachersRes = await getTeachers(cid, token, { limit: 500 });
         for (const t of teachersRes.data ?? []) map[t.id] = t.name;
-      } catch {}
+      } catch {
+        // Keep names unavailable when directory lookup fails; page can still render.
+      }
       try {
         const usersRes = await apiFetch<{ data: { id: string; name: string }[] }>(
           `${import.meta.env.VITE_API_ORIGIN ?? "http://localhost:3000"}/api/v2/${cid}/users`, token
         );
         for (const u of usersRes.data ?? []) map[u.id] = u.name;
-      } catch {}
+      } catch {
+        // Keep names unavailable when directory lookup fails; page can still render.
+      }
       setTeachers(map);
     })();
   }, [cid, token]);

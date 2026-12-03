@@ -1,4 +1,4 @@
-# CLAUDE.md — madrasa-new-frontend
+﻿# CLAUDE.md — madrasa-new-frontend
 
 ## Project Overview
 
@@ -144,7 +144,7 @@ VITE_API_BASE_PATH=/api/v2
 ## Dev Commands
 
 ```bash
-npm run dev      # Vite dev server (default port 9000)
+npm run dev      # Vite dev server (default port 1234)
 npm run build    # tsc -b && vite build → dist/
 npm run preview  # Preview dist/
 npm run lint     # ESLint
@@ -173,13 +173,9 @@ Animations: framer-motion `initial/animate` pattern on page entry.
 `public/_redirects` — `/* /index.html 200` — already in place.  
 Build cmd: `npm run build`. Output: `dist/`.
 
-## Mock Data Status
+## Remaining Mock Data
 
-| Page | Status |
-|---|---|
-| `teacher/attendance` | **REAL API** |
-| `admin/students`, `admin/teachers` | **REAL API** |
-| Everything else | Mock data |
+Current screens importing mock data: teacher elections, parent elections, admin elections, admin seats, and admin SKSBV. Committee expenses still lack a backend API. Most other areas use API modules; verify each workflow before extending it.
 
 Wire new pages: import from `lib/*-api.ts`, get `{ user, accessToken }` from `useAuthStore`, pass `user.clientId` + `accessToken`, handle loading/error.
 
@@ -192,3 +188,4 @@ Wire new pages: import from `lib/*-api.ts`, get `{ user, accessToken }` from `us
 - Parent only calls `getStudentAttendance` for IDs in `user.accessibleStudentIds`
 - Errors: `{ message: string, errors: [{field, fieldName, message}][] }`
 - `AccademicYear` — double-c typo intentional in DB, don't fix
+

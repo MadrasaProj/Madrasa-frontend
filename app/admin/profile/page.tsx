@@ -14,6 +14,7 @@ import { useAuthStore } from "@/store/auth";
 import { useLanguageStore } from "@/store/language";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { passwordStrengthScore, validatePasswordStrength } from "@/lib/password-validation";
 import { useAvatarCropper } from "@/hooks/useAvatarCropper";
 import {
   AlertCircle, Building2, Camera, Check, CheckCircle2, ChevronRight, Circle,
@@ -23,22 +24,8 @@ import {
 
 type Strength = 0 | 1 | 2 | 3 | 4;
 
-function passwordStrength(password: string): Strength {
-  if (!password) return 0;
-  return Math.min(4, Number(password.length >= 8) + Number(/[A-Z]/.test(password)) + Number(/[0-9]/.test(password)) + Number(/[^A-Za-z0-9]/.test(password))) as Strength;
-}
-
-function passwordError(password: string, phone: string): string | null {
-  if (password.length < 8) return "Password must be at least 8 characters long.";
-  if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
-    return "Password must contain an uppercase letter, a lowercase letter, a number, and a special character.";
-  }
-  const common = ["password", "123456", "qwerty", "admin123", "madrasa", "welcome", "letmein", "school123", "changekey"];
-  if (common.some((weak) => password.toLowerCase().includes(weak))) return "Password is too common or easy to guess.";
-  const phoneDigits = phone.replace(/\D/g, "");
-  if (phoneDigits.length >= 4 && password.includes(phoneDigits)) return "Password must not contain your phone number.";
-  return null;
-}
+const passwordStrength = (password: string): Strength => passwordStrengthScore(password);
+const passwordError = (password: string, phone: string): string | null => validatePasswordStrength(password, phone);
 
 const strengthMeta = [
   { label: "—", color: "bg-gray-200", width: "w-0" },
@@ -376,7 +363,7 @@ export default function AdminProfilePage() {
                     { label: t("common", "char8plus", lang), done: newPassword.length >= 8 },
                     { label: t("common", "upperLower", lang), done: /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword) },
                     { label: t("common", "hasNumber", lang), done: /[0-9]/.test(newPassword) },
-                    { label: t("common", "hasSymbol", lang), done: /[^A-Za-z0-9]/.test(newPassword) },
+                    { label: t("common", "noOuterSpaces", lang), done: !!newPassword && newPassword === newPassword.trim() },
                   ].map((rule) => <li key={rule.label} className="flex items-center gap-1.5">{rule.done ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" /> : <Circle className="h-3.5 w-3.5 shrink-0 text-gray-300" />}<span className={rule.done ? "font-medium text-foreground" : "text-muted-foreground"}>{rule.label}</span></li>)}
                 </ul>
               </div>

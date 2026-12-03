@@ -246,9 +246,6 @@ function CardCanvas({
       card.add(gradientLine);
     }
 
-    if (theme === "islamic") {
-    }
-
     // ── Header ──
 
     if (theme !== "minimal" && theme !== "modern") {

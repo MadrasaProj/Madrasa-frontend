@@ -337,7 +337,8 @@ export default function AdminTeachersPage() {
   const toggleSubject = (id: string) => {
   setFSubjectIds((prev) => {
   const next = new Set(prev);
-  next.has(id) ? next.delete(id) : next.add(id);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
   return next;
   });
  };
@@ -403,7 +404,8 @@ export default function AdminTeachersPage() {
  const toggleGroup = (classId: string) =>
  setExpandedGroups((prev) => {
  const next = new Set(prev);
- next.has(classId) ? next.delete(classId) : next.add(classId);
+ if (next.has(classId)) next.delete(classId);
+ else next.add(classId);
  return next;
  });
 

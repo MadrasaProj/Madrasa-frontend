@@ -7,6 +7,7 @@ import type { DiaryEventNotification, NotificationType } from "@/lib/notificatio
 import { useAuthStore } from "@/store/auth";
 import { useLanguageStore } from "@/store/language";
 import { t } from "@/lib/i18n";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useDiaryList, useDiaryEvents, useAddDiaryComment } from "@/lib/queries";
@@ -603,7 +604,7 @@ function EntryDrawer({
                 "text-base leading-relaxed [&_ul]:pl-5 [&_ol]:pl-5 [&_img]:max-w-full [&_img]:rounded-lg [&_p]:mb-2",
                 themeStyle.text,
               )}
-              dangerouslySetInnerHTML={{ __html: entry.content }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(entry.content) }}
             />
 
             <div className={cn("mt-7 pt-5 border-t", themeStyle.border)}>

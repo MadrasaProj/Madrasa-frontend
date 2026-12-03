@@ -39,11 +39,8 @@ export default function PwaRegister() {
       try {
         mainRegistration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
         void mainRegistration.update();
-      } catch (err) {
-        console.warn(
-          "[PWA] /sw.js not registered (likely dev without a PWA build):",
-          err
-        );
+      } catch {
+        // Service worker registration is unavailable in some development contexts.
       }
 
       // Firebase Messaging service worker — pass full config via URL params.
@@ -58,7 +55,6 @@ export default function PwaRegister() {
           appId: "1:140700185441:web:cec6824f02e0656025cb20",
         });
         const fcmSwUrl = `/firebase-messaging-sw.js?${p.toString()}`;
-        console.log("[PWA] Registering FCM service worker...");
         fcmRegistration = await navigator.serviceWorker.register(
           fcmSwUrl,
           { scope: "/firebase-cloud-messaging-push-scope" }
@@ -69,9 +65,8 @@ export default function PwaRegister() {
         if (fcmRegistration.installing) {
           await (fcmRegistration.installing as unknown as { finished?: Promise<void> }).finished;
         }
-        console.log("[PWA] FCM service worker registered:", fcmRegistration.scope);
-      } catch (err) {
-        console.error("[PWA] FCM service worker registration failed:", err);
+      } catch {
+        // Push notifications are optional and must not block app startup.
       }
     };
 
