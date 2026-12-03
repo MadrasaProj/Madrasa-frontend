@@ -465,15 +465,7 @@ export function BestPerformanceFullRankSvgPoster({
         : `<tspan x="0" y="0" font-size="26">${escapeSvgText(lines[0])}</tspan>`;
     markup = markup.replace(/<tspan x="0" y="0">HADI<\/tspan>/, tspans);
 
-    if (topper.photoUrl) {
-      markup = markup.replace(imageTagRegex, (tag) =>
-        tag
-          .replace(/xlink:href="[^"]*"/, `xlink:href="${escapeSvgText(topper.photoUrl!)}"`)
-          .replace(/preserveAspectRatio="none"/, 'preserveAspectRatio="xMidYMid slice"'),
-      );
-    } else if (topper.gender?.toUpperCase() === 'FEMALE') {
-      markup = markup.replace(imageTagRegex, '');
-    }
+    markup = markup.replace(imageTagRegex, '');
   });
 
   return (

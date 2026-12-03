@@ -1,26 +1,31 @@
-import type { BestPerformer, OverallBestPerformer } from "@/lib/best-performance-api";
+import type { BestPerformanceResponse, BestPerformer, OverallBestPerformer } from "@/lib/best-performance-api";
 
 type ReportOptions = {
   category: "total" | "ibadah";
   className: string;
+  gender?: "MALE" | "FEMALE";
   from: string;
   to: string;
   overall: OverallBestPerformer[];
   ibadah: BestPerformer[];
+  customItems?: BestPerformanceResponse["customItems"];
 };
 
 const pageWidth = 1240;
 const pageHeight = 1754;
 const margin = 64;
-const rowHeight = 62;
-const firstPageRows = 17;
-const continuationPageRows = 25;
 
-export async function downloadBestPerformanceReport({ category, className, from, to, overall, ibadah }: ReportOptions) {
+export async function downloadBestPerformanceReport({ category, className, gender, from, to, overall, ibadah, customItems }: ReportOptions) {
   const { jsPDF } = await import("jspdf");
   const isOverall = category === "total";
   const students = isOverall ? overall : ibadah;
   if (students.length === 0) return;
+
+  const activeCustomItems = !isOverall && customItems?.length ? customItems : [];
+  const hasCustom = activeCustomItems.length > 0;
+  const rowHeight = hasCustom ? 84 : 62;
+  const firstPageRows = hasCustom ? 13 : 17;
+  const continuationPageRows = hasCustom ? 18 : 25;
 
   const percentages = students.map((student) => isOverall
     ? (student as OverallBestPerformer).totalPercentage
@@ -60,9 +65,11 @@ export async function downloadBestPerformanceReport({ category, className, from,
       ctx.fillStyle = "#ffffff";
       ctx.font = "700 47px Arial, sans-serif";
       ctx.fillText(isOverall ? "Overall performance" : "Ibadah performance", margin, 91);
+      const genderLabel = gender === "MALE" ? "Boys" : gender === "FEMALE" ? "Girls" : "";
+      const subtitle = genderLabel ? `${className}  •  ${genderLabel}` : className;
       ctx.fillStyle = "#f2fbe9";
       ctx.font = "28px Arial, sans-serif";
-      ctx.fillText(fit(ctx, className, pageWidth - margin * 2), margin, 143);
+      ctx.fillText(fit(ctx, subtitle, pageWidth - margin * 2), margin, 143);
       ctx.font = "23px Arial, sans-serif";
       ctx.fillText(`${from}  –  ${to}`, margin, 190);
 
@@ -162,6 +169,16 @@ export async function downloadBestPerformanceReport({ category, className, from,
       ctx.font = "18px Arial, sans-serif";
       ctx.fillText(`${Math.round(isOverall ? (student as OverallBestPerformer).totalPercentage : (student as BestPerformer).scorePercentage)}%`, lastColumnX, y + 51);
       ctx.textAlign = "left";
+
+      if (hasCustom) {
+        const counts = (student as BestPerformer).customCounts ?? {};
+        const customSummary = activeCustomItems
+          .map((item) => `${item.label}: ${counts[item.key] ?? 0}`)
+          .join("   •   ");
+        ctx.fillStyle = "#686771";
+        ctx.font = '17px "Noto Sans Malayalam", Arial, sans-serif';
+        ctx.fillText(fit(ctx, customSummary, lastColumnX - (margin + 80) - 20), margin + 80, y + 72);
+      }
     });
 
     ctx.fillStyle = "#aaa8b1";
@@ -178,5 +195,6 @@ export async function downloadBestPerformanceReport({ category, className, from,
   }
 
   const safeClass = className.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "class";
-  pdf.save(`best-performance-${category}-${safeClass}-${from}-to-${to}.pdf`);
+  const genderSuffix = gender === "MALE" ? "-boys" : gender === "FEMALE" ? "-girls" : "";
+  pdf.save(`best-performance-${category}-${safeClass}${genderSuffix}-${from}-to-${to}.pdf`);
 }

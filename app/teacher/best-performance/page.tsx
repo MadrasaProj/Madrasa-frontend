@@ -107,6 +107,7 @@ export default function TeacherBestPerformancePage({ scope = "teacher" }: { scop
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedClassParam = searchParams.get("classId");
   const rankingCategory = searchParams.get("category") === "ibadah" ? "ibadah" : "total";
+  const gender: "MALE" | "FEMALE" = searchParams.get("gender") === "FEMALE" ? "FEMALE" : "MALE";
   const [dates, setDates] = useState(() => periodDates(searchParams.get("period") === "week" ? "week" : "month"));
   const [downloading, setDownloading] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
@@ -121,7 +122,7 @@ export default function TeacherBestPerformancePage({ scope = "teacher" }: { scop
   const selectedClass = isAdmin ? classes.find((item) => item.id === selectedClassParam) : activeClass;
   const classId = isAdmin ? selectedClass?.id : activeClassId;
   const className = selectedClass?.name || (isAdmin ? "All classes" : "Class");
-  const query = { ...dates, ...(classId ? { classId } : {}), limit: 100 };
+  const query = { ...dates, ...(classId ? { classId } : {}), gender, limit: 100 };
   const enabled = !!cid && !!token && (isAdmin || !!activeClassId);
   const { data: ibadahResponse, isLoading: loadingIbadah, error: errorIbadah } = useBestPerformers({ clientId: cid, token }, query, { enabled });
   const { data: overallResponse, isLoading: loadingOverall, error: errorOverall } = useOverallBestStudents({ clientId: cid, token }, query, { enabled });
@@ -167,6 +168,12 @@ export default function TeacherBestPerformancePage({ scope = "teacher" }: { scop
     return next;
   }, { replace: true });
 
+  const selectGender = (value: string) => setSearchParams((previous) => {
+    const next = new URLSearchParams(previous);
+    next.set("gender", value);
+    return next;
+  }, { replace: true });
+
   const selectClass = (value: string) => setSearchParams((previous) => {
     const next = new URLSearchParams(previous);
     if (value && value !== "all") next.set("classId", value);
@@ -178,7 +185,7 @@ export default function TeacherBestPerformancePage({ scope = "teacher" }: { scop
     if (!performerCount || downloading) return;
     setDownloading(true);
     try {
-      await downloadBestPerformanceReport({ category: rankingCategory, className, from: dates.from, to: dates.to, overall: overallData, ibadah: ibadahData });
+      await downloadBestPerformanceReport({ category: rankingCategory, className, gender, from: dates.from, to: dates.to, overall: overallData, ibadah: ibadahData, customItems: ibadahResponse?.customItems });
     } catch (reportError) {
       console.error("Failed to create best performance report", reportError);
       toast.error(lang === "ml" ? "റിപ്പോർട്ട് ഡൗൺലോഡ് ചെയ്യാനായില്ല" : "Could not download the report");
@@ -255,6 +262,12 @@ export default function TeacherBestPerformancePage({ scope = "teacher" }: { scop
             <TabsList aria-label={lang === "ml" ? "റാങ്കിംഗ് വിഭാഗം" : "Ranking category"} className="h-auto bg-primary-50 p-1 text-primary-300 shadow-lg border-[0.5px] border-white">
               <TabsTrigger value="total" className="px-5 py-2 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none">{lang === "ml" ? "ആകെ സ്കോർ" : "Overall"}</TabsTrigger>
               <TabsTrigger value="ibadah" className="px-5 py-2 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none">{lang === "ml" ? "ഇബാദത്ത്" : "Ibadah"}</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <Tabs value={gender} onValueChange={selectGender}>
+            <TabsList aria-label={lang === "ml" ? "ലിംഗഭേദം" : "Gender"} className="h-auto bg-primary-50 p-1 text-primary-300 border-[0.5px] border-white">
+              <TabsTrigger value="MALE" className="px-5 py-1.5 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none">{lang === "ml" ? "ആൺകുട്ടികൾ" : "Boys"}</TabsTrigger>
+              <TabsTrigger value="FEMALE" className="px-5 py-1.5 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none">{lang === "ml" ? "പെൺകുട്ടികൾ" : "Girls"}</TabsTrigger>
             </TabsList>
           </Tabs>
           <div className="space-y-3"><ScrollableRangeNavigator from={dates.from} to={dates.to} onChange={setDates} presets={presets} title={lang === "ml" ? "കാലയളവ് തിരഞ്ഞെടുക്കുക" : "Choose period"} /><p className="text-xs text-gray-500">{dateRange}</p></div>
