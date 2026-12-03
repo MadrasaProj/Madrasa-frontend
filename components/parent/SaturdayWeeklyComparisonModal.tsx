@@ -1,15 +1,30 @@
-import { type ReactNode, useId, useMemo } from "react";
-import { motion } from "framer-motion";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
   BookOpen,
+  CalendarCheck2,
   CalendarDays,
   Heart,
-  History,
-  Minus,
-  TrendingDown,
   TrendingUp,
 } from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  Label,
+  LabelList,
+  PolarAngleAxis,
+  PolarRadiusAxis,
+  RadialBar,
+  RadialBarChart,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
+
+gsap.registerPlugin(ScrollTrigger);
 
 export interface AttendanceRecord {
   date?: string;
@@ -43,7 +58,6 @@ export interface SaturdayWeeklyComparisonModalProps {
   ibadahLogs?: IbadahLog[];
   homeworkItems?: HomeworkItem[];
   isLoading?: boolean;
-  showCloudsBackdrop?: boolean;
   className?: string;
   footerAction?: ReactNode;
 }
@@ -51,14 +65,18 @@ export interface SaturdayWeeklyComparisonModalProps {
 interface MetricComparison {
   key: string;
   label: string;
+  subtitle: string;
   thisWeekPct: number;
   prevWeekPct: number;
-  done: number;
-  total: number;
+  thisDone: number;
+  thisTotal: number;
+  prevDone: number;
+  prevTotal: number;
   unitLabel: string;
-  icon: typeof CalendarDays;
-  toneClass: string;
-  strokeColor: string;
+  icon: typeof CalendarCheck2;
+  cardGradientClass: string;
+  iconBoxClass: string;
+  accentColor: string;
   trackColor: string;
 }
 
@@ -82,9 +100,24 @@ function inRange(dateStr: string | null | undefined, start: Date, end: Date): bo
   return day >= start.getTime() && day <= end.getTime();
 }
 
-function formatShortRange(start: Date, end: Date): string {
-  const fmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
-  return `${fmt.format(start)} – ${fmt.format(end)}`;
+function formatCompactRange(start: Date, end: Date): string {
+  const sameMonth =
+    start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
+  const monthFmt = new Intl.DateTimeFormat("en-US", { month: "short" });
+  if (sameMonth) {
+    return `${monthFmt.format(start)} ${start.getDate()}–${end.getDate()}`;
+  }
+  return `${monthFmt.format(start)} ${start.getDate()} – ${monthFmt.format(end)} ${end.getDate()}`;
+}
+
+function formatPillRange(start: Date, end: Date): string {
+  const monthFmt = new Intl.DateTimeFormat("en-US", { month: "short" });
+  const sameMonth =
+    start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
+  if (sameMonth) {
+    return `${monthFmt.format(start).toUpperCase()} ${start.getDate()} - ${end.getDate()}`;
+  }
+  return `${monthFmt.format(start).toUpperCase()} ${start.getDate()} - ${monthFmt.format(end).toUpperCase()} ${end.getDate()}`;
 }
 
 function resolveAvatarSrc(raw?: string | null): string {
@@ -94,141 +127,287 @@ function resolveAvatarSrc(raw?: string | null): string {
   return `data:image/png;base64,${trimmed}`;
 }
 
-export function RealisticMovingClouds({
-  className,
-  feathered = false,
-}: {
-  className?: string;
-  feathered?: boolean;
-}) {
-  return (
-    <div
-      aria-hidden="true"
-      className={cn("pointer-events-none overflow-hidden select-none", className)}
-      style={{
-        maskImage: feathered
-          ? "radial-gradient(ellipse 90% 78% at 50% 35%, rgba(0,0,0,0.85) 25%, rgba(0,0,0,0.35) 64%, transparent 100%)"
-          : "linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.48) 45%, rgba(0,0,0,0.12) 78%, transparent 100%)",
-        WebkitMaskImage: feathered
-          ? "radial-gradient(ellipse 90% 78% at 50% 35%, rgba(0,0,0,0.85) 25%, rgba(0,0,0,0.35) 64%, transparent 100%)"
-          : "linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.48) 45%, rgba(0,0,0,0.12) 78%, transparent 100%)",
-      }}
-    >
-      <motion.div
-        className="flex h-full w-max will-change-transform"
-        animate={{ x: ["0%", "-25%"] }}
-        transition={{ duration: 120, ease: "linear", repeat: Infinity }}
-      >
-        {[0, 1, 2, 3].map((idx) => (
-          <img
-            key={idx}
-            src="/imgs/clouds-sky.webp"
-            alt=""
-            width={1032}
-            height={680}
-            className="h-full w-auto max-w-none shrink-0 opacity-40"
-          />
-        ))}
-      </motion.div>
-    </div>
-  );
-}
-
-function RadialRing({
-  percentage,
-  strokeWidth = 8,
-  strokeColor,
-  trackColor = "#e5e7eb",
-  gradientStops,
-  className,
-  children,
-}: {
-  percentage: number;
-  strokeWidth?: number;
-  strokeColor?: string;
-  trackColor?: string;
-  gradientStops?: readonly [string, string];
-  className?: string;
-  children?: ReactNode;
-}) {
-  const gradientId = useId().replace(/:/g, "");
-  const clamped = Number.isFinite(percentage) ? Math.min(100, Math.max(0, percentage)) : 0;
-  const radius = 50 - strokeWidth / 2;
-  const circumference = 2 * Math.PI * radius;
-  const targetOffset = circumference * (1 - clamped / 100);
-
-  return (
-    <div className={cn("relative inline-flex items-center justify-center", className)}>
-      <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden="true">
-        {gradientStops && (
-          <defs>
-            <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor={gradientStops[0]} />
-              <stop offset="100%" stopColor={gradientStops[1]} />
-            </linearGradient>
-          </defs>
-        )}
-        <circle
-          cx="50"
-          cy="50"
-          r={radius}
-          fill="none"
-          stroke={trackColor}
-          strokeWidth={strokeWidth}
-        />
-        <motion.circle
-          cx="50"
-          cy="50"
-          r={radius}
-          fill="none"
-          stroke={gradientStops ? `url(#${gradientId})` : (strokeColor ?? "var(--primary)")}
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeOpacity={clamped > 0 ? 1 : 0}
-          initial={{ strokeDashoffset: circumference }}
-          animate={{ strokeDashoffset: targetOffset }}
-          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-        />
-      </svg>
-      {children && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          {children}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function DeltaBadge({
+function PointsDelta({
   delta,
-  prevPct,
-  compact = false,
+  positiveClass = "bg-primary/10 text-primary-700",
 }: {
   delta: number;
-  prevPct: number;
-  compact?: boolean;
+  positiveClass?: string;
 }) {
   const isUp = delta > 0;
   const isDown = delta < 0;
-  const Icon = isUp ? TrendingUp : isDown ? TrendingDown : Minus;
+  const text = isUp ? `+${delta} pts` : isDown ? `${delta} pts` : "0 pts";
 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full font-semibold tabular-nums backdrop-blur-xs",
-        compact ? "px-2 py-0.5 text-[10px]" : "px-3 py-1 text-xs",
-        isUp && "bg-emerald-50/95 text-emerald-700 ring-1 ring-emerald-200/80",
-        isDown && "bg-rose-50/95 text-rose-700 ring-1 ring-rose-200/80",
-        !isUp && !isDown && "bg-slate-100/90 text-slate-600 ring-1 ring-slate-200/80",
+        "gsap-card-stagger mt-1 inline-flex shrink-0 items-center rounded-full px-3.5 py-1 text-[14px] font-semibold tabular-nums",
+        isUp && positiveClass,
+        isDown && "bg-rose-500/10 text-rose-600",
+        !isUp && !isDown && "bg-neutral-500/10 text-neutral-600",
       )}
     >
-      <Icon className={compact ? "size-2.5 shrink-0" : "size-3.5 shrink-0"} aria-hidden="true" />
-      <span>
-        {isUp ? `+${delta}%` : isDown ? `${delta}%` : "0%"}
-        {compact ? ` · ${prevPct}%` : ` vs last week (${prevPct}%)`}
-      </span>
+      {text}
     </span>
+  );
+}
+
+function OverallComparisonChart({
+  prevPct,
+  thisPct,
+  prevLabel,
+  thisLabel,
+}: {
+  prevPct: number;
+  thisPct: number;
+  prevLabel: string;
+  thisLabel: string;
+}) {
+  const clampedPrev = Math.min(100, Math.max(0, prevPct));
+  const clampedThis = Math.min(100, Math.max(0, thisPct));
+
+  const data = [
+    { label: prevLabel, score: clampedPrev },
+    { label: thisLabel, score: clampedThis },
+  ];
+
+  const chartConfig = {
+    score: { label: "Overall", color: "#1b7a52" },
+  } satisfies ChartConfig;
+
+  return (
+    <div className="gsap-card-stagger mt-7">
+      <ChartContainer
+        config={chartConfig}
+        className="h-52 w-full sm:h-56"
+        role="img"
+        aria-label={`Overall performance comparison: ${prevLabel} ${clampedPrev}%, ${thisLabel} ${clampedThis}%`}
+      >
+        <AreaChart
+          accessibilityLayer
+          data={data}
+          margin={{ top: 28, right: 20, left: 0, bottom: 4 }}
+        >
+          <CartesianGrid vertical={false} stroke="#e2e5e3" strokeDasharray="3 3" />
+          <XAxis
+            dataKey="label"
+            tickLine={false}
+            axisLine={false}
+            tickMargin={10}
+            padding={{ left: 56, right: 56 }}
+            tick={{ fill: "#64748b", fontSize: 12, fontWeight: 500 }}
+          />
+          <YAxis
+            domain={[0, 100]}
+            ticks={[0, 50, 100]}
+            tickLine={false}
+            axisLine={false}
+            width={40}
+            tickFormatter={(v) => `${v}%`}
+            tick={{ fill: "#94a3b8", fontSize: 11.5, fontWeight: 500 }}
+          />
+          <ChartTooltip content={<ChartTooltipContent className="shadow-xs" />} />
+          <Area
+            dataKey="score"
+            type="monotone"
+            stroke="#1b7a52"
+            strokeWidth={3}
+            fill="#1b7a52"
+            fillOpacity={0.14}
+            animationBegin={450}
+            animationDuration={1100}
+            dot={(dotProps) => {
+              const { cx, cy, index } = dotProps;
+              if (typeof cx !== "number" || typeof cy !== "number") {
+                return <g key={index} />;
+              }
+              return (
+                <circle
+                  key={index}
+                  cx={cx}
+                  cy={cy}
+                  r={5.5}
+                  fill={index === 0 ? "#9fb1a6" : "#1b7a52"}
+                  stroke="#ffffff"
+                  strokeWidth={2}
+                />
+              );
+            }}
+            activeDot={{ r: 7, fill: "#1b7a52", stroke: "#ffffff", strokeWidth: 2 }}
+          >
+            <LabelList
+              dataKey="score"
+              position="top"
+              offset={12}
+              formatter={(v) => `${v}%`}
+              style={{ fill: "#0f172a", fontSize: 14, fontWeight: 600 }}
+            />
+          </Area>
+        </AreaChart>
+      </ChartContainer>
+
+      {/* Legend */}
+      <div className="mt-5 flex items-center justify-center gap-6 text-xs font-medium text-neutral-500">
+        <span className="inline-flex items-center gap-2">
+          <span className="size-3 rounded-[4px] bg-[#1b7a52]" aria-hidden="true" />
+          This week
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="size-3 rounded-[4px] bg-[#9fb1a6]" aria-hidden="true" />
+          Last week
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function ConcentricComparisonRing({
+  thisWeekPct,
+  prevWeekPct,
+  label,
+  accentColor,
+  trackColor,
+}: {
+  thisWeekPct: number;
+  prevWeekPct: number;
+  label: string;
+  accentColor: string;
+  trackColor: string;
+}) {
+  const ringWrapRef = useRef<HTMLDivElement | null>(null);
+  const outerPct = Math.min(100, Math.max(0, thisWeekPct));
+  const innerPct = Math.min(100, Math.max(0, prevWeekPct));
+  const [displayPct, setDisplayPct] = useState(outerPct);
+
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced || !ringWrapRef.current) {
+      setDisplayPct(outerPct);
+      return;
+    }
+
+    setDisplayPct(0);
+    const counter = { val: 0 };
+    const ctx = gsap.context(() => {
+      const scroller = ringWrapRef.current?.closest("[data-startup-scroller]") ?? undefined;
+      gsap.to(counter, {
+        val: outerPct,
+        duration: 1.05,
+        delay: 0.35,
+        ease: "power2.out",
+        scrollTrigger: {
+          trigger: ringWrapRef.current,
+          scroller,
+          start: "top 92%",
+          once: true,
+        },
+        onUpdate: () => setDisplayPct(Math.round(counter.val)),
+      });
+    }, ringWrapRef);
+
+    return () => ctx.revert();
+  }, [outerPct]);
+
+  const chartConfig = {
+    thisWeek: { label: "This week", color: accentColor },
+    lastWeek: { label: "Last week", color: "#9fb1a6" },
+  } satisfies ChartConfig;
+
+  const chartData = [
+    { period: "lastWeek", value: innerPct, fill: "var(--color-lastWeek)" },
+    { period: "thisWeek", value: outerPct, fill: "var(--color-thisWeek)" },
+  ];
+
+  return (
+    <div
+      ref={ringWrapRef}
+      className="gsap-card-stagger mx-auto w-full max-w-[250px] sm:max-w-[280px]"
+      role="img"
+      aria-label={`${label}: ${outerPct}% this week, ${innerPct}% last week`}
+    >
+      <ChartContainer
+        config={chartConfig}
+        initialDimension={{ width: 260, height: 260 }}
+        className="mx-auto aspect-square w-full"
+      >
+        <RadialBarChart
+          data={chartData}
+          startAngle={90}
+          endAngle={-270}
+          innerRadius="52%"
+          outerRadius="98%"
+          barSize={18}
+        >
+          <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
+          <ChartTooltip
+            cursor={false}
+            content={<ChartTooltipContent hideLabel nameKey="period" className="shadow-xs" />}
+          />
+          <RadialBar
+            dataKey="value"
+            background={{ fill: trackColor }}
+            cornerRadius={12}
+            animationBegin={350}
+            animationDuration={1100}
+          />
+          <PolarRadiusAxis tick={false} tickLine={false} axisLine={false}>
+            <Label
+              content={({ viewBox }) => {
+                if (!viewBox || !("cx" in viewBox) || !("cy" in viewBox)) return null;
+                return (
+                  <text
+                    x={viewBox.cx}
+                    y={viewBox.cy}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                  >
+                    <tspan
+                      x={viewBox.cx}
+                      y={(viewBox.cy ?? 0) - 6}
+                      className="fill-neutral-900 text-4xl font-semibold tabular-nums sm:text-[2.6rem]"
+                    >
+                      {displayPct}%
+                    </tspan>
+                    <tspan
+                      x={viewBox.cx}
+                      y={(viewBox.cy ?? 0) + 22}
+                      className="fill-neutral-500 text-xs font-medium"
+                    >
+                      This week
+                    </tspan>
+                  </text>
+                );
+              }}
+            />
+          </PolarRadiusAxis>
+        </RadialBarChart>
+      </ChartContainer>
+    </div>
+  );
+}
+
+function AnimatedSectionIcon({
+  icon: Icon,
+  className,
+  variant = "float",
+}: {
+  icon: typeof CalendarCheck2;
+  className: string;
+  variant?: "float" | "tilt" | "pulse";
+}) {
+  return (
+    <div
+      data-gsap-icon={variant}
+      className={cn(
+        "gsap-card-stagger mb-3 inline-flex size-12 items-center justify-center rounded-2xl sm:size-14",
+        className,
+      )}
+      aria-hidden="true"
+    >
+      <Icon className="size-6 sm:size-7" />
+    </div>
   );
 }
 
@@ -239,10 +418,10 @@ export function SaturdayWeeklyComparisonModal({
   attendanceRecords = [],
   ibadahLogs = [],
   homeworkItems = [],
-  showCloudsBackdrop = true,
   className,
   footerAction,
 }: SaturdayWeeklyComparisonModalProps) {
+  const rootRef = useRef<HTMLElement | null>(null);
   const today = useMemo(() => startOfDay(new Date()), []);
 
   const { thisStart, thisEnd, prevStart, prevEnd } = useMemo(() => {
@@ -293,41 +472,53 @@ export function SaturdayWeeklyComparisonModal({
       {
         key: "attendance",
         label: "Attendance",
+        subtitle: "Present days out of recorded days",
         thisWeekPct: thisAttPct,
         prevWeekPct: prevAttPct,
-        done: thisAttPresent,
-        total: thisAtt.length,
+        thisDone: thisAttPresent,
+        thisTotal: thisAtt.length,
+        prevDone: prevAttPresent,
+        prevTotal: prevAtt.length,
         unitLabel: "days",
-        icon: CalendarDays,
-        toneClass: "bg-linear-120 from-white/90 via-white/80 to-primary-50/75 text-primary-700",
-        strokeColor: "var(--primary)",
-        trackColor: "#e6f2e8",
+        icon: CalendarCheck2,
+        cardGradientClass: "bg-gradient-to-br from-white via-white to-primary-100/55",
+        iconBoxClass: "bg-primary/10 text-primary-700",
+        accentColor: "#1b7a52",
+        trackColor: "#dfece4",
       },
       {
         key: "homework",
         label: "Homework",
+        subtitle: "Submitted tasks out of tasks due",
         thisWeekPct: thisHwPct,
         prevWeekPct: prevHwPct,
-        done: thisHwDone,
-        total: thisHw.length,
+        thisDone: thisHwDone,
+        thisTotal: thisHw.length,
+        prevDone: prevHwDone,
+        prevTotal: prevHw.length,
         unitLabel: "tasks",
         icon: BookOpen,
-        toneClass: "bg-linear-120 from-white/90 via-white/80 to-sky-50/75 text-sky-700",
-        strokeColor: "#0284c7",
-        trackColor: "#e0f2fe",
+        cardGradientClass: "bg-gradient-to-bl from-white via-white to-primary-100/55",
+        iconBoxClass: "bg-primary/10 text-primary-700",
+        accentColor: "#1b7a52",
+        trackColor: "#dfece4",
       },
       {
         key: "ibadah",
         label: "Ibadah",
+        subtitle: "Logged prayers out of 35",
         thisWeekPct: thisIbadahPct,
         prevWeekPct: prevIbadahPct,
-        done: thisPrayers,
-        total: 35,
+        thisDone: thisPrayers,
+        thisTotal: 35,
+        prevDone: prevPrayers,
+        prevTotal: 35,
         unitLabel: "prayers",
         icon: Heart,
-        toneClass: "bg-linear-120 from-white/90 via-white/80 to-violet-50/75 text-violet-700",
-        strokeColor: "#7c3aed",
-        trackColor: "#ede9fe",
+        cardGradientClass: "bg-gradient-to-br from-white via-white to-primary-100/55",
+        iconBoxClass: "bg-primary/10 text-primary-700",
+        accentColor: "#1b7a52",
+        trackColor: "#dfece4",
       },
     ];
   }, [attendanceRecords, ibadahLogs, homeworkItems, thisStart, thisEnd, prevStart, prevEnd]);
@@ -345,161 +536,297 @@ export function SaturdayWeeklyComparisonModal({
   const overallDelta = overallThisWeek - overallPrevWeek;
   const avatarSrc = resolveAvatarSrc(studentAvatar);
 
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) return;
+
+    const ctx = gsap.context(() => {
+      const scroller = root.closest("[data-startup-scroller]") ?? undefined;
+
+      // 1. Hero Entrance Timeline (deliberate top-to-bottom cascade)
+      const heroTl = gsap.timeline({ delay: 0.18, defaults: { ease: "power3.out" } });
+      heroTl
+        .from(".gsap-hero-heading", { opacity: 0, y: 26, scale: 0.97, duration: 0.6 })
+        .from(".gsap-hero-subtitle", { opacity: 0, y: 16, duration: 0.48 }, "-=0.2")
+        .from(".gsap-avatar-pedestal", { opacity: 0, y: 26, scale: 0.9, duration: 0.55 }, "-=0.15")
+        .from(".gsap-avatar-img", { opacity: 0, y: 32, scale: 0.94, duration: 0.6 }, "-=0.22")
+        .from(".gsap-hero-name", { opacity: 0, y: 18, duration: 0.48 }, "-=0.18")
+        .from(".gsap-hero-class", { opacity: 0, y: 12, duration: 0.42 }, "-=0.18");
+
+      // 2. Continuous Ambient Floating & Icon Motion
+      gsap.to(".gsap-badge-calendar", {
+        y: -3,
+        rotation: 4,
+        duration: 2.1,
+        delay: 0.6,
+        repeat: -1,
+        yoyo: true,
+        ease: "sine.inOut",
+      });
+
+      gsap.to(".gsap-avatar-img", {
+        y: -5,
+        duration: 2.8,
+        repeat: -1,
+        yoyo: true,
+        ease: "sine.inOut",
+        delay: 1.4,
+      });
+
+      gsap.utils.toArray<HTMLElement>("[data-gsap-icon='float']").forEach((el, idx) => {
+        gsap.to(el, {
+          y: -4,
+          scale: 1.05,
+          duration: 1.8,
+          delay: idx * 0.25,
+          repeat: -1,
+          yoyo: true,
+          ease: "sine.inOut",
+        });
+      });
+
+      gsap.utils.toArray<HTMLElement>("[data-gsap-icon='tilt']").forEach((el) => {
+        gsap.to(el, {
+          y: -3,
+          rotation: 6,
+          duration: 2.0,
+          repeat: -1,
+          yoyo: true,
+          ease: "sine.inOut",
+        });
+      });
+
+      gsap.utils.toArray<HTMLElement>("[data-gsap-icon='pulse']").forEach((el) => {
+        gsap.to(el, {
+          scale: 1.12,
+          duration: 1.15,
+          repeat: -1,
+          yoyo: true,
+          ease: "power1.inOut",
+        });
+      });
+
+      // 3. Scroll-Triggered Cards & Top-to-Bottom Staggered Inner Content
+      gsap.utils.toArray<HTMLElement>(".gsap-card").forEach((card, idx) => {
+        const staggerItems = card.querySelectorAll(".gsap-card-stagger");
+
+        const cardTl = gsap.timeline({
+          delay: idx === 0 ? 0.55 : 0.16,
+          scrollTrigger: {
+            trigger: card,
+            scroller,
+            start: "top 90%",
+            once: true,
+          },
+        });
+
+        cardTl.fromTo(
+          card,
+          { opacity: 0, y: 38, scale: 0.97 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.65, ease: "power3.out" },
+        );
+
+        if (staggerItems.length > 0) {
+          cardTl.fromTo(
+            staggerItems,
+            { opacity: 0, y: 18 },
+            { opacity: 1, y: 0, duration: 0.5, stagger: 0.12, ease: "power2.out" },
+            "-=0.35",
+          );
+        }
+      });
+
+      // 4. Scroll-Triggered Footer Button
+      gsap.fromTo(
+        ".gsap-footer",
+        { opacity: 0, y: 22 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.55,
+          delay: 0.25,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: ".gsap-footer",
+            scroller,
+            start: "top 95%",
+            once: true,
+          },
+        },
+      );
+
+      const refreshTimer = window.setTimeout(() => {
+        ScrollTrigger.refresh();
+      }, 150);
+
+      return () => window.clearTimeout(refreshTimer);
+    }, rootRef);
+
+    return () => ctx.revert();
+  }, [studentName, studentClass, overallThisWeek]);
+
   return (
     <article
+      ref={rootRef}
       aria-label="Weekly Comparison Report"
       className={cn(
-        "relative mx-auto flex w-full max-w-[520px] flex-col bg-transparent text-slate-950",
+        "relative mx-auto flex w-full max-w-[600px] flex-col bg-white px-5 py-10 text-center text-neutral-900 sm:px-8 sm:py-14",
         className,
       )}
     >
-      {showCloudsBackdrop && (
-        <RealisticMovingClouds
-          feathered
-          className="absolute inset-x-0 top-0 h-72 w-full sm:h-80"
-        />
-      )}
+      {/* 1. Mobbin-inspired Display Heading on top + Hero Profile below with generous breathing space */}
+      <div className="relative z-10 flex flex-col items-center pt-6 pb-16 text-center sm:pt-8 sm:pb-24">
+        <h1 className="gsap-hero-heading max-w-[18ch] text-[2.35rem] font-semibold leading-[1.08] tracking-[-0.035em] text-neutral-900 sm:text-[3rem]">
+          Weekly{" "}
+          <span
+            aria-hidden="true"
+            className="gsap-badge-calendar mx-0.5 inline-flex size-9 -translate-y-0.5 items-center justify-center rounded-[12px] bg-primary text-white shadow-[inset_0_1.5px_2px_rgba(255,255,255,0.45),inset_0_-3px_4px_rgba(0,0,0,0.22),0_4px_12px_-3px_color-mix(in_oklch,var(--primary)_45%,transparent)] align-middle sm:size-12 sm:rounded-[15px]"
+          >
+            <CalendarDays className="size-5 sm:size-6.5" />
+          </span>{" "}
+          recap ·{" "}
+          <span className="whitespace-nowrap">{formatPillRange(thisStart, thisEnd)}</span>
+        </h1>
 
-      {/* Hero section — open atmospheric stage without a white rectangular box */}
-      <div className="relative z-10 px-4 pt-4 pb-5 sm:px-6 sm:pt-5 sm:pb-6">
-        {/* Top subtle badge row (padded right on mobile for dialog close button) */}
-        <div className="flex items-center justify-between gap-2 pr-10 sm:pr-0">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3 py-1 text-[10px] font-bold tracking-[0.16em] text-slate-800 uppercase shadow-2xs backdrop-blur-md">
-            <span className="size-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
-            Weekly Recap
-          </span>
-          <span className="rounded-full border border-white/80 bg-white/65 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 backdrop-blur-md">
-            {formatShortRange(thisStart, thisEnd)}
-          </span>
-        </div>
+        <p className="gsap-hero-subtitle mt-4 max-w-sm text-sm leading-relaxed text-neutral-500 sm:text-[15px]">
+          7-day comparison of attendance, homework, and ibadah progress.
+        </p>
 
-        {/* 1. Unbounded, unrounded avatar + big gradient Name & Class */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="mt-3 flex flex-col items-center text-center"
-        >
+        <div className="relative mt-16 flex items-end justify-center pt-4 sm:mt-20">
+          <div
+            aria-hidden="true"
+            className="gsap-avatar-pedestal absolute inset-x-0 bottom-0 h-[68%] origin-bottom rounded-3xl bg-gradient-to-t from-primary/28 via-primary/12 to-transparent [transform:perspective(640px)_rotateX(14deg)] shadow-[inset_0_-12px_20px_-4px_color-mix(in_oklch,var(--primary)_32%,transparent),inset_0_-3px_6px_color-mix(in_oklch,var(--primary)_18%,transparent),inset_0_2px_8px_rgba(255,255,255,0.9)]"
+          />
           <img
             src={avatarSrc}
             alt={studentName}
-            className="h-36 w-auto max-w-[215px] object-contain object-bottom drop-shadow-[0_14px_24px_rgba(15,35,28,0.11)] sm:h-44"
+            className="gsap-avatar-img relative z-10 h-44 w-auto max-w-[240px] px-6 object-contain object-bottom drop-shadow-[0_14px_18px_color-mix(in_oklch,var(--primary)_22%,transparent)] sm:h-52 sm:max-w-[260px]"
           />
-
-          <div className="relative mt-2.5 flex flex-col items-center px-4 py-1">
-            <h1 className="max-w-full bg-gradient-to-r from-slate-900 via-emerald-900 to-teal-800 bg-clip-text text-[1.65rem] font-extrabold leading-tight tracking-tight text-balance text-transparent sm:text-[2rem]">
-              {studentName}
-            </h1>
-
-            {studentClass && (
-              <p className="mt-1 bg-gradient-to-r from-emerald-800 via-teal-700 to-emerald-600 bg-clip-text text-base font-bold tracking-tight text-transparent sm:text-lg">
-                {studentClass}
-              </p>
-            )}
-          </div>
-        </motion.div>
-
-        {/* 2. Overall Score Radial Ring */}
-        <div className="mt-5 flex flex-col items-center">
-          <div
-            className="flex size-36 items-center justify-center rounded-full bg-white/92 p-2 shadow-[0_18px_40px_-14px_rgba(15,23,42,0.14)] ring-1 ring-slate-900/[0.06] backdrop-blur-md sm:size-40"
-            role="img"
-            aria-label={`Overall Score: ${overallThisWeek}%`}
-          >
-            <RadialRing
-              percentage={overallThisWeek}
-              strokeWidth={7.5}
-              gradientStops={["#15803d", "#10b981"]}
-              trackColor="#edf2ef"
-              className="size-full"
-            >
-              <span className="text-3xl font-extrabold leading-none tracking-tight tabular-nums text-slate-950 sm:text-[2.2rem]">
-                {overallThisWeek}%
-              </span>
-              <span className="mt-1.5 text-[10px] font-bold tracking-[0.14em] text-slate-500 uppercase">
-                Overall
-              </span>
-            </RadialRing>
-          </div>
-
-          <div className="mt-3.5 flex flex-col items-center gap-1.5">
-            <p className="text-sm font-semibold text-slate-800">Weekly Performance Score</p>
-            <DeltaBadge delta={overallDelta} prevPct={overallPrevWeek} />
-          </div>
         </div>
+
+        <h2 className="gsap-hero-name mt-8 max-w-full text-[2.1rem] font-semibold leading-none tracking-[-0.03em] text-balance text-neutral-900 sm:mt-10 sm:text-[2.5rem]">
+          {studentName}
+        </h2>
+
+        {studentClass && (
+          <p className="gsap-hero-class mt-2.5 text-base font-semibold leading-snug tracking-tight text-neutral-500 sm:mt-3 sm:text-lg">
+            {studentClass}
+          </p>
+        )}
       </div>
 
-      {/* 3. Radial Graphs & Scores Grid (referencing TeacherBestPerformancePage stats design) */}
-      <div className="relative z-10 grid grid-cols-3 gap-2 px-3 sm:gap-3 sm:px-5">
+      {/* 2. Section Cards with Animated Icons */}
+      <div className="relative z-10 space-y-7 sm:space-y-9">
+        {/* Overall Performance Section — Solid Light Gray Card */}
+        <section className="gsap-card rounded-3xl bg-neutral-100/80 px-6 py-10 text-center sm:px-10 sm:py-12">
+          <div className="flex flex-col items-center gap-2">
+            <AnimatedSectionIcon
+              icon={TrendingUp}
+              variant="float"
+              className="bg-white text-primary-700"
+            />
+            <h3 className="gsap-card-stagger text-2xl font-semibold tracking-[-0.025em] text-neutral-900 sm:text-[1.85rem]">
+              Overall performance
+            </h3>
+            <p className="gsap-card-stagger text-sm text-neutral-600 sm:text-[15px]">
+              Average of attendance, homework, and ibadah
+            </p>
+            <PointsDelta delta={overallDelta} positiveClass="bg-white text-primary-700" />
+          </div>
+
+          <OverallComparisonChart
+            prevPct={overallPrevWeek}
+            thisPct={overallThisWeek}
+            prevLabel={formatCompactRange(prevStart, prevEnd)}
+            thisLabel={formatCompactRange(thisStart, thisEnd)}
+          />
+        </section>
+
+        {/* Attendance, Homework, Ibadah Cards */}
         {metrics.map((metric) => {
           const delta = metric.thisWeekPct - metric.prevWeekPct;
-          const Icon = metric.icon;
+          const iconVariant =
+            metric.key === "ibadah" ? "pulse" : metric.key === "attendance" ? "tilt" : "float";
+
           return (
-            <div
+            <section
               key={metric.key}
               className={cn(
-                "flex min-w-0 flex-col items-center justify-between rounded-2xl border border-white/90 px-2 py-3.5 text-center shadow-[0_8px_24px_-12px_rgba(15,23,42,0.08)] backdrop-blur-md sm:px-3.5 sm:py-4",
-                metric.toneClass,
+                "gsap-card rounded-3xl px-6 py-10 text-center sm:px-10 sm:py-12",
+                metric.cardGradientClass,
               )}
             >
-              <div className="flex items-center justify-center gap-1 text-[11px] font-semibold sm:gap-1.5 sm:text-xs">
-                <Icon className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
-                <span className="truncate">{metric.label}</span>
+              <div className="flex flex-col items-center gap-2">
+                <AnimatedSectionIcon
+                  icon={metric.icon}
+                  variant={iconVariant}
+                  className={metric.iconBoxClass}
+                />
+                <h3 className="gsap-card-stagger text-2xl font-semibold tracking-[-0.025em] text-neutral-900 sm:text-[1.85rem]">
+                  {metric.label}
+                </h3>
+                <p className="gsap-card-stagger text-sm text-neutral-500 sm:text-[15px]">
+                  {metric.subtitle}
+                </p>
+                <PointsDelta delta={delta} />
               </div>
 
-              <div
-                className="my-2.5 flex items-center justify-center sm:my-3"
-                role="img"
-                aria-label={`${metric.label}: ${metric.thisWeekPct}%`}
-              >
-                <RadialRing
-                  percentage={metric.thisWeekPct}
-                  strokeWidth={8}
-                  strokeColor={metric.strokeColor}
+              <div className="mt-8 flex flex-col items-center gap-6">
+                <ConcentricComparisonRing
+                  thisWeekPct={metric.thisWeekPct}
+                  prevWeekPct={metric.prevWeekPct}
+                  label={metric.label}
+                  accentColor={metric.accentColor}
                   trackColor={metric.trackColor}
-                  className="size-15 sm:size-18"
-                >
-                  <span className="text-xs font-extrabold leading-none tabular-nums text-slate-950 sm:text-sm">
-                    {metric.thisWeekPct}%
-                  </span>
-                </RadialRing>
-              </div>
+                />
 
-              <div>
-                <p className="text-base font-bold leading-none tabular-nums text-slate-950 sm:text-xl">
-                  {metric.done}
-                  <span className="ml-0.5 text-[11px] font-normal text-slate-500 sm:text-xs">
-                    /{metric.total}
-                  </span>
-                </p>
-                <p className="mt-1 text-[10px] font-medium text-slate-500 sm:text-[11px]">
-                  {metric.unitLabel}
-                </p>
-                <div className="mt-2">
-                  <DeltaBadge delta={delta} prevPct={metric.prevWeekPct} compact />
+                <div className="gsap-card-stagger flex flex-col items-center space-y-0 text-sm sm:text-[15px]">
+                  <div className="flex items-center justify-center gap-3">
+                    <span className="inline-flex items-center gap-2 text-neutral-700">
+                      <span
+                        className="size-3 shrink-0 rounded-[4px]"
+                        style={{ backgroundColor: metric.accentColor }}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {metric.thisDone} of {metric.thisTotal} {metric.unitLabel}
+                      </span>
+                    </span>
+                    <span className="text-base font-semibold tabular-nums text-neutral-900 sm:text-lg">
+                      {metric.thisWeekPct}%
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-center gap-3">
+                    <span className="inline-flex items-center gap-2 text-neutral-500">
+                      <span className="size-3 shrink-0 rounded-[4px] bg-[#9fb1a6]" aria-hidden="true" />
+                      <span>
+                        {metric.prevDone} of {metric.prevTotal} {metric.unitLabel}
+                      </span>
+                    </span>
+                    <span className="text-base font-semibold tabular-nums text-neutral-700 sm:text-lg">
+                      {metric.prevWeekPct}%
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
+            </section>
           );
         })}
       </div>
 
-      {/* 4. Floating Footer with Week Comparison Range + Action */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-5 sm:px-6 sm:pt-5 sm:pb-6">
-        <div className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3 py-1.5 text-[11px] text-slate-600 shadow-2xs backdrop-blur-md">
-          <History className="size-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
-          <span className="truncate">
-            Prev: <strong className="font-semibold text-slate-800">{formatShortRange(prevStart, prevEnd)}</strong>
+      {/* 3. Footer Full-Width Done Action */}
+      <div className="gsap-footer relative z-10 pt-10 pb-4 sm:pt-12">
+        {footerAction ?? (
+          <span className="flex w-full items-center justify-center rounded-2xl bg-[#1e2420] py-4 text-base font-semibold text-white shadow-xs">
+            Done
           </span>
-        </div>
-
-        <div className="shrink-0">
-          {footerAction ?? (
-            <span className="inline-flex items-center rounded-full bg-emerald-800 px-4 py-2 text-[10px] font-bold tracking-wider text-white uppercase shadow-xs sm:text-[11px]">
-              7-Day Report
-            </span>
-          )}
-        </div>
+        )}
       </div>
     </article>
   );

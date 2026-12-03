@@ -1,11 +1,10 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import {
   type AttendanceRecord,
   type HomeworkItem,
   type IbadahLog,
-  RealisticMovingClouds,
   SaturdayWeeklyComparisonModal,
 } from "@/components/parent/SaturdayWeeklyComparisonModal";
 
@@ -58,16 +57,14 @@ const renderWeeklyComparisonPoster = (
     attendanceRecords={props.attendanceRecords}
     ibadahLogs={props.ibadahLogs}
     homeworkItems={props.homeworkItems}
-    showCloudsBackdrop={false}
-    className="bg-transparent border-0 shadow-none"
+    className="bg-white border-0 shadow-none"
     footerAction={
       <button
         type="button"
         onClick={onClose}
-        className="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-5 py-2.5 text-[11px] font-bold tracking-wider text-white uppercase shadow-[0_10px_22px_-6px_rgba(15,64,34,0.45)] transition hover:bg-emerald-900 active:scale-95"
+        className="w-full rounded-2xl bg-[#1e2420] py-4 text-base font-semibold text-white shadow-sm transition hover:bg-[#141815] active:scale-[0.99]"
       >
-        <span>Continue</span>
-        <ArrowRight className="size-3.5" />
+        Done
       </button>
     }
   />
@@ -196,17 +193,15 @@ export function DailyStartupScreens(props: DailyStartupScreensProps) {
           role="dialog"
           aria-modal="true"
           aria-label={`${dayLabel} startup poster`}
-          className="fixed inset-0 z-50 flex h-dvh w-screen flex-col items-center justify-center overflow-x-hidden overflow-y-auto bg-gradient-to-b from-[#e4eff7] via-[#f1f6fa] to-[#fafcfc] sm:p-6"
+          data-startup-scroller="true"
+          className="fixed inset-0 z-50 flex h-dvh w-screen flex-col items-center overflow-x-hidden overflow-y-auto bg-white px-2 py-8 sm:p-12"
         >
-          {/* Full-bleed photorealistic thick cumulus drifting clouds backdrop */}
-          <RealisticMovingClouds className="fixed inset-x-0 top-0 z-0 h-[68vh] w-screen" />
-
           {/* Subtle floating close button in top-right */}
           <button
             type="button"
             onClick={handleClose}
             aria-label="Close startup poster"
-            className="fixed top-3 right-3 z-30 flex size-9 items-center justify-center rounded-full border border-white/80 bg-white/80 text-slate-700 shadow-sm backdrop-blur-md transition hover:bg-white hover:text-slate-950 active:scale-95 sm:top-5 sm:right-5"
+            className="fixed top-3 right-3 z-30 flex size-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-xs transition hover:bg-slate-50 hover:text-slate-950 active:scale-95 sm:top-5 sm:right-5"
           >
             <X className="size-4" />
           </button>
@@ -217,7 +212,7 @@ export function DailyStartupScreens(props: DailyStartupScreensProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.98 }}
             transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 my-auto w-full sm:max-w-[560px]"
+            className="relative z-10 my-auto w-full sm:max-w-[640px]"
           >
             {renderedScreen}
           </motion.div>
