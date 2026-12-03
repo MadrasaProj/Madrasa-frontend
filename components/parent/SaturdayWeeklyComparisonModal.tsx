@@ -388,18 +388,15 @@ function ConcentricComparisonRing({
   );
 }
 
-function AnimatedSectionIcon({
+function SectionIcon({
   icon: Icon,
   className,
-  variant = "float",
 }: {
   icon: typeof CalendarCheck2;
   className: string;
-  variant?: "float" | "tilt" | "pulse";
 }) {
   return (
     <div
-      data-gsap-icon={variant}
       className={cn(
         "gsap-card-stagger mb-3 inline-flex size-12 items-center justify-center rounded-2xl sm:size-14",
         className,
@@ -558,60 +555,7 @@ export function SaturdayWeeklyComparisonModal({
         .from(".gsap-hero-name", { opacity: 0, y: 18, duration: 0.48 }, "-=0.18")
         .from(".gsap-hero-class", { opacity: 0, y: 12, duration: 0.42 }, "-=0.18");
 
-      // 2. Continuous Ambient Floating & Icon Motion
-      gsap.to(".gsap-badge-calendar", {
-        y: -3,
-        rotation: 4,
-        duration: 2.1,
-        delay: 0.6,
-        repeat: -1,
-        yoyo: true,
-        ease: "sine.inOut",
-      });
-
-      gsap.to(".gsap-avatar-img", {
-        y: -5,
-        duration: 2.8,
-        repeat: -1,
-        yoyo: true,
-        ease: "sine.inOut",
-        delay: 1.4,
-      });
-
-      gsap.utils.toArray<HTMLElement>("[data-gsap-icon='float']").forEach((el, idx) => {
-        gsap.to(el, {
-          y: -4,
-          scale: 1.05,
-          duration: 1.8,
-          delay: idx * 0.25,
-          repeat: -1,
-          yoyo: true,
-          ease: "sine.inOut",
-        });
-      });
-
-      gsap.utils.toArray<HTMLElement>("[data-gsap-icon='tilt']").forEach((el) => {
-        gsap.to(el, {
-          y: -3,
-          rotation: 6,
-          duration: 2.0,
-          repeat: -1,
-          yoyo: true,
-          ease: "sine.inOut",
-        });
-      });
-
-      gsap.utils.toArray<HTMLElement>("[data-gsap-icon='pulse']").forEach((el) => {
-        gsap.to(el, {
-          scale: 1.12,
-          duration: 1.15,
-          repeat: -1,
-          yoyo: true,
-          ease: "power1.inOut",
-        });
-      });
-
-      // 3. Scroll-Triggered Cards & Top-to-Bottom Staggered Inner Content
+      // 2. Scroll-Triggered Cards & Top-to-Bottom Staggered Inner Content
       gsap.utils.toArray<HTMLElement>(".gsap-card").forEach((card, idx) => {
         const staggerItems = card.querySelectorAll(".gsap-card-stagger");
 
@@ -720,14 +664,13 @@ export function SaturdayWeeklyComparisonModal({
         )}
       </div>
 
-      {/* 2. Section Cards with Animated Icons */}
+      {/* 2. Section Cards */}
       <div className="relative z-10 space-y-7 sm:space-y-9">
         {/* Overall Performance Section — Solid Light Gray Card */}
         <section className="gsap-card rounded-3xl bg-neutral-100/80 px-6 py-10 text-center sm:px-10 sm:py-12">
           <div className="flex flex-col items-center gap-2">
-            <AnimatedSectionIcon
+            <SectionIcon
               icon={TrendingUp}
-              variant="float"
               className="bg-white text-primary-700"
             />
             <h3 className="gsap-card-stagger text-2xl font-semibold tracking-[-0.025em] text-neutral-900 sm:text-[1.85rem]">
@@ -750,8 +693,6 @@ export function SaturdayWeeklyComparisonModal({
         {/* Attendance, Homework, Ibadah Cards */}
         {metrics.map((metric) => {
           const delta = metric.thisWeekPct - metric.prevWeekPct;
-          const iconVariant =
-            metric.key === "ibadah" ? "pulse" : metric.key === "attendance" ? "tilt" : "float";
 
           return (
             <section
@@ -762,9 +703,8 @@ export function SaturdayWeeklyComparisonModal({
               )}
             >
               <div className="flex flex-col items-center gap-2">
-                <AnimatedSectionIcon
+                <SectionIcon
                   icon={metric.icon}
-                  variant={iconVariant}
                   className={metric.iconBoxClass}
                 />
                 <h3 className="gsap-card-stagger text-2xl font-semibold tracking-[-0.025em] text-neutral-900 sm:text-[1.85rem]">
