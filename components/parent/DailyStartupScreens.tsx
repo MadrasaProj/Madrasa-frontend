@@ -6,6 +6,8 @@ import {
   type HomeworkItem,
   type IbadahLog,
   SaturdayWeeklyComparisonModal,
+  WEEKLY_COMPARISON_DONE_BUTTON_CLASS,
+  WeeklyComparisonActionContent,
 } from "@/components/parent/SaturdayWeeklyComparisonModal";
 
 export type DayOfWeek =
@@ -62,9 +64,9 @@ const renderWeeklyComparisonPoster = (
       <button
         type="button"
         onClick={onClose}
-        className="w-full rounded-2xl bg-[#1e2420] py-4 text-base font-semibold text-white shadow-sm transition hover:bg-[#141815] active:scale-[0.99]"
+        className={WEEKLY_COMPARISON_DONE_BUTTON_CLASS}
       >
-        Done
+        <WeeklyComparisonActionContent />
       </button>
     }
   />
@@ -75,8 +77,8 @@ const DEFAULT_DAILY_STARTUP_SCREENS: Record<DayOfWeek, DailyScreenEntry> = {
   monday: null,
   tuesday: null,
   wednesday: null,
-  thursday: renderWeeklyComparisonPoster,
-  friday: null,
+  thursday: null,
+  friday: renderWeeklyComparisonPoster,
   saturday: renderWeeklyComparisonPoster,
 };
 
@@ -208,10 +210,10 @@ export function DailyStartupScreens(props: DailyStartupScreensProps) {
 
           {/* Fullscreen Poster Stage */}
           <motion.div
-            initial={{ opacity: 0, y: 18, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.98 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             className="relative z-10 my-auto w-full sm:max-w-[640px]"
           >
             {renderedScreen}
