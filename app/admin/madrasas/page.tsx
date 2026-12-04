@@ -52,12 +52,22 @@ import {
   AlertCircle,
   TrendingUp,
   Info,
+  Copy,
+  Check,
+  MessageCircle,
+  Languages,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { ClassDivisionsPicker } from "@/components/ui/ClassDivisionsPicker";
 import { toast } from "sonner";
 import { ShareMadrasaLinksModal } from "@/components/admin/ShareMadrasaLinksModal";
+import {
+  buildMadrasaCredentialsText,
+  copyTextToClipboard,
+  type CreatedMadrasaCredentials,
+  type CredentialsLanguage,
+} from "@/components/admin/MadrasaCreatedCredentialsModal";
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -881,6 +891,14 @@ function NewMadrasaDrawer({
   const [systemsLoading, setSystemsLoading] = useState(true);
   const [selectedSystem, setSelectedSystem] = useState<EducationSystemInfo | null>(null);
   const [superUsers, setSuperUsers] = useState<AssignableUser[]>([]);
+  const [createdCredentials, setCreatedCredentials] = useState<CreatedMadrasaCredentials | null>(null);
+  const [credentialsLang, setCredentialsLang] = useState<CredentialsLanguage>("en");
+  const [credentialsCopied, setCredentialsCopied] = useState(false);
+
+  const credentialsText = useMemo(() => {
+    if (!createdCredentials) return "";
+    return buildMadrasaCredentialsText(createdCredentials, credentialsLang);
+  }, [createdCredentials, credentialsLang]);
 
   useEffect(() => {
     listAssignableUsers(token)
@@ -972,13 +990,37 @@ function NewMadrasaDrawer({
             : undefined,
       };
       const created = await createClient(payload, token);
+      const credentials: CreatedMadrasaCredentials = {
+        madrasaName: created.name,
+        slug: created.slug,
+        sadrUsername: form.adminIdentifier,
+        sadrPassword: form.adminPassword,
+        committeeUsername: payload.committieUsername,
+        committeePassword: form.committiePassword ?? "",
+        autoCreateClassTeacher,
+        teacherUsername: autoCreateClassTeacher ? form.adminIdentifier : undefined,
+        teacherPassword: autoCreateClassTeacher ? form.adminPassword : undefined,
+      };
+      const copied = await copyTextToClipboard(
+        buildMadrasaCredentialsText(credentials, "en"),
+      );
       if (!form.assigneeId) {
-        toast.warning("Madrasa created. Note: Assignee is required for account usage monitoring.");
+        toast.warning(
+          copied
+            ? "Madrasa created & details copied. Note: Assignee is required for account usage monitoring."
+            : "Madrasa created. Note: Assignee is required for account usage monitoring.",
+        );
       } else {
-        toast.success("Madrasa created successfully with assignee.");
+        toast.success(
+          copied
+            ? "Madrasa created successfully & login details copied to clipboard."
+            : "Madrasa created successfully with assignee.",
+        );
       }
+      setCreatedCredentials(credentials);
+      setCredentialsLang("en");
+      setCredentialsCopied(copied);
       onCreated(created);
-      onClose();
     } catch (e: unknown) {
       toast.error((e as Error)?.message ?? "Failed to create madrasa.");
     } finally {
@@ -1014,9 +1056,28 @@ function NewMadrasaDrawer({
         >
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-gray-100 shrink-0">
-          <h2 className="text-base font-bold text-gray-900">
-            Add New Madrasa
-          </h2>
+          {createdCredentials ? (
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-primary-100 text-primary-700 flex items-center justify-center">
+                <CheckCircle className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-gray-900">
+                  Madrasa Created Successfully
+                </h2>
+                <p className="text-xs text-gray-500 font-medium">
+                  {createdCredentials.madrasaName}{" "}
+                  <span className="font-mono text-gray-400">
+                    ({createdCredentials.slug})
+                  </span>
+                </p>
+              </div>
+            </div>
+          ) : (
+            <h2 className="text-base font-bold text-gray-900">
+              Add New Madrasa
+            </h2>
+          )}
           <button
             onClick={onClose}
             className="p-1.5 rounded-xl text-gray-400 hover:bg-gray-100 transition-all"
@@ -1025,6 +1086,119 @@ function NewMadrasaDrawer({
           </button>
         </div>
 
+        {createdCredentials ? (
+          <>
+            {/* Language Switcher Tabs */}
+            <div className="px-5 pt-4 pb-2 flex items-center justify-between gap-3 shrink-0">
+              <div className="inline-flex items-center gap-1 p-1 bg-gray-100 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCredentialsLang("en");
+                    setCredentialsCopied(false);
+                  }}
+                  className={cn(
+                    "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+                    credentialsLang === "en"
+                      ? "bg-white text-gray-900 shadow-xs"
+                      : "text-gray-500 hover:text-gray-700",
+                  )}
+                >
+                  <Languages className="w-3.5 h-3.5" />
+                  English
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCredentialsLang("ml");
+                    setCredentialsCopied(false);
+                  }}
+                  className={cn(
+                    "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+                    credentialsLang === "ml"
+                      ? "bg-white text-gray-900 shadow-xs"
+                      : "text-gray-500 hover:text-gray-700",
+                  )}
+                >
+                  <Languages className="w-3.5 h-3.5" />
+                  മലയാളം
+                </button>
+              </div>
+
+              {credentialsCopied && (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary-700 bg-primary-50 border border-primary-200 px-2.5 py-1 rounded-full">
+                  <Check className="w-3.5 h-3.5" />
+                  Copied to clipboard
+                </span>
+              )}
+            </div>
+
+            {/* Scrollable Credentials Text */}
+            <div className="overflow-y-auto flex-1 px-5 py-3">
+              <div className="bg-gray-50 border border-gray-200 rounded-2xl p-4">
+                <pre className="whitespace-pre-wrap break-words font-sans text-xs sm:text-sm text-gray-800 leading-relaxed select-all">
+                  {credentialsText}
+                </pre>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 py-4 border-t border-gray-100 shrink-0 flex flex-wrap gap-2.5 items-center justify-between">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2.5 text-xs font-semibold text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-xl transition-all cursor-pointer"
+              >
+                Close
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await copyTextToClipboard(credentialsText);
+                    if (ok) {
+                      setCredentialsCopied(true);
+                      toast.success(
+                        credentialsLang === "ml"
+                          ? "വിവരങ്ങൾ ക്ലിപ്പ്ബോർഡിലേക്ക് പകർത്തി!"
+                          : "Details copied to clipboard!",
+                      );
+                    } else {
+                      toast.error("Failed to copy details");
+                    }
+                  }}
+                  className="flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 rounded-xl transition-colors shadow-xs cursor-pointer"
+                >
+                  {credentialsCopied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-primary-600" />
+                      <span className="text-primary-600">Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-gray-500" />
+                      <span>Copy All</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.open(
+                      `https://wa.me/?text=${encodeURIComponent(credentialsText)}`,
+                      "_blank",
+                    );
+                  }}
+                  className="flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold bg-primary-600 hover:bg-primary-700 text-white rounded-xl transition-all shadow-xs cursor-pointer"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  Share via WhatsApp
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+        <>
         {/* Scrollable body */}
         <div className="overflow-y-auto flex-1 px-5 py-4 space-y-3 pb-6">
           <div className="space-y-3">
@@ -1401,6 +1575,8 @@ function NewMadrasaDrawer({
             Create Madrasa
           </button>
         </div>
+        </>
+        )}
       </motion.div>
       </div>
     </>
