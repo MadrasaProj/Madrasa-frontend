@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
+import { Checkbox } from "@/components/ui/checkbox";
 import { PaymentMethodPicker } from "@/components/teacher/PaymentMethodPicker";
 import { DrawerSelector } from "@/components/DrawerSelector";
 import { FeeStats, FeeTypeProgress } from "@/components/fees/FeeStats";
@@ -24,10 +25,14 @@ import {
   getPaymentReceipt,
   cancelPayment as cancelPaymentApi,
   undoCancelPayment as undoCancelPaymentApi,
+  getStudentFeeOverrides,
+  setStudentFeeOverride,
+  deleteStudentFeeOverride,
   type FeeType,
   type FeePayment,
   type ReceiptData,
   type FeePaymentStatus,
+  type StudentFeeOverride,
 } from "@/lib/fees-api";
 import { getStudents, type StudentRecord } from "@/lib/students-api";
 import { useAuthStore } from "@/store/auth";
@@ -337,6 +342,12 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
   const [cancellingSave, setCancellingSave] = useState(false);
   const [adjusting, setAdjusting] = useState<string | null>(null);
   const [adjustAmount, setAdjustAmount] = useState("");
+  const [adjustAllIntervals, setAdjustAllIntervals] = useState(false);
+
+  const [overrides, setOverrides] = useState<StudentFeeOverride[]>([]);
+  const [editingAllIntervals, setEditingAllIntervals] = useState(false);
+  const [allIntervalsAmount, setAllIntervalsAmount] = useState("");
+  const [savingOverride, setSavingOverride] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const paymentsRequest = useRef<AbortController | null>(null);
@@ -347,6 +358,7 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
       setFeeTypes([]);
       setPayments([]);
       setStudents([]);
+      setOverrides([]);
       setPayLoading(false);
       return;
     }
@@ -361,10 +373,11 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
         take: 200,
         signal: controller.signal,
       };
-      const [types, firstPage, classStudents] = await Promise.all([
+      const [types, firstPage, classStudents, feeOverrides] = await Promise.all([
         getFeeTypes(cid, token, user?.defaultAcademicYearId ?? undefined, controller.signal),
         getPayments(cid, token, { ...params, skip: 0 }),
         getAllClassStudents(cid, token, activeClassId || undefined, controller.signal),
+        getStudentFeeOverrides(cid, token, { feeTypeId: feeTypeId || undefined }, controller.signal),
       ]);
       const allPayments = [...firstPage.payments];
       while (allPayments.length < firstPage.total) {
@@ -383,6 +396,7 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
         (!activeClassId || type.targetClassIds.length === 0 || type.targetClassIds.includes(activeClassId)),
       ));
       setPayments(allPayments);
+      setOverrides(feeOverrides);
       setStudents(classStudents.filter((student) =>
         !activeClassId || student.classId === activeClassId,
       ));
@@ -457,12 +471,17 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
   const visibleStudentRows = studentRows.filter((row) =>
     studentFilter === "all" || (studentFilter === "paid" ? row.isPaid : !row.isPaid),
   );
+  const overrideMap = new Map(overrides.map((o) => [`${o.studentId}_${o.feeTypeId}`, o]));
   const recurringStudent = studentRows.find((row) => row.student.id === recurringStudentId) ?? null;
+  const recurringStudentOverride = recurringStudent && selectedFeeType
+    ? overrideMap.get(`${recurringStudent.student.id}_${selectedFeeType.id}`) ?? null
+    : null;
   const intervalSummaries = Array.from(billingIntervals.values()).map((interval) => {
     const rows = studentRows.map(({ student }) => {
       const payment = interval.payments.find((item) => item.student.id === student.id);
       const status: FeePaymentStatus = payment?.status ?? "PENDING";
-      const dueAmount = Number(payment?.dueAmount ?? selectedFeeType?.amount ?? 0);
+      const studentOverride = selectedFeeType ? overrideMap.get(`${student.id}_${selectedFeeType.id}`) : undefined;
+      const dueAmount = Number(payment?.dueAmount ?? studentOverride?.amount ?? selectedFeeType?.amount ?? 0);
       const paidAmount = status === "WAIVED"
         ? 0
         : Number(payment?.paidAmount ?? (status === "PAID" ? payment?.dueAmount : 0));
@@ -659,13 +678,20 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
       toast.error("Enter a valid fee amount");
       return;
     }
-    if (amount < Number(p.paidAmount ?? 0)) {
+    if (!adjustAllIntervals && amount < Number(p.paidAmount ?? 0)) {
       toast.error("Adjusted fee cannot be less than the amount already paid");
       return;
     }
     setCancellingSave(true);
     try {
-      if (p.virtual) {
+      if (adjustAllIntervals && p.feeType.kind === "RECURRING") {
+        await setStudentFeeOverride(cid, token, {
+          studentId: p.student.id,
+          feeTypeId: p.feeType.id,
+          amount,
+        });
+        toast.success("Fee updated for all intervals");
+      } else if (p.virtual) {
         await recordPayment(cid, token, {
           studentId: p.student.id,
           feeTypeId: p.feeType.id,
@@ -675,19 +701,64 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
           status: "PENDING",
           academicYearId: p.academicYearId ?? user?.defaultAcademicYearId ?? undefined,
         });
+        toast.success("Fee adjusted successfully");
       } else {
         await updatePayment(cid, token, p.id, { dueAmount: amount });
+        toast.success("Fee adjusted successfully");
       }
       setAdjusting(null);
       setAdjustAmount("");
+      setAdjustAllIntervals(false);
       setSelectedPayment(null);
       await loadPayments();
       onPaymentChange?.();
-      toast.success("Fee adjusted successfully");
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
       setCancellingSave(false);
+    }
+  };
+
+  const saveAllIntervalsFee = async () => {
+    if (!recurringStudent || !selectedFeeType) return;
+    const amount = Number(allIntervalsAmount);
+    if (!Number.isFinite(amount) || amount < 0) {
+      toast.error("Enter a valid fee amount");
+      return;
+    }
+    setSavingOverride(true);
+    try {
+      await setStudentFeeOverride(cid, token, {
+        studentId: recurringStudent.student.id,
+        feeTypeId: selectedFeeType.id,
+        amount,
+      });
+      setEditingAllIntervals(false);
+      setAllIntervalsAmount("");
+      await loadPayments();
+      onPaymentChange?.();
+      toast.success("Fee updated for all intervals");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSavingOverride(false);
+    }
+  };
+
+  const resetAllIntervalsFee = async () => {
+    if (!recurringStudent || !selectedFeeType) return;
+    setSavingOverride(true);
+    try {
+      await deleteStudentFeeOverride(cid, token, selectedFeeType.id, recurringStudent.student.id);
+      setEditingAllIntervals(false);
+      setAllIntervalsAmount("");
+      await loadPayments();
+      onPaymentChange?.();
+      toast.success("Fee reset to standard amount");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSavingOverride(false);
     }
   };
 
@@ -714,15 +785,26 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
             : "Payment details"}
         </h3>
         {adjusting === selectedPayment.id ? (
-          <Input
-            type="number"
-            size="lg"
-            min={selectedPayment.paidAmount ?? "0"}
-            step="0.01"
-            value={adjustAmount}
-            onChange={(event) => setAdjustAmount(event.target.value)}
-            placeholder="Adjusted fee amount (₹)"
-          />
+          <div className="space-y-3">
+            <Input
+              type="number"
+              size="lg"
+              min={adjustAllIntervals ? "0" : (selectedPayment.paidAmount ?? "0")}
+              step="0.01"
+              value={adjustAmount}
+              onChange={(event) => setAdjustAmount(event.target.value)}
+              placeholder="Adjusted fee amount (₹)"
+            />
+            {selectedPayment.feeType.kind === "RECURRING" && !selectedPayment.feeType.isDonation && (
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-gray-700">
+                <Checkbox
+                  checked={adjustAllIntervals}
+                  onCheckedChange={(checked) => setAdjustAllIntervals(checked === true)}
+                />
+                <span>Apply to all intervals for this student</span>
+              </label>
+            )}
+          </div>
         ) : cancelling === selectedPayment.id ? (
           <Textarea
             size="lg"
@@ -782,7 +864,7 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
           <ButtonGroup className="w-full [&>button]:flex-1">
             {adjusting === selectedPayment.id ? (
               <>
-                <Button type="button" variant="outline" size="lg" onClick={() => { setAdjusting(null); setAdjustAmount(""); }}>Back</Button>
+                <Button type="button" variant="outline" size="lg" onClick={() => { setAdjusting(null); setAdjustAmount(""); setAdjustAllIntervals(false); }}>Back</Button>
                 <Button type="button" size="lg" disabled={cancellingSave} onClick={() => { void adjustFee(selectedPayment); }}>Save adjustment</Button>
               </>
             ) : cancelling === selectedPayment.id ? (
@@ -984,7 +1066,14 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
                       : setRecurringStudentId(row.student.id)}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-gray-900">{row.student.name}</span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-semibold text-gray-900">{row.student.name}</span>
+                        {selectedFeeType && !selectedFeeType.isDonation && overrideMap.has(`${row.student.id}_${selectedFeeType.id}`) && (
+                          <span className="shrink-0 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                            {formatCurrency(overrideMap.get(`${row.student.id}_${selectedFeeType.id}`)!.amount)}
+                          </span>
+                        )}
+                      </span>
                       <span className="block text-xs text-gray-500">{row.student.adno}</span>
                       {/* {selectedFeeType.kind === "RECURRING" && (
                         <span className="mt-1 block text-xs tabular-nums text-gray-600">
@@ -1048,7 +1137,13 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
         )}
       <ResponsivePopover
         open={recurringStudent !== null && selectedFeeType?.kind === "RECURRING"}
-        onOpenChange={(open) => { if (!open) setRecurringStudentId(null); }}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRecurringStudentId(null);
+            setEditingAllIntervals(false);
+            setAllIntervalsAmount("");
+          }
+        }}
         title={recurringStudent?.student.name}
         description={selectedFeeType
           ? [
@@ -1056,7 +1151,9 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
               getFrequencyLabel(selectedFeeType.frequency, lang),
               selectedFeeType.isDonation
                 ? t("teacherPages", "feeTypeDonation", lang)
-                : formatCurrency(Number(selectedFeeType.amount)),
+                : recurringStudentOverride
+                  ? `${formatCurrency(recurringStudentOverride.amount)} (std ${formatCurrency(Number(selectedFeeType.amount))})`
+                  : formatCurrency(Number(selectedFeeType.amount)),
             ].filter(Boolean).join(" · ")
           : undefined}
         fullHeight
@@ -1066,7 +1163,7 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
             <div className="flex items-center gap-3 rounded-xl     bg-primary-50/50 p-2.5 ">
              
               <PeriodProgress paid={recurringStudent.paidPeriods} total={recurringStudent.periods.length} />
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-gray-900">
                   {recurringStudent.paidPeriods}/{recurringStudent.periods.length} {t("teacherPages", "feePeriodsPaid", lang)}
                 </p>
@@ -1075,7 +1172,76 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
                   {" / "}{formatCurrency(recurringStudent.total)}
                 </p>
               </div>
+              {!selectedFeeType.isDonation && !editingAllIntervals && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setEditingAllIntervals(true);
+                    setAllIntervalsAmount(
+                      String(recurringStudentOverride?.amount ?? Number(selectedFeeType.amount)),
+                    );
+                  }}
+                >
+                  {recurringStudentOverride ? "Edit fee" : "Reduce fee"}
+                </Button>
+              )}
             </div>
+            {!selectedFeeType.isDonation && editingAllIntervals && (
+              <div className="space-y-3 rounded-2xl border border-blue-100 bg-blue-50/40 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900">Fee for all intervals</p>
+                    <p className="text-xs text-gray-500">
+                      Standard: {formatCurrency(Number(selectedFeeType.amount))} · Updates unpaid &amp; future intervals
+                    </p>
+                  </div>
+                </div>
+                <Input
+                  type="number"
+                  size="lg"
+                  min="0"
+                  step="0.01"
+                  value={allIntervalsAmount}
+                  onChange={(e) => setAllIntervalsAmount(e.target.value)}
+                  placeholder="Reduced fee amount (₹)"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={savingOverride}
+                    onClick={() => { void saveAllIntervalsFee(); }}
+                  >
+                    Apply to all intervals
+                  </Button>
+                  {recurringStudentOverride && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={savingOverride}
+                      onClick={() => { void resetAllIntervalsFee(); }}
+                    >
+                      Reset to {formatCurrency(Number(selectedFeeType.amount))}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={savingOverride}
+                    onClick={() => {
+                      setEditingAllIntervals(false);
+                      setAllIntervalsAmount("");
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
             <section>
               <h3 className="mb-2 text-sm font-semibold text-gray-700">
                 {t("teacherPages", "feePeriodBreakdown", lang)}

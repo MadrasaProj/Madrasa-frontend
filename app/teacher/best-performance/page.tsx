@@ -373,6 +373,8 @@ export default function TeacherBestPerformancePage({
   const selectedClassParam = searchParams.get("classId");
   const rankingCategory =
     searchParams.get("category") === "ibadah" ? "ibadah" : "total";
+  const gender: "MALE" | "FEMALE" =
+    searchParams.get("gender") === "FEMALE" ? "FEMALE" : "MALE";
   const [dates, setDates] = useState(() =>
     periodDates(searchParams.get("period") === "week" ? "week" : "month"),
   );
@@ -399,7 +401,7 @@ export default function TeacherBestPerformancePage({
     : activeClass;
   const classId = isAdmin ? selectedClass?.id : activeClassId;
   const className = selectedClass?.name || (isAdmin ? "All classes" : "Class");
-  const query = { ...dates, ...(classId ? { classId } : {}), limit: 100 };
+  const query = { ...dates, ...(classId ? { classId } : {}), gender, limit: 100 };
   const enabled = !!cid && !!token && (isAdmin || !!activeClassId);
   const {
     data: ibadahResponse,
@@ -506,6 +508,16 @@ export default function TeacherBestPerformancePage({
       { replace: true },
     );
 
+  const selectGender = (value: string) =>
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set("gender", value);
+        return next;
+      },
+      { replace: true },
+    );
+
   const selectClass = (value: string) =>
     setSearchParams(
       (previous) => {
@@ -524,10 +536,12 @@ export default function TeacherBestPerformancePage({
       await downloadBestPerformanceReport({
         category: rankingCategory,
         className,
+        gender,
         from: dates.from,
         to: dates.to,
         overall: overallData,
         ibadah: ibadahData,
+        customItems: ibadahResponse?.customItems,
       });
     } catch (reportError) {
       console.error("Failed to create best performance report", reportError);
@@ -556,16 +570,7 @@ export default function TeacherBestPerformancePage({
       const svg = element.querySelector("svg");
       if (!(svg instanceof SVGSVGElement))
         throw new Error("Poster is unavailable");
-      const safeName =
-        student.name
-          .normalize("NFKD")
-          .replace(/[^a-z0-9]+/gi, "-")
-          .replace(/^-|-$/g, "")
-          .toLowerCase() || `student-${student.rank}`;
-      await downloadPosterPng(
-        svg,
-        `best-performance-${rankingCategory}-${student.rank}-${safeName}.png`,
-      );
+      await downloadPosterPng(svg, filename);
     } catch (posterError) {
       console.error("Failed to create best performance poster", posterError);
       toast.error(
@@ -712,6 +717,25 @@ export default function TeacherBestPerformancePage({
                 className="px-5 py-2 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none"
               >
                 {lang === "ml" ? "ഇബാദത്ത്" : "Ibadah"}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <Tabs value={gender} onValueChange={selectGender}>
+            <TabsList
+              aria-label={lang === "ml" ? "ലിംഗഭേദം" : "Gender"}
+              className="h-auto border-[0.5px] border-white bg-primary-50 p-1 text-primary-300"
+            >
+              <TabsTrigger
+                value="MALE"
+                className="px-5 py-1.5 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none"
+              >
+                {lang === "ml" ? "ആൺകുട്ടികൾ" : "Boys"}
+              </TabsTrigger>
+              <TabsTrigger
+                value="FEMALE"
+                className="px-5 py-1.5 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none"
+              >
+                {lang === "ml" ? "പെൺകുട്ടികൾ" : "Girls"}
               </TabsTrigger>
             </TabsList>
           </Tabs>
