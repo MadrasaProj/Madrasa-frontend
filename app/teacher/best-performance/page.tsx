@@ -379,8 +379,10 @@ export default function TeacherBestPerformancePage({
   const selectedClassParam = searchParams.get("classId");
   const rankingCategory =
     searchParams.get("category") === "ibadah" ? "ibadah" : "total";
-  const gender: "MALE" | "FEMALE" =
-    searchParams.get("gender") === "FEMALE" ? "FEMALE" : "MALE";
+  const genderParam = searchParams.get("gender");
+  const gender = genderParam === "MALE" || genderParam === "FEMALE"
+    ? genderParam
+    : isAdmin ? undefined : "MALE";
   const [dates, setDates] = useState(() =>
     periodDates(searchParams.get("period") === "week" ? "week" : "month"),
   );
@@ -519,7 +521,8 @@ export default function TeacherBestPerformancePage({
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous);
-        next.set("gender", value);
+        if (value === "MALE" || value === "FEMALE") next.set("gender", value);
+        else next.delete("gender");
         return next;
       },
       { replace: true },
@@ -728,11 +731,19 @@ export default function TeacherBestPerformancePage({
               </TabsTrigger>
             </TabsList>
           </Tabs>
-          <Tabs value={gender} onValueChange={selectGender}>
+          <Tabs value={gender ?? "all"} onValueChange={selectGender}>
             <TabsList
               aria-label={lang === "ml" ? "ലിംഗഭേദം" : "Gender"}
               className="h-auto border-[0.5px] border-white bg-primary-50 p-1 text-primary-300"
             >
+              {isAdmin && (
+                <TabsTrigger
+                  value="all"
+                  className="px-5 py-1.5 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none"
+                >
+                  {lang === "ml" ? "എല്ലാവരും" : "All"}
+                </TabsTrigger>
+              )}
               <TabsTrigger
                 value="MALE"
                 className="px-5 py-1.5 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none"
