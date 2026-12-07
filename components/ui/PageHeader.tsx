@@ -103,7 +103,7 @@ export function PageHeader({
   return (
     <div className="relative !p-0  ">
       <div className="h-[50px] "></div>
-      <div className="fixed  inset-x-0 top-0 z-40 flex h-[50px] items-center justify-between gap-3 border-b border-gray-100 bg-white px-4 lg:left-72 lg:px-8 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!rounded-md [&_button]:!px-2.5 [&_button]:!py-2 [&_button]:!text-sm [&_button_svg]:!size-3.5">
+      <div className="fixed inset-x-0 top-0 z-40 flex h-[50px] items-center justify-between gap-3 border-b border-gray-100 bg-white px-4 lg:left-72 lg:px-8 [&_button:not([data-slot=tabs-trigger])]:!h-10 [&_button:not([data-slot=tabs-trigger])]:!min-h-10 [&_button:not([data-slot=tabs-trigger])]:!rounded-md [&_button:not([data-slot=tabs-trigger])]:!px-2.5 [&_button:not([data-slot=tabs-trigger])]:!py-2 [&_button:not([data-slot=tabs-trigger])]:!text-sm [&_button:not([data-slot=tabs-trigger])_svg]:!size-3.5 [&_button[data-slot=tabs-trigger]]:!h-8 [&_button[data-slot=tabs-trigger]]:!min-h-8 [&_button[data-slot=tabs-trigger]]:!rounded-md [&_button[data-slot=tabs-trigger]]:!px-2.5 [&_button[data-slot=tabs-trigger]]:!py-1 [&_button[data-slot=tabs-trigger]]:!text-sm [&_button[data-slot=tabs-trigger]_svg]:!size-3.5">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {back && (
             <button

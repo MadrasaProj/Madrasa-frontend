@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PaymentMethodPicker } from "@/components/teacher/PaymentMethodPicker";
@@ -49,7 +50,6 @@ import {
   AlertCircle,
   ChevronRight,
 } from "lucide-react";
-import { motion } from "framer-motion";
 import { PolarAngleAxis, RadialBar, RadialBarChart } from "recharts";
 
 const feeProgressChartConfig = {
@@ -226,16 +226,8 @@ function ReceiptModal({
 }) {
   const { lang } = useLanguageStore();
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-      <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-        onClick={onClose}
-      />
-      <motion.div
-        initial={{ scale: 0.94, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        className="relative bg-white rounded-3xl w-full max-w-sm shadow-2xl overflow-hidden"
-      >
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="p-0">
         <div className="bg-primary-600 px-6 py-5 text-white text-center">
           <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-2">
             <Receipt className="w-6 h-6 text-white" />
@@ -297,8 +289,8 @@ function ReceiptModal({
             <Printer className="w-4 h-4" /> {t("common", "print", lang)}
           </Button>
         </div>
-      </motion.div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
