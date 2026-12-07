@@ -28,19 +28,17 @@ import {
   UserCircle2,
   School,
   Clock,
+  ChevronDown,
   FilePen,
   ClipboardCheck,
   Image,
   Trophy,
   Menu,
   X,
-  ChevronDown,
-  ChevronRight,
   Languages,
   MapPin,
   Receipt,
   Download,
-  ChevronUp,
   Shapes,
   Briefcase,
   Target,
@@ -61,6 +59,20 @@ import { useClientConfig } from "@/lib/queries";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { Button } from "./ui/button";
 import { ButtonGroup } from "./ui/button-group";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
+import {
+  Sidebar as ShadSidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from "@/components/ui/sidebar";
 
 type NavKey =
   | "dashboard"
@@ -628,6 +640,8 @@ export function Sidebar({
   onClose?: () => void;
 }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { openMobile, setOpenMobile } = useSidebar();
   const { user, activeClientId, accessToken, logout } = useAuthStore();
   const { lang } = useLanguageStore();
   const slugPrefix = useSlugPrefix();
@@ -643,6 +657,20 @@ export function Sidebar({
   const disabledModules = clientConfig?.disabledParentModules ?? [];
 
   const activeRef = useRef<HTMLAnchorElement>(null);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [onboardingRole, setOnboardingRole] = useState<"parent" | "teacher" | "admin" | null>(null);
+  const [onboardingSlug, setOnboardingSlug] = useState("");
+  const previousMobileOpen = useRef(openMobile);
+
+  useEffect(() => {
+    if (isOpen !== undefined) setOpenMobile(isOpen);
+  }, [isOpen, setOpenMobile]);
+
+  useEffect(() => {
+    if (previousMobileOpen.current && !openMobile) onClose?.();
+    previousMobileOpen.current = openMobile;
+  }, [openMobile, onClose]);
 
   useEffect(() => {
     if (activeRef.current) {
@@ -671,94 +699,7 @@ export function Sidebar({
         ? getAdminCategories(user.role, user.actorType)
       : [];
 
-  const [expandedCategories, setExpandedCategories] = useState<
-    Record<string, boolean>
-  >(() => {
-    if (!isCategorizedView) return {};
-    const initial: Record<string, boolean> = {
-      overview: true,
-      academics: false,
-      operations: false,
-      finance: false,
-      settings: false,
-      coreManagement: true,
-      crmSales: true,
-      contentMedia: false,
-    };
-    categories.forEach((cat) => {
-      const hasActive = cat.links.some((l) => {
-        const fullHref = l.isExternal
-          ? l.href
-          : slugPrefix
-            ? `${slugPrefix}${l.href}`
-            : l.href;
-        return (
-          !l.isExternal && isLinkActive(pathname, fullHref, slugPrefix, l.exact)
-        );
-      });
-      if (hasActive) {
-        initial[cat.id] = true;
-      }
-    });
-
-    try {
-      const saved = localStorage.getItem("sidebar_expanded_categories");
-      if (saved) {
-        return { ...initial, ...JSON.parse(saved) };
-      }
-    } catch {
-      // Navigation remains usable when browser storage is unavailable.
-    }
-    return initial;
-  });
-
-  useEffect(() => {
-    if (!isCategorizedView) return;
-    categories.forEach((cat) => {
-      const hasActive = cat.links.some((l) => {
-        const fullHref = l.isExternal
-          ? l.href
-          : slugPrefix
-            ? `${slugPrefix}${l.href}`
-            : l.href;
-        return (
-          !l.isExternal && isLinkActive(pathname, fullHref, slugPrefix, l.exact)
-        );
-      });
-      if (hasActive) {
-        setExpandedCategories((prev) => {
-          if (prev[cat.id]) return prev;
-          const next = { ...prev, [cat.id]: true };
-          try {
-            localStorage.setItem(
-              "sidebar_expanded_categories",
-              JSON.stringify(next),
-            );
-          } catch {
-            // Keep the expanded state in memory if storage is unavailable.
-          }
-          return next;
-        });
-      }
-    });
-  }, [pathname, isCategorizedView, slugPrefix]);
-
   if (!user) return null;
-
-  const toggleCategory = (id: string) => {
-    setExpandedCategories((prev) => {
-      const next = { ...prev, [id]: !prev[id] };
-      try {
-        localStorage.setItem(
-          "sidebar_expanded_categories",
-          JSON.stringify(next),
-        );
-      } catch {
-        // Keep the expanded state in memory if storage is unavailable.
-      }
-      return next;
-    });
-  };
 
   let flatLinks = getLinksByRole(user.role, user.actorType, hasActiveClient);
   flatLinks = insertArtsfestLink(flatLinks, user.role, user.actorType);
@@ -786,7 +727,16 @@ export function Sidebar({
     onClose?.();
   };
 
-  const renderLink = (l: NavLink, isNested = false) => {
+  const profileHref = `${slugPrefix}/${user.role}/profile`;
+  const sessionCount = Object.keys(useAuthStore.getState().sessions).length;
+  const openNewSession = () => {
+    setProfileMenuOpen(false);
+    setOnboardingRole(null);
+    setOnboardingSlug("");
+    setOnboardingOpen(true);
+  };
+
+  const renderLink = (l: NavLink) => {
     const Icon = l.icon;
     const isCheckin = l.key === "checkin";
     const fullHref = l.isExternal
@@ -797,101 +747,96 @@ export function Sidebar({
     const active =
       !l.isExternal && isLinkActive(pathname, fullHref, slugPrefix, l.exact);
 
-    const linkClasses = cn(
-      "flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all focus-visible:ring-2 focus-visible:ring-primary-500 outline-none",
-      isNested && "pl-8",
-      isCheckin && !active
-        ? "bg-primary-100 text-primary-800 hover:bg-primary-200 shadow-sm"
-        : active
-          ? "bg-primary-600 text-white shadow-sm "
-          : "text-gray-600 hover:bg-gray-50 hover:text-gray-900",
-    );
-
     if (l.isExternal) {
       return (
-        <a
-          key={l.href}
-          href={fullHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={handleLinkClick}
-          className={linkClasses}
-        >
-          <Icon className="w-5 h-5 shrink-0 text-primary-600" />
-          <span>{t("nav", l.key, lang)}</span>
-        </a>
+        <SidebarMenuItem key={l.href}>
+          <SidebarMenuButton
+            className="text-[16px] text-gray-400 hover:bg-gray-100 hover:text-gray-700 [&>svg]:!size-4 [&>svg]:!text-current"
+            render={
+              <a
+                href={fullHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleLinkClick}
+              />
+            }
+          >
+            <Icon />
+            <span className="leading-tight">{t("nav", l.key, lang)}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
       );
     }
 
     return (
-      <Link
-        key={l.href}
-        to={fullHref}
-        onClick={handleLinkClick}
-        ref={active ? activeRef : undefined}
-        className={linkClasses}
-      >
-        <Icon
+      <SidebarMenuItem key={l.href}>
+        <SidebarMenuButton
+          render={
+            <Link
+              to={fullHref}
+              onClick={handleLinkClick}
+              ref={active ? activeRef : undefined}
+            />
+          }
+          isActive={active}
           className={cn(
-            "w-5 h-5 shrink-0",
-            isCheckin && !active && "text-primary-600",
+            "text-[15px] items-center text-gray-400 hover:bg-gray-100 hover:text-gray-700 [&>svg]:!size-4 [&>svg]:!text-current",
+            active && "data-active:bg-linear-160 data-active:from-secondary data-active:to-transparent data-active:text-primary-700",
           )}
-        />
-        <span className="truncate">{t("nav", l.key, lang)}</span>
-        {isCheckin && !active && (
-          <span className="ml-auto w-2 h-2 rounded-full bg-primary-500 animate-pulse" />
-        )}
-      </Link>
+        >
+          <Icon />
+          <span className="leading-[14px]">{t("nav", l.key, lang)}</span>
+          {isCheckin && !active && (
+            <span className="ml-auto size-2 rounded-full bg-primary-500 animate-pulse" />
+          )}
+        </SidebarMenuButton>
+      </SidebarMenuItem>
     );
   };
 
   return (
     <>
-      {/* Mobile Backdrop Overlay */}
-      {isOpen && (
-        <div
-          className="lg:hidden fixed inset-0 bg-black/40 backdrop-blur-xs z-50 transition-opacity duration-300"
-          onClick={onClose}
-        />
-      )}
-
-      {/* Sidebar Container */}
-      <aside
-        className={cn(
-          "flex flex-col w-64 bg-white border-r border-gray-100 h-[100dvh] overflow-hidden fixed left-0 top-0 transition-transform duration-300",
-          "lg:z-40 lg:translate-x-0 lg:flex", // Desktop styling
-          isOpen ? "translate-x-0 z-50" : "-translate-x-full lg:translate-x-0", // Mobile styling
-        )}
+      <ShadSidebar
+        collapsible="offcanvas"
+        className="border-r border-gray-200 bg-[#fafafa] text-gray-800"
       >
-        {/* Mobile Header / Close Button */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-100">
-          <div className="flex items-center gap-3">
+        <SidebarHeader className="  p-4 pb-2">
+          <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-3">
             <img
               src="/icons/icon.svg"
               alt="Smart Madrasa"
-              className="w-10 h-10"
+              className="w-8 h-8 shrink-0"
             />
-            <div>
-              <p className="font-bold text-gray-900 text-sm leading-tight">
+            <div className="min-w-0">
+              <p className="truncate font-bold text-gray-900 text-sm leading-tight">
                 {t("common", "appName", lang)}
               </p>
-              <p className="text-xs text-gray-500">
-                {t("common", "madrasa", lang)}
+              <p className="truncate text-xs text-gray-500">
+                {clientConfig?.name || user.madrasaName || user.tenantSlug || t("common", "madrasa", lang)}
               </p>
             </div>
           </div>
           {isOpen && (
             <Button
-              onClick={onClose}
-              className="lg:hidden p-1.5 rounded-xl text-gray-400 hover:bg-gray-100 active:scale-95 transition-transform"
+              onClick={() => {
+                setOpenMobile(false);
+                onClose?.();
+              }}
+              variant="ghost"
+              size="icon"
+              className="shrink-0 text-gray-500 lg:hidden"
               aria-label="Close menu"
             >
               <X className="w-5 h-5" />
             </Button>
           )}
-        </div>
-        <div className="px-4 py-3 border-b border-gray-100 shrink-0">
-          <div className="flex items-center gap-3 bg-primary-50 rounded-xl p-3">
+          </div>
+        </SidebarHeader>
+
+        <SidebarContent className="gap-0 scrollbar-thin">
+          <div className="border-b border-gray-200 px-4 py-3 lg:hidden">
+            <div className="flex items-center gap-3 rounded-lg bg-primary-50 p-3">
             {user.photoUrl ? (
               <img
                 src={user.photoUrl}
@@ -920,79 +865,70 @@ export function Sidebar({
               </p>
             </div>
           </div>
-        </div>
+          </div>
 
-        <nav className="flex-1 p-4 space-y-1 overflow-y-auto min-h-0 scrollbar-thin">
           {isCategorizedView ? (
-            // Categorized Navigation with Smart Submenu System
-            <div className="space-y-4">
+            <div className="py-2">
               {categories.map((cat) => {
-                const isExpanded = expandedCategories[cat.id];
-                const CatIcon = cat.icon;
-                const hasActiveLink = cat.links.some((l) => {
-                  const fullHref = l.isExternal
-                    ? l.href
+                const hasActiveLink = cat.links.some((link) => {
+                  const href = link.isExternal
+                    ? link.href
                     : slugPrefix
-                      ? `${slugPrefix}${l.href}`
-                      : l.href;
+                      ? `${slugPrefix}${link.href}`
+                      : link.href;
                   return (
-                    !l.isExternal &&
-                    isLinkActive(pathname, fullHref, slugPrefix, l.exact)
+                    !link.isExternal &&
+                    isLinkActive(pathname, href, slugPrefix, link.exact)
                   );
                 });
 
                 return (
-                  <div key={cat.id} className="space-y-1">
-                    <Button
-                      onClick={() => toggleCategory(cat.id)}
-                      variant={"ghost"}
-                      className={cn(
-                        "flex items-center justify-between w-full px-3 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors",
-                        hasActiveLink
-                          ? "text-primary-700 bg-primary-50/50"
-                          : "text-gray-400 hover:text-gray-900 hover:bg-gray-50",
-                      )}
-                    >
-                      <div className="flex items-center gap-2">
-                        <CatIcon className="w-4 h-4 text-primary-600/70" />
+                  <Collapsible
+                    key={cat.id}
+                    defaultOpen={hasActiveLink}
+                    className="group/collapsible"
+                  >
+                    <SidebarGroup className="gap-0 px-2 py-1">
+                      <SidebarGroupLabel
+                        render={<CollapsibleTrigger />}
+                        className="h-7 w-full cursor-pointer justify-between px-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+                      >
                         <span>{t("nav", cat.titleKey, lang)}</span>
-                      </div>
-                      <ChevronDown
-                        className={cn(
-                          "w-4 h-4 text-gray-400 transition-transform duration-200",
-                          isExpanded ? "transform rotate-180" : "",
-                        )}
-                      />
-                    </Button>
-                    {isExpanded && (
-                      <div className="space-y-1 pt-1">
-                        {cat.links.map((l) => renderLink(l, true))}
-                      </div>
-                    )}
-                  </div>
+                        <ChevronDown className="ml-auto h-3.5 w-3.5 transition-transform group-data-open/collapsible:rotate-180" />
+                      </SidebarGroupLabel>
+                      <CollapsibleContent className="w-full overflow-hidden data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0">
+                        <SidebarGroupContent>
+                          <SidebarMenu className="gap-y-1">
+                            {cat.links.map(renderLink)}
+                          </SidebarMenu>
+                        </SidebarGroupContent>
+                      </CollapsibleContent>
+                    </SidebarGroup>
+                  </Collapsible>
                 );
               })}
             </div>
           ) : (
-            // Flat Navigation for other roles
-            <div className="space-y-1">
-              {flatLinks.map((l) => renderLink(l))}
-            </div>
+            <SidebarGroup className="px-2 py-2">
+              <SidebarGroupContent>
+                <SidebarMenu className="gap-y-1">
+                  {flatLinks.map(renderLink)}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
           )}
-        </nav>
+        </SidebarContent>
 
-        {/* ── Mobile sidebar utilities ── */}
-        <div className="px-4 py-3 border-t border-gray-100 bg-gray-50 space-y-1 shrink-0">
-          <div className="flex items-center justify-between gap-2 px-3 py-2">
-            <span className="text-xs  text-gray-400 uppercase tracking-wider">
-              {lang === "ml" ? "ഭാഷ" : "Language"}
-            </span>
-            <LanguageSwitcher />
+        <SidebarFooter className="gap-0 p-0">
+          <div className="border-b border-gray-100 bg-gray-50 px-4 py-2 lg:hidden">
+            <div className="flex items-center justify-between gap-2 px-3 py-1">
+              <span className="text-xs uppercase tracking-wider text-gray-400">
+                {lang === "ml" ? "ഭാഷ" : "Language"}
+              </span>
+              <LanguageSwitcher />
+            </div>
           </div>
-        </div>
-
-        <div className="border-t border-gray-100 shrink-0">
-          <div className="p-3.5">
+          <div className="border-b border-gray-100 p-3 lg:hidden">
             <Button
               onClick={() => {
                 logout();
@@ -1004,8 +940,68 @@ export function Sidebar({
               {t("common", "signOut", lang)}
             </Button>
           </div>
+          <div className="hidden p-3 lg:block">
+            <button
+              type="button"
+              onClick={() => setProfileMenuOpen(true)}
+              aria-label="Open profile menu"
+              aria-expanded={profileMenuOpen}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            >
+              <Avatar className="h-6 w-6 shrink-0">
+                <AvatarImage src={user.photoUrl ?? undefined} />
+                <AvatarFallback className="bg-primary-100 text-primary-700 text-[10px]">{user.name.charAt(0)}</AvatarFallback>
+              </Avatar>
+              <span className="min-w-0 flex-1 truncate font-medium text-gray-800">{user.name}</span>
+            </button>
+          </div>
+        </SidebarFooter>
+      </ShadSidebar>
+      <ResponsivePopover
+        open={profileMenuOpen}
+        onOpenChange={setProfileMenuOpen}
+        popoverSide="top"
+        compact
+        showCloseButton={false}
+        contentClassName="w-[280px] p-2"
+      >
+        <div className="flex items-center gap-3 border-b border-gray-100 px-2 py-3">
+          <Avatar className="h-10 w-10 shrink-0">
+            <AvatarImage src={user.photoUrl ?? undefined} />
+            <AvatarFallback className="bg-primary-100 text-primary-700">{user.name.charAt(0)}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-gray-900">{user.name}</p>
+            <p className="truncate text-xs text-gray-500">{user.email || user.phone || user.role}</p>
+          </div>
         </div>
-      </aside>
+        <div className="space-y-1 py-2">
+          <Link to={profileHref} onClick={() => setProfileMenuOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100">
+            <Settings className="h-4 w-4" />{lang === "ml" ? "പ്രൊഫൈൽ ക്രമീകരണങ്ങൾ" : "Profile settings"}
+          </Link>
+          {sessionCount > 1 && <button type="button" onClick={() => { setProfileMenuOpen(false); navigate("/"); }} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"><Users className="h-4 w-4" />{lang === "ml" ? "പ്രൊഫൈൽ മാറ്റുക" : "Switch profile"}</button>}
+          <button type="button" onClick={openNewSession} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"><User className="h-4 w-4" />{lang === "ml" ? "പുതിയ പ്രൊഫൈൽ" : "New profile"}</button>
+          <button type="button" onClick={() => { setProfileMenuOpen(false); logout(); }} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"><LogOut className="h-4 w-4" />{lang === "ml" ? "പുറത്തുകടക്കുക" : "Sign out"}</button>
+        </div>
+      </ResponsivePopover>
+      <OnboardingDrawer
+        open={onboardingOpen}
+        onOpenChange={setOnboardingOpen}
+        role={onboardingRole}
+        setRole={setOnboardingRole}
+        slug={onboardingSlug}
+        activeSlug={user.tenantSlug}
+        setSlug={setOnboardingSlug}
+        onClearSlug={() => { setOnboardingSlug(""); setOnboardingRole(null); }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const selectedSlug = user.tenantSlug || onboardingSlug;
+          if (onboardingRole && selectedSlug.trim()) {
+            setOnboardingOpen(false);
+            navigate(`/m/${selectedSlug.trim().toLowerCase()}/${onboardingRole}/login`);
+          }
+        }}
+      />
     </>
   );
 }

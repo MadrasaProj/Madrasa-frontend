@@ -101,36 +101,36 @@ export function PageHeader({
 }: PageHeaderProps) {
   const navigate = useNavigate();
   return (
-    <div className="relative !p-0 ">
-      <div className="mb-[62px]"></div>
-      <div className=" fixed inset-x-0 top-0 z-40 flex flex-col gap-2 border-b border-gray-100 bg-white/95 px-4 py-3 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3 lg:left-64 lg:top-[0px] lg:px-8">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+    <div className="relative !p-0  ">
+      <div className="h-[50px] "></div>
+      <div className="fixed  inset-x-0 top-0 z-40 flex h-[50px] items-center justify-between gap-3 border-b border-gray-100 bg-white px-4 lg:left-72 lg:px-8 [&_button]:!h-10 [&_button]:!min-h-10 [&_button]:!rounded-md [&_button]:!px-2.5 [&_button]:!py-2 [&_button]:!text-sm [&_button_svg]:!size-3.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           {back && (
             <button
+              type="button"
               onClick={() => (backHref ? navigate(backHref) : navigate(-1))}
-              className="p-2 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 transition-colors shrink-0 active:scale-95"
+              aria-label="Go back"
+              className="flex size-10 shrink-0 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100"
             >
-              <ChevronLeft className="w-5 h-5 text-gray-600" />
+              <ChevronLeft className="size-4" />
             </button>
           )}
           {Icon && (
-            <div className="p-2 lg:p-2.5 bg-primary-50 rounded-xl shrink-0">
-              <Icon className="w-5 h-5 lg:w-6 lg:h-6 text-primary-600" />
-            </div>
+            <Icon className="size-4 shrink-0 text-gray-600" />
           )}
-          <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
-              <h1 className="text-lg lg:text-xl font-bold text-gray-900 leading-tight truncate">
+              <h1 className="truncate text-sm font-semibold leading-tight text-gray-900">
                 {title}
               </h1>
               {subtitle && (
-                <p className="text-xs text-gray-500 truncate mt-0.5">
+                <p className="mt-0.5 truncate text-xs leading-tight text-gray-500">
                   {subtitle}
                 </p>
               )}
             </div>
             {action && (
-              <div className={cn("shrink-0 sm:ml-3", showActionOnMobile ? "block" : "hidden sm:block")}>
+              <div className={cn("shrink-0", showActionOnMobile ? "block" : "hidden sm:block")}>
                 {action}
               </div>
             )}

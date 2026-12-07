@@ -1,11 +1,12 @@
 import { cn } from "@/lib/utils"
+import type { ComponentProps } from "react"
 
 interface SkeletonProps {
   className?: string
 }
 
-export function Skeleton({ className }: SkeletonProps) {
-  return <div className={cn("animate-pulse bg-gray-100 rounded-xl", className)} />
+export function Skeleton({ className, ...props }: ComponentProps<"div">) {
+  return <div {...props} className={cn("animate-pulse bg-gray-100 rounded-xl", className)} />
 }
 
 export function SkeletonCard({ className }: SkeletonProps) {
