@@ -556,16 +556,7 @@ export default function TeacherBestPerformancePage({
       const svg = element.querySelector("svg");
       if (!(svg instanceof SVGSVGElement))
         throw new Error("Poster is unavailable");
-      const safeName =
-        student.name
-          .normalize("NFKD")
-          .replace(/[^a-z0-9]+/gi, "-")
-          .replace(/^-|-$/g, "")
-          .toLowerCase() || `student-${student.rank}`;
-      await downloadPosterPng(
-        svg,
-        `best-performance-${rankingCategory}-${student.rank}-${safeName}.png`,
-      );
+      await downloadPosterPng(svg, filename);
     } catch (posterError) {
       console.error("Failed to create best performance poster", posterError);
       toast.error(

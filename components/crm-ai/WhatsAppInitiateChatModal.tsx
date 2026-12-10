@@ -28,6 +28,7 @@ export function WhatsAppInitiateChatModal({
   const [leads, setLeads] = useState<LeadListItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen || !token) return;
@@ -42,8 +43,10 @@ export function WhatsAppInitiateChatModal({
         search: search.trim() || undefined,
       });
       setLeads(res || []);
-    } catch (err) {
-      // Handle error
+      setLoadError(null);
+    } catch {
+      setLeads([]);
+      setLoadError("Could not load CRM leads. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -94,6 +97,11 @@ export function WhatsAppInitiateChatModal({
             <div className="py-16 text-center text-gray-400 space-y-2">
               <RefreshCw className="w-5 h-5 animate-spin mx-auto text-emerald-600" />
               <p className="text-xs">Searching CRM leads...</p>
+            </div>
+          ) : loadError ? (
+            <div role="alert" className="py-12 text-center text-sm text-rose-700">
+              <p>{loadError}</p>
+              <button onClick={loadLeads} className="mt-3 font-semibold underline">Try again</button>
             </div>
           ) : leads.length === 0 ? (
             <div className="py-16 text-center text-gray-400 space-y-2">

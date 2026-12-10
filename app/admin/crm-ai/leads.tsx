@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { CrmAiSubNav } from "@/components/crm-ai/CrmAiSubNav";
@@ -35,9 +35,12 @@ import {
 import {
   calculateLeadSmartPriority,
   getFollowUpStatus,
+  getCrmIdentitySet,
   isLeadAssignedToUser,
+  isLeadAssignedToUserId,
   isLeadUnassigned,
   formatLocalDateForInput,
+  resolveCrmInternalUser,
 } from "@/components/crm/crm-utils";
 import { LeadToolbar } from "@/components/crm/LeadToolbar";
 import { LeadCard } from "@/components/crm/LeadCard";
@@ -87,12 +90,16 @@ export default function CrmAiLeadsPage() {
   // Filter States
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [searchResults, setSearchResults] = useState<LeadListItem[] | null>(null);
+  const [searchResultsFor, setSearchResultsFor] = useState("");
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchRetryKey, setSearchRetryKey] = useState(0);
+  const searchRequestId = useRef(0);
   const [activeStage, setActiveStage] = useState<string>("ALL");
   const [smartPreset, setSmartPreset] = useState<string>("ALL");
   const [selectedDistrict, setSelectedDistrict] = useState<string>("ALL");
-  const [selectedAssignee, setSelectedAssignee] = useState<
-    "ME" | "ALL" | "UNASSIGNED"
-  >("ME");
+  const [selectedAssignee, setSelectedAssignee] = useState<string>("ME");
   const [sortBy, setSortBy] = useState<LeadSortOption>("SMART_PRIORITY");
 
   // Granular Filters
@@ -100,6 +107,9 @@ export default function CrmAiLeadsPage() {
   const [dueDateFrom, setDueDateFrom] = useState<string>("");
   const [dueDateTo, setDueDateTo] = useState<string>("");
   const [lastContactedFilter, setLastContactedFilter] = useState<string>("ALL");
+  const [whatsappResponseFilter, setWhatsappResponseFilter] = useState<string>("ALL");
+  const [responseDateFrom, setResponseDateFrom] = useState("");
+  const [responseDateTo, setResponseDateTo] = useState("");
   const [leadScoreFilter, setLeadScoreFilter] = useState<string>("ALL");
   const [institutionSizeFilter, setInstitutionSizeFilter] =
     useState<string>("ALL");
@@ -184,6 +194,45 @@ export default function CrmAiLeadsPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
+  useEffect(() => {
+    const requestId = ++searchRequestId.current;
+    const query = debouncedSearch.trim();
+    if (!query) {
+      setSearchResults(null);
+      setSearchLoading(false);
+      setSearchError(null);
+      return;
+    }
+    if (!accessToken) {
+      setSearchLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setSearchLoading(true);
+    setSearchError(null);
+    listLeads(accessToken, { search: query }, controller.signal)
+      .then((results) => {
+        if (requestId !== searchRequestId.current) return;
+        setSearchResults(results || []);
+        setSearchResultsFor(query);
+        setSearchLoading(false);
+      })
+      .catch((error: any) => {
+        if (controller.signal.aborted || requestId !== searchRequestId.current) return;
+        setSearchResults([]);
+        setSearchResultsFor(query);
+        setSearchLoading(false);
+        setSearchError(error?.message || "CRM search failed");
+        toast(error?.message || "CRM search failed", true);
+      });
+
+    return () => {
+      controller.abort();
+      if (requestId === searchRequestId.current) searchRequestId.current++;
+    };
+  }, [accessToken, debouncedSearch, leads, searchRetryKey, toast]);
+
   // Reset pagination on filter change
   useEffect(() => {
     setCurrentPage(1);
@@ -198,40 +247,13 @@ export default function CrmAiLeadsPage() {
 
   // User Identifiers
   const myTeamUser = useMemo(() => {
-    if (!user) return null;
-    return (
-      teamUsers.find((u) => u.id === user.id) ||
-      teamUsers.find(
-        (u) =>
-          u.name &&
-          u.name.trim().toLowerCase() === user.name?.trim().toLowerCase(),
-      ) ||
-      null
-    );
+    return resolveCrmInternalUser(teamUsers, user);
   }, [teamUsers, user]);
 
   const effectiveUserId = myTeamUser?.id || user?.id || "";
 
   const myIdentifiers = useMemo(() => {
-    const set = new Set<string>();
-    if (user?.id) set.add(user.id.toLowerCase().trim());
-    if (effectiveUserId) set.add(effectiveUserId.toLowerCase().trim());
-    if (user?.name) set.add(user.name.trim().toLowerCase());
-    if ((user as any)?.username)
-      set.add(
-        String((user as any).username)
-          .trim()
-          .toLowerCase(),
-      );
-    if ((user as any)?.email)
-      set.add(
-        String((user as any).email)
-          .trim()
-          .toLowerCase(),
-      );
-    if (myTeamUser?.id) set.add(myTeamUser.id.toLowerCase().trim());
-    if (myTeamUser?.name) set.add(myTeamUser.name.trim().toLowerCase());
-    return set;
+    return getCrmIdentitySet(user, myTeamUser, effectiveUserId);
   }, [user, effectiveUserId, myTeamUser]);
 
   const assigneeOptions = useMemo(() => {
@@ -295,7 +317,17 @@ export default function CrmAiLeadsPage() {
           listDistricts(accessToken),
         ]);
 
-        if (leadsRes.status === "fulfilled") setLeads(leadsRes.value || []);
+        if (leadsRes.status === "fulfilled") {
+          const nextLeads = leadsRes.value || [];
+          setLeads(nextLeads);
+          const availableIds = new Set(nextLeads.map((lead) => lead.id));
+          setSelectedLeadIds((current) => {
+            const retained = new Set(
+              [...current].filter((id) => availableIds.has(id)),
+            );
+            return retained.size === current.size ? current : retained;
+          });
+        }
         if (teamRes.status === "fulfilled") setTeamUsers(teamRes.value || []);
         if (districtsRes.status === "fulfilled")
           setDistricts(districtsRes.value || []);
@@ -534,13 +566,17 @@ export default function CrmAiLeadsPage() {
         contributors: formData.contributors.filter((c) => Boolean(c.userId)),
       };
 
-      if (formData.contactName || formData.contactPhone) {
-        payload.contact = {
+      const contactHasValues = [formData.contactName, formData.contactPhone, formData.contactSecondaryPhone, formData.contactRole]
+        .some((value) => value.trim().length > 0);
+      if (contactHasValues || (isEdit && formData.primaryContactId)) {
+        payload.contacts = [{
+          ...(formData.primaryContactId ? { id: formData.primaryContactId } : {}),
           name: formData.contactName,
           phone: formData.contactPhone,
           secondaryPhone: formData.contactSecondaryPhone,
           role: formData.contactRole,
-        };
+          isPrimary: true,
+        }];
       }
 
       if (isEdit && selectedLead) {
@@ -741,16 +777,25 @@ export default function CrmAiLeadsPage() {
 
   // Filter Computation
   const baseFilteredLeads = useMemo(() => {
-    return leads.filter((l) => {
+    const query = debouncedSearch.trim();
+    if (search.trim() !== query) return [];
+    const source = query
+      ? searchResultsFor === query
+        ? searchResults ?? []
+        : []
+      : leads;
+    return source.filter((l) => {
       if (selectedAssignee === "ME") {
         if (!isLeadAssignedToUser(l, myIdentifiers, effectiveUserId))
           return false;
       } else if (selectedAssignee === "UNASSIGNED") {
         if (!isLeadUnassigned(l)) return false;
+      } else if (selectedAssignee.startsWith("USER:")) {
+        if (!isLeadAssignedToUserId(l, selectedAssignee.slice(5))) return false;
       }
       return true;
     });
-  }, [leads, selectedAssignee, myIdentifiers, effectiveUserId]);
+  }, [leads, search, debouncedSearch, searchResults, searchResultsFor, selectedAssignee, myIdentifiers, effectiveUserId]);
 
   const assigneeCounts = useMemo(() => {
     let me = 0;
@@ -898,6 +943,15 @@ export default function CrmAiLeadsPage() {
       if (leadScoreFilter !== "ALL" && l.score !== leadScoreFilter)
         return false;
 
+      if (whatsappResponseFilter === "REPLIED" && !l.hasWhatsAppReplied) return false;
+      if (whatsappResponseFilter === "NOT_REPLIED" && l.hasWhatsAppReplied) return false;
+      if (responseDateFrom || responseDateTo) {
+        if (!l.lastWhatsAppResponseAt) return false;
+        const responseTime = new Date(l.lastWhatsAppResponseAt).getTime();
+        if (responseDateFrom && responseTime < new Date(responseDateFrom).getTime()) return false;
+        if (responseDateTo && responseTime > new Date(responseDateTo).getTime()) return false;
+      }
+
       if (institutionSizeFilter === "LARGE" && (l.studentCount || 0) < 300)
         return false;
       if (
@@ -907,27 +961,6 @@ export default function CrmAiLeadsPage() {
         return false;
       if (institutionSizeFilter === "SMALL" && (l.studentCount || 0) >= 100)
         return false;
-
-      if (debouncedSearch.trim()) {
-        const q = debouncedSearch.toLowerCase().trim();
-        const primaryC =
-          l.contacts?.find((c) => c.isPrimary) || l.contacts?.[0];
-        const matchName = l.name?.toLowerCase().includes(q);
-        const matchPlace = l.place?.toLowerCase().includes(q);
-        const matchDistrict = l.district?.toLowerCase().includes(q);
-        const matchContact = primaryC?.name?.toLowerCase().includes(q);
-        const matchPhone = primaryC?.phone
-          ?.replace(/[^0-9]/g, "")
-          .includes(q.replace(/[^0-9]/g, ""));
-        if (
-          !matchName &&
-          !matchPlace &&
-          !matchDistrict &&
-          !matchContact &&
-          !matchPhone
-        )
-          return false;
-      }
 
       return true;
     });
@@ -940,6 +973,9 @@ export default function CrmAiLeadsPage() {
     dueDateFrom,
     dueDateTo,
     lastContactedFilter,
+    whatsappResponseFilter,
+    responseDateFrom,
+    responseDateTo,
     leadScoreFilter,
     institutionSizeFilter,
     debouncedSearch,
@@ -947,8 +983,62 @@ export default function CrmAiLeadsPage() {
     effectiveUserId,
   ]);
 
+  const visibleSelectedCount = filteredLeads.reduce(
+    (count, lead) => count + Number(selectedLeadIds.has(lead.id)),
+    0,
+  );
+  const hiddenSelectedCount = Math.max(
+    0,
+    selectedLeadIds.size - visibleSelectedCount,
+  );
+
   const sortedLeads = useMemo(() => {
+    const query = debouncedSearch.trim();
+    const normalize = (value: string) => value
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLocaleLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+    const phrase = normalize(query);
+    const terms = [...new Set((query.match(/[\p{L}\p{N}]+/gu) ?? []).map(normalize))];
+    const relevance = new Map<string, number>();
+    if (query) {
+      const digits = query.replace(/\D/g, "");
+      const rankGroup = (fields: string[], sourceWeight: number, phone = false) => {
+        const values = fields.filter(Boolean);
+        if (values.some((field) => field === phrase || (phone && digits && field === digits))) return 5_000_000 + sourceWeight * 1_000;
+        if (values.some((field) => field.startsWith(phrase))) return 4_000_000 + sourceWeight * 1_000;
+        if (values.some((field) => field.includes(phrase))) return 3_000_000 + sourceWeight * 1_000;
+        const sameFieldTerms = Math.max(0, ...values.map((field) => terms.filter((term) => field.includes(term)).length));
+        return sameFieldTerms === terms.length
+          ? 2_000_000 + sourceWeight * 1_000
+          : 1_000_000 + sameFieldTerms * 100 + sourceWeight;
+      };
+
+      for (const lead of filteredLeads) {
+        const contacts = lead.contacts ?? [];
+        const phones = contacts.flatMap((contact) =>
+          [contact.phone, contact.secondaryPhone, contact.whatsapp]
+            .filter((phone): phone is string => Boolean(phone))
+            .flatMap((phone) => [normalize(phone), phone.replace(/\D/g, "")]),
+        );
+        relevance.set(lead.id, Math.max(
+          lead.searchRank ?? 0,
+          rankGroup([normalize(lead.name)], 5),
+          rankGroup(contacts.map((contact) => normalize(contact.name ?? "")), 4),
+          rankGroup([normalize(lead.place), normalize(lead.district)], 3),
+          rankGroup(phones, 2, true),
+          rankGroup(contacts.map((contact) => normalize(contact.email ?? "")), 1),
+        ));
+      }
+    }
+
     return [...filteredLeads].sort((a, b) => {
+      if (query) {
+        const difference = (relevance.get(b.id) ?? 0) - (relevance.get(a.id) ?? 0);
+        if (difference !== 0) return difference;
+      }
       if (sortBy === "SMART_PRIORITY") {
         const scoreA = calculateLeadSmartPriority(
           a,
@@ -989,6 +1079,11 @@ export default function CrmAiLeadsPage() {
           : -Infinity;
         return diffB - diffA;
       }
+      if (sortBy === "LAST_RESPONSE_ASC" || sortBy === "LAST_RESPONSE_DESC") {
+        const timeA = a.lastWhatsAppResponseAt ? new Date(a.lastWhatsAppResponseAt).getTime() : (sortBy === "LAST_RESPONSE_ASC" ? Infinity : -Infinity);
+        const timeB = b.lastWhatsAppResponseAt ? new Date(b.lastWhatsAppResponseAt).getTime() : (sortBy === "LAST_RESPONSE_ASC" ? Infinity : -Infinity);
+        return sortBy === "LAST_RESPONSE_ASC" ? timeA - timeB : timeB - timeA;
+      }
       if (sortBy === "STUDENTS")
         return (b.studentCount || 0) - (a.studentCount || 0);
       if (sortBy === "NEWEST")
@@ -998,7 +1093,11 @@ export default function CrmAiLeadsPage() {
       if (sortBy === "NAME") return a.name.localeCompare(b.name);
       return 0;
     });
-  }, [filteredLeads, sortBy, myIdentifiers, effectiveUserId]);
+  }, [filteredLeads, sortBy, myIdentifiers, effectiveUserId, debouncedSearch]);
+
+  const searchPending =
+    search.trim() !== debouncedSearch.trim() ||
+    (Boolean(debouncedSearch.trim()) && searchLoading);
 
   const totalPages = Math.ceil(sortedLeads.length / pageSize) || 1;
   const paginatedLeads = useMemo(() => {
@@ -1008,16 +1107,20 @@ export default function CrmAiLeadsPage() {
 
   const hasActiveFilters =
     search.trim() !== "" ||
+    selectedAssignee !== "ME" ||
     activeStage !== "ALL" ||
     smartPreset !== "ALL" ||
     selectedDistrict !== "ALL" ||
     dueDateFilter !== "ALL" ||
     lastContactedFilter !== "ALL" ||
+    whatsappResponseFilter !== "ALL" ||
+    responseDateFrom !== "" || responseDateTo !== "" ||
     leadScoreFilter !== "ALL" ||
     institutionSizeFilter !== "ALL";
 
   const handleResetFilters = () => {
     setSearch("");
+    setSelectedAssignee("ME");
     setActiveStage("ALL");
     setSmartPreset("ALL");
     setSelectedDistrict("ALL");
@@ -1025,6 +1128,9 @@ export default function CrmAiLeadsPage() {
     setDueDateFrom("");
     setDueDateTo("");
     setLastContactedFilter("ALL");
+    setWhatsappResponseFilter("ALL");
+    setResponseDateFrom("");
+    setResponseDateTo("");
     setLeadScoreFilter("ALL");
     setInstitutionSizeFilter("ALL");
   };
@@ -1032,9 +1138,10 @@ export default function CrmAiLeadsPage() {
   const importConfig = useMemo(() => {
     return createCrmImportConfig(async (items) => {
       if (!accessToken) return;
-      await bulkImportLeads(items, accessToken);
-      toast(`Successfully imported ${items.length} records!`);
+      const result = await bulkImportLeads(items, accessToken);
+      if (result.imported.length) toast(`Imported ${result.imported.length} unassigned leads.`);
       loadData(true);
+      return result;
     });
   }, [accessToken, toast, loadData]);
 
@@ -1111,8 +1218,12 @@ export default function CrmAiLeadsPage() {
         <LeadToolbar
           search={search}
           setSearch={setSearch}
+          searchLoading={searchPending}
           selectedAssignee={selectedAssignee}
+          currentUserId={effectiveUserId}
+          currentUserName={myTeamUser?.name || user?.name}
           setSelectedAssignee={setSelectedAssignee}
+          assigneeOptions={assigneeOptions}
           assigneeCounts={assigneeCounts}
           activeStage={activeStage}
           setActiveStage={setActiveStage}
@@ -1137,6 +1248,12 @@ export default function CrmAiLeadsPage() {
           setDueDateTo={setDueDateTo}
           lastContactedFilter={lastContactedFilter}
           setLastContactedFilter={setLastContactedFilter}
+          whatsappResponseFilter={whatsappResponseFilter}
+          setWhatsappResponseFilter={setWhatsappResponseFilter}
+          responseDateFrom={responseDateFrom}
+          setResponseDateFrom={setResponseDateFrom}
+          responseDateTo={responseDateTo}
+          setResponseDateTo={setResponseDateTo}
           leadScoreFilter={leadScoreFilter}
           setLeadScoreFilter={setLeadScoreFilter}
           institutionSizeFilter={institutionSizeFilter}
@@ -1191,18 +1308,34 @@ export default function CrmAiLeadsPage() {
                 </div>
               )}
 
-              {!loading && filteredLeads.length === 0 && (
+              {!loading && searchPending && (
+                <div role="status" className="py-16 text-center text-gray-500 flex flex-col items-center justify-center gap-2 px-4">
+                  <Loader2 className="w-6 h-6 animate-spin text-primary-600" />
+                  <span className="text-sm font-semibold">Searching leads…</span>
+                </div>
+              )}
+
+              {!loading && !searchPending && filteredLeads.length === 0 && (
                 <div className="py-16 text-center text-gray-400 flex flex-col items-center justify-center gap-2 px-4">
                   <div className="w-12 h-12 rounded-2xl bg-gray-100 text-gray-500 flex items-center justify-center">
                     <Inbox className="w-6 h-6" />
                   </div>
                   <p className="text-sm font-bold text-gray-700">
-                    No leads match criteria
+                    {searchError ? "Search failed" : "No leads match criteria"}
                   </p>
                   <p className="text-xs text-gray-500 max-w-xs">
-                    Try clearing filters or switching scope to view all
-                    prospects.
+                    {searchError ||
+                      "Try clearing filters or switching scope to view all prospects."}
                   </p>
+                  {searchError && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchRetryKey((key) => key + 1)}
+                      className="mt-1 text-xs font-bold text-primary-600 underline"
+                    >
+                      Retry search
+                    </button>
+                  )}
                   {hasActiveFilters && (
                     <button
                       type="button"
@@ -1307,6 +1440,7 @@ export default function CrmAiLeadsPage() {
                     setShowQuickAssignModal(true);
                   }}
                   onQuickUpdateFollowUp={handleQuickUpdateFollowUp}
+                  onRefreshLead={() => { void loadLeadDetail(selectedLeadId); void loadData(); }}
                   onLogActivity={handleLogActivity}
                   onUpdateActivity={handleUpdateActivity}
                   onDeleteActivity={handleDeleteActivity}
@@ -1430,6 +1564,7 @@ export default function CrmAiLeadsPage() {
                         setShowQuickAssignModal(true);
                       }}
                       onQuickUpdateFollowUp={handleQuickUpdateFollowUp}
+                      onRefreshLead={() => { void loadLeadDetail(selectedLeadId); void loadData(); }}
                       onLogActivity={handleLogActivity}
                       onUpdateActivity={handleUpdateActivity}
                       onDeleteActivity={handleDeleteActivity}
@@ -1457,20 +1592,22 @@ export default function CrmAiLeadsPage() {
                 <span className="text-xs font-extrabold bg-primary-600 text-white px-2 py-0.5 rounded-full">
                   {selectedLeadIds.size}
                 </span>
-                <span className="text-xs font-semibold text-gray-200 hidden sm:inline">
-                  selected
+                <span className="text-[11px] font-semibold text-gray-300">
+                  {hiddenSelectedCount > 0
+                    ? `selected · ${hiddenSelectedCount} hidden`
+                    : "selected"}
                 </span>
-                {selectedLeadIds.size < filteredLeads.length && (
+                {filteredLeads.some((lead) => !selectedLeadIds.has(lead.id)) && (
                   <button
                     type="button"
-                    onClick={() =>
-                      setSelectedLeadIds(
-                        new Set(filteredLeads.map((l) => l.id)),
-                      )
-                    }
+                    onClick={() => setSelectedLeadIds((current) => {
+                      const next = new Set(current);
+                      filteredLeads.forEach((lead) => next.add(lead.id));
+                      return next;
+                    })}
                     className="text-xs font-bold text-primary-400 hover:text-primary-300 underline ml-1"
                   >
-                    Select All ({filteredLeads.length})
+                    Select all matches ({filteredLeads.length})
                   </button>
                 )}
               </div>

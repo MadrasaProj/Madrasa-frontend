@@ -1,0 +1,93 @@
+import { useEffect, useRef, useState } from "react";
+import type { MouseEvent } from "react";
+import { Mic, Pause, Play } from "lucide-react";
+
+interface WhatsAppVoiceNoteProps {
+  src: string;
+  outbound: boolean;
+  onPlay?: () => void;
+  className?: string;
+  label?: string;
+}
+
+function formatTime(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const value = Math.floor(seconds);
+  return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
+}
+
+export function WhatsAppVoiceNote({ src, outbound, onPlay, className = "", label = "Voice message" }: WhatsAppVoiceNoteProps) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const progress = duration > 0 ? currentTime / duration : 0;
+  const bars = Array.from({ length: 36 }, (_, index) => 5 + ((index * 17 + src.length * 7) % 17));
+
+  useEffect(() => {
+    setPlaying(false);
+    setCurrentTime(0);
+    setDuration(0);
+  }, [src]);
+
+  const toggle = async () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) {
+      try {
+        await audio.play();
+        onPlay?.();
+      } catch {
+        setPlaying(false);
+      }
+    } else {
+      audio.pause();
+    }
+  };
+
+  const seek = (event: MouseEvent<HTMLButtonElement>) => {
+    const audio = audioRef.current;
+    if (!audio || !duration) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    audio.currentTime = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)) * duration;
+  };
+
+  return (
+    <div className={`flex min-w-[220px] max-w-[280px] items-center gap-2.5 ${className}`}>
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        onLoadedMetadata={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+        onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => { setPlaying(false); setCurrentTime(0); }}
+        className="hidden"
+      />
+      <button
+        type="button"
+        onClick={() => void toggle()}
+        aria-label={playing ? "Pause voice note" : "Play voice note"}
+        className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${outbound ? "bg-emerald-700 text-white" : "bg-emerald-600 text-white"}`}
+      >
+        {playing ? <Pause className="h-4 w-4 fill-current" /> : <Play className="ml-0.5 h-4 w-4 fill-current" />}
+      </button>
+      <div className="min-w-0 flex-1">
+        <button type="button" onClick={seek} aria-label="Seek voice note" className="flex h-8 w-full items-center gap-[3px]">
+          {bars.map((height, index) => (
+            <span
+              key={index}
+              className={`min-w-[2px] flex-1 rounded-full ${index / bars.length <= progress ? "bg-emerald-700" : outbound ? "bg-black/35" : "bg-emerald-900/35"}`}
+              style={{ height }}
+            />
+          ))}
+        </button>
+        <div className={`flex items-center justify-between text-[10px] ${outbound ? "text-black/60" : "text-gray-600"}`}>
+          <span className="inline-flex items-center gap-1"><Mic className="h-3 w-3" />{playing ? formatTime(currentTime) : label}</span>
+          <span>{formatTime(duration)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}

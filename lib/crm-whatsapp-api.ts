@@ -12,6 +12,15 @@ export function getWhatsAppMediaUrl(pathOrUrl?: string | null): string {
   return `${API_ORIGIN}${pathOrUrl}`;
 }
 
+export function getWhatsAppMediaDownloadUrl(pathOrUrl?: string | null): string {
+  if (!pathOrUrl) return "";
+  if (!pathOrUrl.startsWith("/api/v2/crm/whatsapp/media/")) return getWhatsAppMediaUrl(pathOrUrl);
+  const [pathname, query = ""] = pathOrUrl.split("?", 2);
+  const params = new URLSearchParams(query);
+  params.set("download", "1");
+  return `${API_ORIGIN}${pathname}?${params.toString()}`;
+}
+
 function getJson<T>(path: string, token: string): Promise<T> {
   return apiFetch<T>(`${API_BASE}${path}`, token);
 }
@@ -61,11 +70,24 @@ export interface WhatsAppMessageItem {
   senderPhone: string;
   senderName?: string | null;
   messageType: string;
+  audioMode?: "voice" | "file" | null;
   content: string;
   mediaUrl?: string | null;
+  videoThumbnailUrl?: string | null;
+  mediaDurationSeconds?: number | null;
   caption?: string | null;
-  status: "PENDING" | "SENT" | "DELIVERED" | "READ" | "FAILED";
+  fileName?: string | null;
+  whatsappMsgId?: string | null;
+  status: "PENDING" | "SENDING" | "SENT" | "DELIVERED" | "READ" | "PLAYED" | "FAILED" | "UNKNOWN" | "DELETED";
+  editedAt?: string | null;
+  deletedAt?: string | null;
+  whatsappReadReceiptAt?: string | null;
+  whatsappPlayedRequestedAt?: string | null;
+  whatsappPlayedReceiptAt?: string | null;
+  retryCount?: number;
   isRead: boolean;
+  quotedMessageId?: string | null;
+  quotedMessage?: Pick<WhatsAppMessageItem, "id" | "direction" | "content" | "caption" | "messageType"> | null;
   timestamp: string;
   aiInsight?: AiInsightItem | null;
 }
@@ -78,6 +100,7 @@ export interface AiInsightItem {
   sentiment?: "POSITIVE" | "NEUTRAL" | "NEGATIVE" | null;
   summary?: string | null;
   suggestedReply?: string | null;
+  suggestedTemplateId?: string | null;
   suggestedLeadStatus?: string | null;
   suggestedAction?: string | null;
   reviewStatus: "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "AUTO_APPLIED";
@@ -108,7 +131,22 @@ export interface WhatsAppTemplateItem {
   body: string;
   mediaUrl?: string | null;
   mediaType?: string | null;
+  audioMode?: "voice" | "file" | null;
+  items?: WhatsAppTemplateMessageGroup[];
   createdAt: string;
+}
+
+export interface WhatsAppTemplateMessageVariant {
+  type: "text" | "audio" | "image" | "video" | "document";
+  content?: string;
+  mediaUrl?: string | null;
+  caption?: string | null;
+  fileName?: string | null;
+  audioMode?: "voice" | "file" | null;
+}
+
+export interface WhatsAppTemplateMessageGroup {
+  variants: WhatsAppTemplateMessageVariant[];
 }
 
 export interface WhatsAppSequenceItem {
@@ -124,6 +162,7 @@ export interface WhatsAppSequenceItem {
     customBody?: string | null;
     mediaUrl?: string | null;
   }>;
+  enrollments?: Array<{ id: string; leadId: string; lead: { id: string; name: string } }>;
   _count?: { enrollments: number };
 }
 
@@ -145,7 +184,9 @@ export interface BulkCampaignPayload {
   targetStatus?: string;
   targetDistrict?: string;
   excludeInteractedLast24h?: boolean;
-  templateVariants: string[];
+  templateVariants?: string[];
+  templateIds?: string[];
+  presetDeliveryMode?: "ALL_SELECTED" | "ONE_SELECTED";
   voiceNoteUrl?: string;
   documentUrl?: string;
   minDelaySeconds?: number;
@@ -156,6 +197,12 @@ export interface BulkCampaignPreviewResponse {
   totalFound: number;
   qualifiedCount: number;
   excluded24hCount: number;
+  coldRecipientLimit: number;
+  coldRecipientsUsed: number;
+  coldRecipientsRemaining: number;
+  excludedColdLimitCount: number;
+  responsiveCount: number;
+  coldQualifiedCount: number;
   noPhoneCount: number;
   estimatedMinutes: number;
   sampleLeads: Array<{
@@ -208,19 +255,29 @@ export function getTeamWhatsAppSessions(token: string): Promise<TeamSessionItem[
 // Messages & Conversations
 export function getWhatsAppConversations(
   token: string,
-  params?: { search?: string; assignedUserId?: string }
+  params?: { search?: string; assignedUserId?: string; ownerScope?: "all" | "mine" | "others" | "unassigned"; responseState?: "all" | "replied" | "not_replied"; leadStatus?: string; interestLevel?: string; respondedFrom?: string; respondedTo?: string; sort?: "newest" | "oldest"; limit?: number; offset?: number }
 ): Promise<ConversationThreadItem[]> {
   const query = new URLSearchParams();
+  const normalizeDateTime = (value: string) => value.includes("T") ? new Date(value).toISOString() : value;
   if (params?.search) query.set("search", params.search);
   if (params?.assignedUserId) query.set("assignedUserId", params.assignedUserId);
+  if (params?.ownerScope && params.ownerScope !== "all") query.set("ownerScope", params.ownerScope);
+  if (params?.responseState && params.responseState !== "all") query.set("responseState", params.responseState);
+  if (params?.leadStatus) query.set("leadStatus", params.leadStatus);
+  if (params?.interestLevel) query.set("interestLevel", params.interestLevel);
+  if (params?.respondedFrom) query.set("respondedFrom", normalizeDateTime(params.respondedFrom));
+  if (params?.respondedTo) query.set("respondedTo", normalizeDateTime(params.respondedTo));
+  if (params?.sort) query.set("sort", params.sort);
+  if (params?.limit) query.set("limit", String(params.limit));
+  if (params?.offset) query.set("offset", String(params.offset));
   const qStr = query.toString();
   return getJson<ConversationThreadItem[]>(`/crm/whatsapp/conversations${qStr ? `?${qStr}` : ""}`, token);
 }
 
 export function getLeadWhatsAppMessages(
   token: string,
-  params: { leadId?: string; userId?: string; direction?: string; search?: string; limit?: number; offset?: number; order?: "asc" | "desc" }
-): Promise<{ messages: WhatsAppMessageItem[]; total: number; limit: number; offset: number }> {
+  params: { leadId?: string; userId?: string; direction?: string; search?: string; limit?: number; offset?: number; order?: "asc" | "desc"; cursorId?: string }
+): Promise<{ messages: WhatsAppMessageItem[]; total: number; limit: number; offset: number; hasMore?: boolean; nextCursorId?: string | null }> {
   const query = new URLSearchParams();
   if (params.leadId) query.set("leadId", params.leadId);
   if (params.userId) query.set("userId", params.userId);
@@ -229,7 +286,34 @@ export function getLeadWhatsAppMessages(
   if (params.limit) query.set("limit", String(params.limit));
   if (params.offset) query.set("offset", String(params.offset));
   if (params.order) query.set("order", params.order);
+  if (params.cursorId) query.set("cursorId", params.cursorId);
   return getJson(`/crm/whatsapp/messages?${query.toString()}`, token);
+}
+
+export function markLeadWhatsAppMessagesRead(
+  token: string,
+  leadId: string,
+  messageIds: string[],
+): Promise<{ markedRead: number; receiptsRequested: number }> {
+  if (!messageIds.length) return Promise.resolve({ markedRead: 0, receiptsRequested: 0 });
+  return mutateJson("POST", `/crm/whatsapp/messages/read/${encodeURIComponent(leadId)}`, { messageIds }, token);
+}
+
+export function retryWhatsAppMessage(token: string, messageId: string): Promise<{ success: boolean; status: string }> {
+  return mutateJson("POST", `/crm/whatsapp/messages/${encodeURIComponent(messageId)}/retry`, {}, token);
+}
+
+export function actOnWhatsAppMessage(token: string, messageId: string, action: "EDIT" | "DELETE_EVERYONE" | "DELETE_FOR_ME", text?: string): Promise<{ success: boolean; message?: WhatsAppMessageItem }> {
+  return mutateJson("POST", `/crm/whatsapp/messages/${encodeURIComponent(messageId)}/action`, { action, text }, token);
+}
+
+export function markLeadWhatsAppMessagesPlayed(
+  token: string,
+  leadId: string,
+  messageIds: string[],
+): Promise<{ receiptsRequested: number }> {
+  if (!messageIds.length) return Promise.resolve({ receiptsRequested: 0 });
+  return mutateJson("POST", `/crm/whatsapp/messages/played/${encodeURIComponent(leadId)}`, { messageIds }, token);
 }
 
 export async function uploadWhatsAppMedia(
@@ -282,12 +366,31 @@ export function sendWhatsAppMessage(
     recipientPhone?: string;
     text: string;
     preferredUserId?: string;
+    confirmDuplicate?: boolean;
     mediaUrl?: string;
     mediaType?: string;
+    audioMode?: "voice" | "file";
+    recordedLive?: boolean;
     caption?: string;
+      fileName?: string;
+    quotedMessageId?: string;
   }
 ): Promise<WhatsAppMessageItem> {
   return mutateJson("POST", "/crm/whatsapp/send", payload, token);
+}
+
+export function updateWhatsAppPresence(
+  token: string,
+  payload: { leadId: string; preferredUserId?: string; state: "composing" | "recording" | "paused" },
+): Promise<{ sent: boolean; teamNotified?: boolean; state?: string; reason?: string }> {
+  return mutateJson("POST", "/crm/whatsapp/presence", payload, token);
+}
+
+export function subscribeWhatsAppPresence(
+  token: string,
+  payload: { leadId: string; preferredUserId?: string },
+): Promise<{ subscribed: boolean; cached?: boolean; reason?: string }> {
+  return mutateJson("POST", "/crm/whatsapp/presence/subscribe", payload, token);
 }
 
 export function sendWhatsAppBundle(
@@ -296,16 +399,21 @@ export function sendWhatsAppBundle(
     leadId: string;
     contactId?: string;
     recipientPhone?: string;
+    preferredUserId?: string;
+    sendAt?: string;
     bundleTitle: string;
+    confirmDuplicate?: boolean;
     items: Array<{
-      type: "text" | "audio" | "document" | "video";
+      type: "text" | "audio" | "image" | "document" | "video";
       content: string;
       mediaUrl?: string;
       caption?: string;
+      fileName?: string;
+      audioMode?: "voice" | "file";
       variants?: string[];
     }>;
   }
-): Promise<{ success: boolean; message: string; firstMessage: WhatsAppMessageItem }> {
+): Promise<{ success: boolean; message: string; firstMessage: WhatsAppMessageItem; messageIds?: string[] }> {
   return mutateJson("POST", "/crm/whatsapp/send-bundle", payload, token);
 }
 
@@ -317,9 +425,21 @@ export function getWhatsAppTemplates(token: string, category?: string): Promise<
 
 export function createWhatsAppTemplate(
   token: string,
-  payload: { title: string; category?: string; body: string; mediaUrl?: string; mediaType?: string }
+  payload: { title: string; category?: string; body?: string; mediaUrl?: string; mediaType?: string; audioMode?: "voice" | "file"; items?: WhatsAppTemplateMessageGroup[] }
 ): Promise<WhatsAppTemplateItem> {
   return mutateJson("POST", "/crm/whatsapp/templates", payload, token);
+}
+
+export function updateWhatsAppTemplate(
+  token: string,
+  id: string,
+  payload: { title?: string; category?: string; body?: string; mediaUrl?: string | null; mediaType?: string | null; audioMode?: "voice" | "file" | null; items?: WhatsAppTemplateMessageGroup[] }
+): Promise<WhatsAppTemplateItem> {
+  return mutateJson("PATCH", `/crm/whatsapp/templates/${encodeURIComponent(id)}`, payload, token);
+}
+
+export function deleteWhatsAppTemplate(token: string, id: string): Promise<void> {
+  return mutateJson("DELETE", `/crm/whatsapp/templates/${encodeURIComponent(id)}`, undefined, token);
 }
 
 export function previewWhatsAppTemplate(
@@ -340,6 +460,39 @@ export function getWhatsAppSequences(token: string): Promise<WhatsAppSequenceIte
   return getJson<WhatsAppSequenceItem[]>("/crm/whatsapp/sequences", token);
 }
 
+export function createWhatsAppSequence(
+  token: string,
+  payload: {
+    title: string;
+    description?: string;
+    steps: Array<{
+      stepOrder: number;
+      delayHours: number;
+      templateId?: string;
+      customBody?: string;
+      mediaUrl?: string;
+    }>;
+  }
+): Promise<WhatsAppSequenceItem> {
+  return mutateJson("POST", "/crm/whatsapp/sequences", payload, token);
+}
+
+export function updateWhatsAppSequence(
+  token: string,
+  id: string,
+  payload: Parameters<typeof createWhatsAppSequence>[1]
+): Promise<WhatsAppSequenceItem> {
+  return mutateJson("PATCH", `/crm/whatsapp/sequences/${encodeURIComponent(id)}`, payload, token);
+}
+
+export function deleteWhatsAppSequence(token: string, id: string): Promise<void> {
+  return mutateJson("DELETE", `/crm/whatsapp/sequences/${encodeURIComponent(id)}`, undefined, token);
+}
+
+export function cancelWhatsAppSequenceEnrollment(token: string, enrollmentId: string): Promise<void> {
+  return mutateJson("POST", `/crm/whatsapp/sequences/enrollments/${encodeURIComponent(enrollmentId)}/cancel`, {}, token);
+}
+
 export function enrollLeadInSequence(
   token: string,
   payload: { sequenceId: string; leadId: string; assignedUserId?: string }
@@ -355,9 +508,10 @@ export function analyzeWhatsAppMessageWithAi(token: string, messageId: string): 
 export function approveAiSuggestedReply(
   token: string,
   insightId: string,
-  customText?: string
+  customText?: string,
+  confirmDuplicate?: boolean,
 ): Promise<{ success: boolean; sentMessage: WhatsAppMessageItem }> {
-  return mutateJson("POST", `/crm/ai/insights/${insightId}/approve-reply`, { customText }, token);
+  return mutateJson("POST", `/crm/ai/insights/${insightId}/approve-reply`, { customText, confirmDuplicate }, token);
 }
 
 export function applyAiSuggestedStatus(

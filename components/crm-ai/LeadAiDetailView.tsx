@@ -67,6 +67,7 @@ interface LeadDetailViewProps {
   onProvisionTrial: () => Promise<void>;
   onConvertToMadrasa: (dto: { subdomain: string; adminName: string; adminIdentifier: string; adminPassword: string; amountPaid: number; commissionPercentage: number }) => Promise<void>;
   onDeleteLead?: (leadId: string) => Promise<void>;
+  onRefreshLead?: () => void;
 }
 
 export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
@@ -88,6 +89,7 @@ export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
   onProvisionTrial,
   onConvertToMadrasa,
   onDeleteLead,
+  onRefreshLead,
 }) => {
   // Quick Log Note State
   const [logType, setLogType] = useState("CALL");
@@ -127,12 +129,6 @@ export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
   const primaryContact = lead.contacts?.find((c) => c.isPrimary) || lead.contacts?.[0];
 
   const cleanPrimaryPhone = primaryContact?.phone?.replace(/[^0-9]/g, "") || "";
-  const waPrimaryPhone =
-    cleanPrimaryPhone.length === 10 ? `91${cleanPrimaryPhone}` : cleanPrimaryPhone;
-
-  const cleanAltPhone = primaryContact?.secondaryPhone?.replace(/[^0-9]/g, "") || "";
-  const waAltPhone = cleanAltPhone.length === 10 ? `91${cleanAltPhone}` : cleanAltPhone;
-
   const isMine = isLeadAssignedToUser(lead as any, myIdentifiers, effectiveUserId);
 
   // Handle Quick Note Save
@@ -243,7 +239,7 @@ export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
         </div>
 
         {/* Right: Quick Stage Dropdown, Call, WhatsApp, Edit */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
           <CrmChipDropdown
             label={LEAD_STATUS_LABELS[lead.status as LeadStatus] ?? lead.status}
             value={lead.status}
@@ -272,15 +268,6 @@ export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
               >
                 <Phone className="w-3 h-3 text-gray-600" />
               </a>
-              <a
-                href={`https://wa.me/${waPrimaryPhone}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="h-7 w-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 flex items-center justify-center border border-emerald-200 transition-all active:scale-95"
-                title="Open WhatsApp Web"
-              >
-                <MessageSquare className="w-3 h-3 text-emerald-700" />
-              </a>
               <button
                 type="button"
                 onClick={() => setShowWhatsAppDrawer(true)}
@@ -288,7 +275,7 @@ export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
                 title="Open In-App WhatsApp & AI Chat"
               >
                 <Sparkles className="w-3 h-3 text-emerald-200" />
-                <span>WhatsApp AI</span>
+                <span>Open Full Chat</span>
               </button>
             </>
           )}
@@ -306,10 +293,13 @@ export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
       </div>
 
       {/* ── 1.5. Embedded In-Place WhatsApp CRM & AI Hub ── */}
-      <LeadWhatsAppHub
-        lead={lead}
-        onStatusUpdated={() => onQuickUpdateFollowUp(null, lead.id)}
-      />
+      {!showWhatsAppDrawer && (
+        <LeadWhatsAppHub
+          lead={lead}
+          onStatusUpdated={() => onQuickUpdateFollowUp(null, lead.id)}
+          onRefreshLead={onRefreshLead}
+        />
+      )}
 
       {/* ── 2. Quick Note / Interaction Logger (With Next Follow-up on Top) ── */}
       <div className="bg-white rounded-2xl p-3 sm:p-3.5 border border-gray-200/90 shadow-2xs space-y-2.5">
@@ -803,6 +793,7 @@ export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
         leadName={lead.name}
         district={lead.district}
         contacts={lead.contacts as any}
+        onRefreshLead={onRefreshLead}
       />
     </div>
   );

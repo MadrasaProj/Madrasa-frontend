@@ -20,6 +20,7 @@ import {
   getTeamWhatsAppSessions,
 } from "@/lib/crm-whatsapp-api";
 import { useAuthStore } from "@/store/auth";
+import { getCrmAiSocket } from "@/lib/crm-ai-socket";
 
 interface WhatsAppConnectModalProps {
   isOpen: boolean;
@@ -42,66 +43,79 @@ export function WhatsAppConnectModal({
   const [disconnecting, setDisconnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLivePolling, setIsLivePolling] = useState(false);
-
-  const pollingRef = useRef<NodeJS.Timeout | null>(null);
   const hasAutoStarted = useRef(false);
+  const connectFailedRef = useRef(false);
+  const statusCallbackRef = useRef(onStatusChange);
+  const lastNotifiedStatusRef = useRef<string | null>(null);
 
-  // Poll status rapidly (every 1.5s) while modal is open to catch live QR scan & connection
+  useEffect(() => {
+    statusCallbackRef.current = onStatusChange;
+  }, [onStatusChange]);
+
+  // Initial REST snapshot plus authenticated socket state changes; no status polling.
   useEffect(() => {
     if (!isOpen || !token) {
-      if (pollingRef.current) clearInterval(pollingRef.current);
       hasAutoStarted.current = false;
+      connectFailedRef.current = false;
+      lastNotifiedStatusRef.current = null;
       return;
     }
 
-    const checkStatus = async () => {
-      try {
-        const [data, team] = await Promise.all([
-          getWhatsAppSessionStatus(token),
-          getTeamWhatsAppSessions(token),
-        ]);
-
-        setStatusData(data);
-        setTeamSessions(team || []);
-        onStatusChange?.(data);
-
-        // Auto-initiate QR if disconnected
-        if (data.status === "DISCONNECTED" && !hasAutoStarted.current) {
-          hasAutoStarted.current = true;
-          handleStartConnect();
-        }
-
-        // If newly connected, update UI immediately
-        if (data.status === "CONNECTED") {
-          setIsLivePolling(false);
-        }
-      } catch (err) {
-        // Silently handle transient network errors
+    let stopped = false;
+    const updateStatus = (data: WhatsAppSessionStatus) => {
+      if (stopped) return;
+      setStatusData(data);
+      if (data.status === "CONNECTED") setIsLivePolling(false);
+      if (lastNotifiedStatusRef.current !== data.status) {
+        lastNotifiedStatusRef.current = data.status;
+        statusCallbackRef.current?.(data);
       }
     };
-
-    // Initial check
-    checkStatus();
-
-    // Fast 1.5s interval while open
-    pollingRef.current = setInterval(checkStatus, 1500);
+    const socket = getCrmAiSocket(token);
+    const handleSession = (event: { userId?: string; status: WhatsAppSessionStatus["status"]; phoneNumber?: string | null; pushName?: string | null }) => {
+      if (event.userId !== currentUser?.id) {
+        void getTeamWhatsAppSessions(token).then(setTeamSessions).catch(() => undefined);
+        return;
+      }
+      updateStatus({ status: event.status, phoneNumber: event.phoneNumber ?? null, pushName: event.pushName ?? null, qrCode: null, lastConnectedAt: null });
+    };
+    const handleQr = (event: { userId: string; qrCode: string }) => {
+      if (event.userId === currentUser?.id) updateStatus({ status: "QR_READY", phoneNumber: null, pushName: null, qrCode: event.qrCode, lastConnectedAt: null });
+    };
+    socket.on("whatsapp.session", handleSession);
+    socket.on("whatsapp.qr", handleQr);
+    void getWhatsAppSessionStatus(token).then((data) => {
+      updateStatus(data);
+      if (data.status === "DISCONNECTED" && !hasAutoStarted.current && !connectFailedRef.current) {
+        hasAutoStarted.current = true;
+        void handleStartConnect();
+      }
+    }).catch(() => undefined);
+    void getTeamWhatsAppSessions(token).then(setTeamSessions).catch(() => undefined);
 
     return () => {
-      if (pollingRef.current) clearInterval(pollingRef.current);
+      stopped = true;
+      socket.off("whatsapp.session", handleSession);
+      socket.off("whatsapp.qr", handleQr);
     };
-  }, [isOpen, token]);
+  }, [isOpen, token, currentUser?.id]);
 
   const handleStartConnect = async () => {
     if (!token) return;
     setLoading(true);
     setError(null);
     setIsLivePolling(true);
+    connectFailedRef.current = false;
     try {
       await connectWhatsAppSession(token);
       const data = await getWhatsAppSessionStatus(token);
       setStatusData(data);
-      onStatusChange?.(data);
+      if (lastNotifiedStatusRef.current !== data.status) {
+        lastNotifiedStatusRef.current = data.status;
+        statusCallbackRef.current?.(data);
+      }
     } catch (err: any) {
+      connectFailedRef.current = true;
       setError(err.message || "Failed to initiate WhatsApp connection");
     } finally {
       setLoading(false);
@@ -116,7 +130,10 @@ export function WhatsAppConnectModal({
       await disconnectWhatsAppSession(token);
       const data = await getWhatsAppSessionStatus(token);
       setStatusData(data);
-      onStatusChange?.(data);
+      if (lastNotifiedStatusRef.current !== data.status) {
+        lastNotifiedStatusRef.current = data.status;
+        statusCallbackRef.current?.(data);
+      }
     } catch (err: any) {
       setError(err.message || "Failed to disconnect WhatsApp session");
     } finally {

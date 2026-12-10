@@ -1,9 +1,59 @@
-import type { LeadListItem, LeadDetail } from "@/lib/crm-api";
+import type { LeadListItem, LeadDetail, InternalUserItem } from "@/lib/crm-api";
 import {
   type LeadStatus,
   type SmartPriorityResult,
   LEAD_STATUSES,
 } from "./crm-types";
+
+export type CrmIdentityUser = {
+  id?: string;
+  name?: string;
+  username?: string;
+  email?: string;
+  actorType?: string;
+} | null;
+
+const normalizeCrmIdentity = (value?: string | null) =>
+  value?.trim().toLocaleLowerCase() ?? "";
+
+export function resolveCrmInternalUser(
+  teamUsers: InternalUserItem[],
+  user: CrmIdentityUser,
+): InternalUserItem | null {
+  if (!user) return null;
+  return (
+    teamUsers.find((teamUser) => teamUser.id === user.id) ||
+    teamUsers.find(
+      (teamUser) =>
+        Boolean(user.username) &&
+        normalizeCrmIdentity(teamUser.username) === normalizeCrmIdentity(user.username),
+    ) ||
+    teamUsers.find(
+      (teamUser) =>
+        Boolean(user.name) &&
+        teamUser.role === user.actorType &&
+        normalizeCrmIdentity(teamUser.name) === normalizeCrmIdentity(user.name),
+    ) ||
+    teamUsers.find(
+      (teamUser) =>
+        Boolean(user.name) &&
+        normalizeCrmIdentity(teamUser.name) === normalizeCrmIdentity(user.name),
+    ) ||
+    null
+  );
+}
+
+export function getCrmIdentitySet(
+  user: CrmIdentityUser,
+  teamUser: InternalUserItem | null,
+  effectiveUserId: string,
+): Set<string> {
+  return new Set(
+    [user?.id, effectiveUserId, user?.name, user?.username, user?.email, teamUser?.id, teamUser?.name]
+      .map(normalizeCrmIdentity)
+      .filter(Boolean),
+  );
+}
 
 // ─── Smart Priority Scoring Algorithm ─────────────────────────────────────────
 export function isLeadUnassigned(lead: LeadListItem): boolean {
@@ -358,4 +408,21 @@ export function isLeadAssignedToUser(
   }
 
   return false;
+}
+
+export function isLeadAssignedToUserId(
+  lead: LeadListItem | LeadDetail,
+  userId?: string,
+): boolean {
+  const expectedId = userId?.trim().toLowerCase();
+  if (!expectedId) return false;
+
+  const contributorMatch = lead.contributors?.some((contributor) =>
+    (contributor.userId || contributor.user?.id || "").trim().toLowerCase() === expectedId,
+  );
+  const directAssigneeId = String(
+    (lead as any).assignedUserId || (lead as any).assignedTo || "",
+  ).trim().toLowerCase();
+
+  return Boolean(contributorMatch || directAssigneeId === expectedId);
 }

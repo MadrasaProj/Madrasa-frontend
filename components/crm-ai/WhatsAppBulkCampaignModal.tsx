@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import {
   Sparkles,
   ShieldCheck,
@@ -8,15 +8,8 @@ import {
   AlertTriangle,
   Play,
   RotateCw,
-  FileText,
-  Mic,
   Send,
   X,
-  ChevronDown,
-  Info,
-  Check,
-  Upload,
-  Paperclip,
 } from "lucide-react";
 import {
   BulkCampaignPayload,
@@ -25,10 +18,12 @@ import {
   previewBulkCampaign,
   executeBulkCampaign,
   getCampaignStatus,
-  uploadWhatsAppMedia,
+  getWhatsAppTemplates,
+  WhatsAppTemplateItem,
 } from "@/lib/crm-whatsapp-api";
-import { LEAD_STATUSES, LEAD_STATUS_LABELS, LeadStatus } from "@/components/crm/crm-types";
+import { LEAD_STATUSES, LEAD_STATUS_LABELS } from "@/components/crm/crm-types";
 import { useAuthStore } from "@/store/auth";
+import { getCrmAiSocket } from "@/lib/crm-ai-socket";
 
 interface WhatsAppBulkCampaignModalProps {
   isOpen: boolean;
@@ -38,12 +33,6 @@ interface WhatsAppBulkCampaignModalProps {
   districts?: string[];
   onCampaignLaunched?: () => void;
 }
-
-const DEFAULT_VARIANTS = [
-  "അസ്സലാമു അലൈക്കും {{contactName}} അവർകളെ, {{leadName}} മദ്റസയിലെ അഡ്മിനിസ്ട്രേഷൻ & സ്റ്റുഡന്റ് മാനേജ്മെന്റ് സിസ്റ്റം സംബന്ധിച്ച് അന്വേഷിച്ചിരുന്നല്ലോ. വിശദ വിവരങ്ങൾ അയക്കാം?",
-  "നമസ്കാരം {{contactName}}, {{leadName}} മദ്റസയ്ക്കായുള്ള ഡിജിറ്റൽ മാനേജ്മെന്റ് സോഫ്റ്റ്‌വെയർ വിവരങ്ങൾ പരിശോധിക്കാൻ താങ്കൾക്ക് അല്പം സമയം ലഭ്യമാണോ?",
-  "പ്രിയ {{contactName}} അവർകൾക്ക് സ്നേഹാന്വേഷണം. {{leadName}} മദ്റസയിലെ പ്രവർത്തനങ്ങൾ കൂടുതൽ സുതാര്യമാക്കാനുള്ള സ്മാർട്ട് സിസ്റ്റം വിവരങ്ങൾ ഇതാ ഒപ്പം നൽകുന്നു.",
-];
 
 export function WhatsAppBulkCampaignModal({
   isOpen,
@@ -59,48 +48,12 @@ export function WhatsAppBulkCampaignModal({
   const [campaignTitle, setCampaignTitle] = useState("മദ്റസ ഫോളോ-അപ്പ് ക്യാമ്പയിൻ");
   const [targetStatus, setTargetStatus] = useState<string>(initialStatus || "NEW");
   const [targetDistrict, setTargetDistrict] = useState<string>(initialDistrict || "");
-  const [excludeInteractedLast24h, setExcludeInteractedLast24h] = useState(true);
   
-  // Anti-spam multi-variants (3 versions minimum)
-  const [variants, setVariants] = useState<string[]>(DEFAULT_VARIANTS);
-  const [activeVariantTab, setActiveVariantTab] = useState(0);
+  const [templates, setTemplates] = useState<WhatsAppTemplateItem[]>([]);
+  const [selectedTemplateIds, setSelectedTemplateIds] = useState<string[]>([]);
+  const [presetDeliveryMode, setPresetDeliveryMode] = useState<"ALL_SELECTED" | "ONE_SELECTED">("ALL_SELECTED");
 
   // Optional attachments
-  const [voiceNoteUrl, setVoiceNoteUrl] = useState("");
-  const [documentUrl, setDocumentUrl] = useState("");
-  const [uploadingVoice, setUploadingVoice] = useState(false);
-  const [uploadingDoc, setUploadingDoc] = useState(false);
-  const voiceInputRef = useRef<HTMLInputElement | null>(null);
-  const docInputRef = useRef<HTMLInputElement | null>(null);
-
-  const handleVoiceFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !token) return;
-    setUploadingVoice(true);
-    try {
-      const res = await uploadWhatsAppMedia(token, file);
-      setVoiceNoteUrl(res.url);
-    } catch (err: any) {
-      alert("Failed to upload audio: " + err.message);
-    } finally {
-      setUploadingVoice(false);
-    }
-  };
-
-  const handleDocFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !token) return;
-    setUploadingDoc(true);
-    try {
-      const res = await uploadWhatsAppMedia(token, file);
-      setDocumentUrl(res.url);
-    } catch (err: any) {
-      alert("Failed to upload document: " + err.message);
-    } finally {
-      setUploadingDoc(false);
-    }
-  };
-
   // Timing controls (Human-like delays)
   const [minDelay, setMinDelay] = useState(25);
   const [maxDelay, setMaxDelay] = useState(50);
@@ -115,20 +68,41 @@ export function WhatsAppBulkCampaignModal({
   const [isExecuting, setIsExecuting] = useState(false);
   const [executionError, setExecutionError] = useState<string | null>(null);
 
-  const statusPollRef = useRef<NodeJS.Timeout | null>(null);
-
   // Trigger preview on filter or timing change
   useEffect(() => {
     if (!isOpen || !token) return;
     fetchPreview();
-  }, [isOpen, token, targetStatus, targetDistrict, excludeInteractedLast24h, minDelay, maxDelay]);
+  }, [isOpen, token, targetStatus, targetDistrict, minDelay, maxDelay, selectedTemplateIds.join(",")]);
 
-  // Clean up polling interval on unmount
   useEffect(() => {
-    return () => {
-      if (statusPollRef.current) clearInterval(statusPollRef.current);
+    if (!isOpen || !token) return;
+    getWhatsAppTemplates(token).then(setTemplates).catch(() => setExecutionError("Saved templates couldn't load. Reopen this campaign after checking your connection."));
+  }, [isOpen, token]);
+
+  // Campaign progress refreshes only when queue state changes over socket.
+  useEffect(() => {
+    if (!token || !activeCampaign?.id) return;
+    const socket = getCrmAiSocket(token);
+    let inFlight = false;
+    const refresh = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const status = await getCampaignStatus(token, activeCampaign.id);
+        if (!status) return;
+        setActiveCampaign(status);
+        if (status.status === "COMPLETED" || status.status === "STOPPED") setIsExecuting(false);
+      } catch { /* Keep last known progress during transient transport errors. */ }
+      finally { inFlight = false; }
     };
-  }, []);
+    socket.on("whatsapp.message.status", refresh);
+    socket.on("whatsapp.queue.changed", refresh);
+    void refresh();
+    return () => {
+      socket.off("whatsapp.message.status", refresh);
+      socket.off("whatsapp.queue.changed", refresh);
+    };
+  }, [token, activeCampaign?.id]);
 
   const fetchPreview = async () => {
     if (!token) return;
@@ -139,10 +113,8 @@ export function WhatsAppBulkCampaignModal({
         campaignTitle,
         targetStatus: targetStatus || undefined,
         targetDistrict: targetDistrict || undefined,
-        excludeInteractedLast24h,
-        templateVariants: variants,
-        voiceNoteUrl: voiceNoteUrl || undefined,
-        documentUrl: documentUrl || undefined,
+        excludeInteractedLast24h: true,
+        templateIds: selectedTemplateIds,
         minDelaySeconds: minDelay,
         maxDelaySeconds: maxDelay,
       });
@@ -156,9 +128,8 @@ export function WhatsAppBulkCampaignModal({
 
   const handleLaunchCampaign = async () => {
     if (!token) return;
-    const nonEmptyVariants = variants.map((v) => v.trim()).filter(Boolean);
-    if (nonEmptyVariants.length === 0) {
-      setExecutionError("At least one message variant is required.");
+    if (selectedTemplateIds.length === 0) {
+      setExecutionError("Select at least one saved preset bundle.");
       return;
     }
 
@@ -175,17 +146,16 @@ export function WhatsAppBulkCampaignModal({
         campaignTitle,
         targetStatus: targetStatus || undefined,
         targetDistrict: targetDistrict || undefined,
-        excludeInteractedLast24h,
-        templateVariants: nonEmptyVariants,
-        voiceNoteUrl: voiceNoteUrl || undefined,
-        documentUrl: documentUrl || undefined,
+        excludeInteractedLast24h: true,
+        templateVariants: [],
+        templateIds: selectedTemplateIds,
+        presetDeliveryMode,
         minDelaySeconds: minDelay,
         maxDelaySeconds: maxDelay,
       };
 
       const res = await executeBulkCampaign(token, payload);
       
-      // Start polling status
       const initialProgress: ActiveCampaignProgress = {
         id: res.campaignId,
         title: campaignTitle,
@@ -197,42 +167,10 @@ export function WhatsAppBulkCampaignModal({
       setActiveCampaign(initialProgress);
       onCampaignLaunched?.();
 
-      startStatusPolling(res.campaignId);
     } catch (err: any) {
       setExecutionError(err.message || "Failed to launch campaign.");
       setIsExecuting(false);
     }
-  };
-
-  const startStatusPolling = (campaignId: string) => {
-    if (statusPollRef.current) clearInterval(statusPollRef.current);
-
-    statusPollRef.current = setInterval(async () => {
-      if (!token) return;
-      try {
-        const status = await getCampaignStatus(token, campaignId);
-        setActiveCampaign(status);
-
-        if (status.status === "COMPLETED" || status.status === "STOPPED") {
-          if (statusPollRef.current) clearInterval(statusPollRef.current);
-          setIsExecuting(false);
-        }
-      } catch (e) {
-        // Silently tolerate single network glitches during polling
-      }
-    }, 2500);
-  };
-
-  const handleInsertToken = (tokenStr: string) => {
-    const updated = [...variants];
-    updated[activeVariantTab] = (updated[activeVariantTab] || "") + tokenStr;
-    setVariants(updated);
-  };
-
-  const handleVariantChange = (index: number, val: string) => {
-    const updated = [...variants];
-    updated[index] = val;
-    setVariants(updated);
   };
 
   if (!isOpen) return null;
@@ -252,7 +190,7 @@ export function WhatsAppBulkCampaignModal({
                 Anti-Spam Bulk WhatsApp Automation
               </h3>
               <p className="text-xs text-emerald-100/90">
-                Target lead groups with multi-variant shuffling & human-like delays
+                Target eligible CRM leads with saved preset bundles and paced delivery
               </p>
             </div>
           </div>
@@ -316,14 +254,14 @@ export function WhatsAppBulkCampaignModal({
 
               {activeCampaign.currentLeadName && activeCampaign.status === "RUNNING" && (
                 <p className="text-[11px] text-emerald-700 animate-pulse">
-                  Now composing with human delay for: <strong>{activeCampaign.currentLeadName}</strong>...
+                    Queued message for: <strong>{activeCampaign.currentLeadName}</strong>...
                 </p>
               )}
 
               {activeCampaign.status === "COMPLETED" && (
                 <div className="flex items-center gap-2 text-xs font-bold text-emerald-900 bg-emerald-100 p-2.5 rounded-xl">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>All qualified leads processed successfully without triggering WhatsApp spam filters!</span>
+                  <span>Campaign queue finished. Review delivery statuses before scheduling follow-ups.</span>
                 </div>
               )}
             </div>
@@ -383,7 +321,7 @@ export function WhatsAppBulkCampaignModal({
             {/* Delay Interval Settings */}
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">
-                Human Delay Range (Seconds)
+                Delivery Pace Range (Seconds)
               </label>
               <div className="flex items-center gap-2">
                 <input
@@ -408,171 +346,36 @@ export function WhatsAppBulkCampaignModal({
             </div>
           </div>
 
-          {/* Anti-Spam Guarantee: 24h Interacted Leads Exclusion Toggle */}
+          {/* Server enforces this quiet period for every campaign. */}
           <div className="p-3.5 bg-emerald-50/70 border border-emerald-200/80 rounded-2xl flex items-start gap-3">
-            <input
-              type="checkbox"
-              id="exclude24h"
-              checked={excludeInteractedLast24h}
-              onChange={(e) => setExcludeInteractedLast24h(e.target.checked)}
-              className="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-gray-300"
-            />
-            <label htmlFor="exclude24h" className="text-xs cursor-pointer select-none">
+            <ShieldCheck className="mt-0.5 w-4 h-4 shrink-0 text-emerald-700" />
+            <div className="text-xs">
               <span className="font-bold text-emerald-950 block">
-                Exclude leads contacted or interacted with in the last 24 hours (Recommended)
+                24-hour contact quiet period is always enforced
               </span>
               <span className="text-emerald-800 text-[11px] leading-relaxed block mt-0.5">
-                Protects leads actively handled by sales team members and guarantees zero duplicate message fatigue.
+                Recent WhatsApp replies stay eligible. Other recent CRM activity and outbound-only contacts stay excluded.
               </span>
-            </label>
+            </div>
           </div>
 
-          {/* Template Multi-Variant Shuffler */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div>
-                <label className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  <span>Message Text Variants ({variants.length} Shuffled Versions)</span>
-                </label>
-                <p className="text-[11px] text-gray-500">
-                  Each lead receives a randomly chosen variant to prevent WhatsApp bulk fingerprinting.
-                </p>
-              </div>
-
-              {/* Dynamic Tokens */}
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => handleInsertToken("{{contactName}}")}
-                  className="text-[10px] font-bold px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
-                >
-                  + Contact
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleInsertToken("{{leadName}}")}
-                  className="text-[10px] font-bold px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
-                >
-                  + Madrasa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleInsertToken("{{district}}")}
-                  className="text-[10px] font-bold px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
-                >
-                  + District
-                </button>
-              </div>
+          <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
+            <div>
+              <label className="text-xs font-bold text-gray-800 flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-emerald-600" />Choose saved preset bundles</label>
+              <p className="mt-1 text-[11px] text-gray-600">By default, every selected preset joins one ordered bundle sent to each eligible lead. Delivery stays queued and paced per WhatsApp account.</p>
             </div>
-
-            {/* Variant Tabs */}
-            <div className="flex items-center gap-1.5 border-b border-gray-200 pb-2">
-              {variants.map((_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setActiveVariantTab(i)}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${
-                    activeVariantTab === i
-                      ? "bg-emerald-700 text-white shadow-2xs"
-                      : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                  }`}
-                >
-                  Variant {String.fromCharCode(65 + i)}
-                </button>
+            <label className="mt-2 flex items-start gap-2 rounded-xl border border-emerald-100 bg-emerald-50/60 p-2.5 text-[11px] text-emerald-950"><input type="checkbox" checked={presetDeliveryMode === "ALL_SELECTED"} onChange={(e) => setPresetDeliveryMode(e.target.checked ? "ALL_SELECTED" : "ONE_SELECTED")} className="mt-0.5 accent-emerald-700" /><span><strong>Send all selected presets to every lead</strong><span className="block text-emerald-800">Turn off to rotate one selected preset per lead.</span></span></label>
+            <div className="max-h-52 space-y-2 overflow-y-auto">
+              {templates.map((template) => (
+                <label key={template.id} className="flex cursor-pointer items-start gap-2 rounded-xl border border-gray-200 bg-white p-2.5">
+                  <input type="checkbox" checked={selectedTemplateIds.includes(template.id)} onChange={(event) => setSelectedTemplateIds((ids) => event.target.checked ? [...ids, template.id] : ids.filter((id) => id !== template.id))} className="mt-0.5 accent-emerald-700" />
+                  <span><span className="block text-xs font-bold text-gray-800">{template.title}</span><span className="mt-0.5 block text-[11px] text-gray-600">{template.items?.length || 1} ordered messages · {template.items?.reduce((count, group) => count + group.variants.length, 0) || 1} variants</span><span className="mt-0.5 block whitespace-pre-wrap text-[11px] text-gray-500 line-clamp-2">{template.body || template.category}</span></span>
+                </label>
               ))}
-              {variants.length < 5 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setVariants([...variants, ""]);
-                    setActiveVariantTab(variants.length);
-                  }}
-                  className="px-2 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-50 rounded-xl transition-colors"
-                >
-                  + Add Variant
-                </button>
-              )}
+              {templates.length === 0 && <p className="text-xs text-gray-500">Create approved presets in Presets &amp; Message Sequences first.</p>}
             </div>
-
-            <textarea
-              rows={3}
-              value={variants[activeVariantTab] || ""}
-              onChange={(e) => handleVariantChange(activeVariantTab, e.target.value)}
-              placeholder="Type message text with tokens like {{contactName}}, {{leadName}}..."
-              className="w-full text-xs p-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none transition-all"
-            />
+            {!selectedTemplateIds.length && <p className="text-[11px] font-medium text-amber-800">Select at least one saved preset bundle to continue.</p>}
           </div>
-
-          {/* Optional Voice Note & Brochure PDF */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <input
-              type="file"
-              ref={voiceInputRef}
-              onChange={handleVoiceFileSelected}
-              accept="audio/*"
-              className="hidden"
-            />
-            <input
-              type="file"
-              ref={docInputRef}
-              onChange={handleDocFileSelected}
-              accept="application/pdf,.doc,.docx"
-              className="hidden"
-            />
-
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-bold text-gray-700 flex items-center gap-1">
-                  <Mic className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Voice Note (PTT Audio)</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => voiceInputRef.current?.click()}
-                  disabled={uploadingVoice}
-                  className="text-[10px] font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1"
-                >
-                  <Upload className="w-3 h-3" />
-                  <span>{uploadingVoice ? "Uploading..." : "Upload Audio"}</span>
-                </button>
-              </div>
-              <input
-                type="text"
-                value={voiceNoteUrl}
-                onChange={(e) => setVoiceNoteUrl(e.target.value)}
-                placeholder="/api/v2/crm/whatsapp/media/... or https://..."
-                className="w-full text-xs px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-bold text-gray-700 flex items-center gap-1">
-                  <FileText className="w-3.5 h-3.5 text-sky-600" />
-                  <span>Brochure PDF (Optional Document)</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => docInputRef.current?.click()}
-                  disabled={uploadingDoc}
-                  className="text-[10px] font-bold text-sky-700 hover:text-sky-800 flex items-center gap-1"
-                >
-                  <Upload className="w-3 h-3" />
-                  <span>{uploadingDoc ? "Uploading..." : "Upload PDF"}</span>
-                </button>
-              </div>
-              <input
-                type="text"
-                value={documentUrl}
-                onChange={(e) => setDocumentUrl(e.target.value)}
-                placeholder="/api/v2/crm/whatsapp/media/... or https://..."
-                className="w-full text-xs px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              />
-            </div>
-          </div>
-
           {/* Live Preview & Qualification Stats */}
           <div className="bg-gray-50 border border-gray-200/80 rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between">
@@ -626,6 +429,7 @@ export function WhatsAppBulkCampaignModal({
                 </div>
               </div>
             )}
+            {preview && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">Qualified: <strong>{preview.responsiveCount} replied in last 24h</strong> + <strong>{Math.min(preview.coldQualifiedCount, preview.coldRecipientsRemaining)} cold</strong>. Cold outreach cap: <strong>{preview.coldRecipientLimit} unique people per rolling 24h</strong>; used {preview.coldRecipientsUsed}, available {preview.coldRecipientsRemaining}, excluded by cap {preview.excludedColdLimitCount}. Every selected bundle goes to every queued person.</p>}
 
             {preview?.sampleLeads && preview.sampleLeads.length > 0 && (
               <div className="text-[11px] text-gray-500 pt-1">
@@ -657,7 +461,7 @@ export function WhatsAppBulkCampaignModal({
           <button
             type="button"
             onClick={handleLaunchCampaign}
-            disabled={isExecuting || !preview || preview.qualifiedCount === 0}
+            disabled={isExecuting || !preview || preview.qualifiedCount === 0 || selectedTemplateIds.length === 0}
             className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all shadow-md flex items-center gap-2 ${
               isExecuting || !preview || preview.qualifiedCount === 0
                 ? "bg-gray-200 text-gray-400 cursor-not-allowed"

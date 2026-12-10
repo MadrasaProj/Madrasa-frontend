@@ -581,7 +581,7 @@ export function BestPerformanceFullRankSvgPoster({
     : durationLabel.trim().toUpperCase() || "PERFORMANCE";
   const durationElement = `<text transform="matrix(1 0 0 1 141.659 445)" x="0" y="0" font-family="'Inter Display', Inter, sans-serif" font-size="24" font-weight="700" fill="#111111">${escapeSvgText(durationText)}</text>`;
 
-  let markup = bestPerformanceFullRankMarkup
+  let markup = bestPerformanceFullRankSvg
     .replace(
       /<tspan x="0\.5" y="0">Madrasa Name<\/tspan>/,
       `<tspan x="0.5" y="0">${escapeSvgText(madrasaName.trim() || "Madrasa Name")}</tspan>`,

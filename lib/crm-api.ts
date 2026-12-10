@@ -4,8 +4,8 @@ const API_ORIGIN = import.meta.env.VITE_API_ORIGIN ?? "http://localhost:3000";
 const API_BASE_PATH = import.meta.env.VITE_API_BASE_PATH ?? "/api/v2";
 const API_BASE = `${API_ORIGIN}${API_BASE_PATH}`;
 
-function getJson<T>(path: string, token: string): Promise<T> {
-  return apiFetch<T>(`${API_BASE}${path}`, token);
+function getJson<T>(path: string, token: string, init?: RequestInit): Promise<T> {
+  return apiFetch<T>(`${API_BASE}${path}`, token, init);
 }
 
 function mutateJson<T>(
@@ -131,6 +131,7 @@ export interface LeadListItem {
   contacts: LeadContact[];
   contributors: LeadContributor[];
   createdBy?: string;
+  searchRank?: number;
   timeline?: Array<{
     id?: string;
     type: string;
@@ -141,6 +142,8 @@ export interface LeadListItem {
   }>;
   createdAt: string;
   updatedAt?: string;
+  hasWhatsAppReplied?: boolean;
+  lastWhatsAppResponseAt?: string | null;
 }
 
 export interface LeadDetail extends LeadListItem {
@@ -211,7 +214,8 @@ export interface LeadDetail extends LeadListItem {
 
 export function listLeads(
   token: string,
-  params: { status?: string; search?: string; type?: string; assignedUserId?: string } = {}
+  params: { status?: string; search?: string; type?: string; assignedUserId?: string } = {},
+  signal?: AbortSignal,
 ) {
   const q = new URLSearchParams();
   if (params.status) q.set("status", params.status);
@@ -219,7 +223,7 @@ export function listLeads(
   if (params.type) q.set("type", params.type);
   if (params.assignedUserId) q.set("assignedUserId", params.assignedUserId);
   const qs = q.toString() ? `?${q}` : "";
-  return getJson<LeadListItem[]>(`/crm/leads${qs}`, token);
+  return getJson<LeadListItem[]>(`/crm/leads${qs}`, token, { signal });
 }
 
 export function getLead(id: string, token: string) {

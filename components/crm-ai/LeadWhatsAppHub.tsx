@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   MessageSquare,
+  Reply,
   Send,
   Mic,
   Paperclip,
@@ -8,16 +9,14 @@ import {
   FileText,
   Sparkles,
   CheckCircle2,
+  CheckCheck,
   AlertTriangle,
   Clock,
-  Play,
-  Pause,
   RefreshCw,
   User,
   ShieldCheck,
   ChevronDown,
   ChevronUp,
-  Layers,
   Phone,
   ArrowRight,
   ExternalLink,
@@ -36,6 +35,8 @@ import {
   TeamSessionItem,
   WhatsAppTemplateItem,
   getLeadWhatsAppMessages,
+  markLeadWhatsAppMessagesRead,
+  markLeadWhatsAppMessagesPlayed,
   sendWhatsAppMessage,
   sendWhatsAppBundle,
   analyzeWhatsAppMessageWithAi,
@@ -43,12 +44,20 @@ import {
   applyAiSuggestedStatus,
   getTeamWhatsAppSessions,
   getWhatsAppTemplates,
+  retryWhatsAppMessage,
+  actOnWhatsAppMessage,
   uploadWhatsAppMedia,
   syncLeadWhatsAppHistory,
   getWhatsAppMediaUrl,
+  getWhatsAppMediaDownloadUrl,
 } from "@/lib/crm-whatsapp-api";
 import { updateLead, LeadDetail } from "@/lib/crm-api";
 import { useAuthStore } from "@/store/auth";
+import { getCrmAiSocket } from "@/lib/crm-ai-socket";
+import { useRemoteWhatsAppPresence, useWhatsAppPresence } from "./useWhatsAppPresence";
+import { friendlyErrorMessage } from "@/lib/fetch";
+import { WhatsAppAiInsightCard } from "./WhatsAppAiInsightCard";
+import { WhatsAppVoiceNote } from "./WhatsAppVoiceNote";
 
 interface LeadWhatsAppHubProps {
   lead: LeadDetail;
@@ -66,8 +75,14 @@ export function LeadWhatsAppHub({
 
   const [messages, setMessages] = useState<WhatsAppMessageItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [messagesLoadError, setMessagesLoadError] = useState(false);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [olderCursorId, setOlderCursorId] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
   const [inputText, setInputText] = useState("");
+  const [replyTo, setReplyTo] = useState<WhatsAppMessageItem | null>(null);
   const [isExpanded, setIsExpanded] = useState(true);
 
   // Live Voice Recording State
@@ -76,6 +91,7 @@ export function LeadWhatsAppHub({
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const recordingTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const recordingStartedAtRef = useRef<number | null>(null);
 
   // File Attachment State
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
@@ -88,26 +104,35 @@ export function LeadWhatsAppHub({
   // Team Sessions & Sender
   const [teamSessions, setTeamSessions] = useState<TeamSessionItem[]>([]);
   const [selectedSenderId, setSelectedSenderId] = useState<string>("");
+  const waPresence = useWhatsAppPresence(token, lead.id, selectedSenderId, isExpanded);
+  const remotePresence = useRemoteWhatsAppPresence(token, lead.id, currentUser?.id, isExpanded);
   const [showConnectModal, setShowConnectModal] = useState(false);
 
   // Presets & Templates
   const [templates, setTemplates] = useState<WhatsAppTemplateItem[]>([]);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [templatesLoading, setTemplatesLoading] = useState(false);
+  const [templatesError, setTemplatesError] = useState(false);
 
   // Audio Playback Preview
-  const [playingAudio, setPlayingAudio] = useState<string | null>(null);
-  const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
 
   // Duplicate Confirmation Dialog State
   const [duplicateWarning, setDuplicateWarning] = useState<{
     isOpen: boolean;
     title: string;
-    action: () => void;
+    action: (confirmDuplicate?: boolean) => void;
   } | null>(null);
 
   // Success / Status Banner
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [feedbackErrorMsg, setFeedbackErrorMsg] = useState<string | null>(null);
+  const showFeedbackError = (error: unknown, fallback: string) => {
+    setFeedbackMsg(null);
+    setFeedbackErrorMsg(friendlyErrorMessage(error, fallback));
+  };
   const [activeInsight, setActiveInsight] = useState<AiInsightItem | null>(null);
+  const [activeInsightLeadId, setActiveInsightLeadId] = useState<string | null>(null);
+  const dismissedInsightIdsRef = useRef(new Set<string>());
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
 
   // Target phone calculation
@@ -115,41 +140,170 @@ export function LeadWhatsAppHub({
   const targetPhone = primaryContact?.whatsapp || primaryContact?.phone || primaryContact?.secondaryPhone || "";
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesScrollRef = useRef<HTMLDivElement>(null);
+  const messagesRequestInFlightRef = useRef(false);
+  const refreshAfterMessagesRequestRef = useRef(false);
+  const playedReceiptRequestsRef = useRef(new Set<string>());
+
+  const requestPlayedReceipt = (message: WhatsAppMessageItem) => {
+    if (message.direction !== "INBOUND" || !token || playedReceiptRequestsRef.current.has(message.id)) return;
+    playedReceiptRequestsRef.current.add(message.id);
+    void markLeadWhatsAppMessagesPlayed(token, lead.id, [message.id]).catch(() => {
+      playedReceiptRequestsRef.current.delete(message.id);
+    });
+  };
+  const stickToBottomRef = useRef(false);
+
+  useEffect(() => {
+    if (!stickToBottomRef.current) return;
+    stickToBottomRef.current = false;
+    const scroll = messagesScrollRef.current;
+    if (scroll) scroll.scrollTo({ top: scroll.scrollHeight, behavior: "smooth" });
+  }, [messages]);
+
+  useEffect(() => {
+    setMessages([]);
+    setHasOlderMessages(false);
+    setOlderCursorId(null);
+    setActiveInsight(null);
+    setActiveInsightLeadId(null);
+    dismissedInsightIdsRef.current.clear();
+  }, [lead.id]);
 
   useEffect(() => {
     if (!token || !lead.id) return;
-    loadMessages();
     loadTeamSessions();
     loadTemplates();
-
-    const interval = setInterval(() => {
-      loadMessages(true);
-      loadTeamSessions();
-    }, 6000);
-
-    return () => clearInterval(interval);
   }, [token, lead.id]);
+
+  useEffect(() => {
+    if (!token || !lead.id || !isExpanded) return;
+    void loadMessages();
+    const socket = getCrmAiSocket(token);
+    const refreshForLead = (message: { leadId?: string; direction?: string }) => {
+      if (message?.leadId !== lead.id) return;
+      void loadMessages(true);
+      if (message.direction === "INBOUND") onRefreshLead?.();
+    };
+    const refreshStatus = (event: { leadId?: string; messageId?: string; whatsappMsgId?: string; status?: WhatsAppMessageItem["status"]; isRead?: boolean }) => {
+      if (event?.leadId && event.leadId !== lead.id) return;
+      let matched = false;
+      if (event?.messageId || event?.whatsappMsgId) {
+        setMessages((current) => current.map((message) => {
+          if (message.id !== event.messageId && (!event.whatsappMsgId || message.whatsappMsgId !== event.whatsappMsgId)) return message;
+          matched = true;
+          return { ...message, ...(event.status ? { status: event.status } : {}), ...(event.isRead != null ? { isRead: event.isRead } : {}) };
+        }));
+      }
+      if (!matched) void loadMessages(true);
+    };
+    socket.on("whatsapp.message", refreshForLead);
+    socket.on("whatsapp.message.status", refreshStatus);
+    socket.on("whatsapp.queue.changed", refreshForLead);
+    return () => {
+      socket.off("whatsapp.message", refreshForLead);
+      socket.off("whatsapp.message.status", refreshStatus);
+      socket.off("whatsapp.queue.changed", refreshForLead);
+    };
+  }, [token, lead.id, isExpanded, onRefreshLead]);
 
   const loadMessages = async (silent = false) => {
     if (!token || !lead.id) return;
+    if (messagesRequestInFlightRef.current) {
+      if (silent) refreshAfterMessagesRequestRef.current = true;
+      return;
+    }
+    messagesRequestInFlightRef.current = true;
     if (!silent) setLoading(true);
     try {
-      const res = await getLeadWhatsAppMessages(token, { leadId: lead.id, limit: 100 });
-      setMessages(res.messages || []);
+      const res = await getLeadWhatsAppMessages(token, { leadId: lead.id, limit: 20, order: "desc" });
+      const incomingMessages = res.messages || [];
+      const unreadIds = incomingMessages
+        .filter((message) => message.direction === "INBOUND" && !message.isRead)
+        .map((message) => message.id);
+      if (unreadIds.length) {
+        void markLeadWhatsAppMessagesRead(token, lead.id, unreadIds).catch(() => undefined);
+      }
+      const newestFirst = incomingMessages.map((message) =>
+        unreadIds.includes(message.id) ? { ...message, isRead: true } : message,
+      );
+      const newestPage = newestFirst.slice().reverse();
+      setMessagesLoadError(false);
+      if (!silent) {
+        setHasOlderMessages(Boolean(res.hasMore));
+        stickToBottomRef.current = true;
+      } else {
+        const scroll = messagesScrollRef.current;
+        if (scroll && scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 96) {
+          stickToBottomRef.current = true;
+        }
+      }
+      setOlderCursorId((current) => (!silent || !current ? res.nextCursorId || null : current));
+      setMessages((previous) => {
+        const merged = new Map(previous.map((message) => [message.id, message]));
+        for (const message of newestPage) merged.set(message.id, message);
+        return [...merged.values()].sort((a, b) =>
+          new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime() || a.id.localeCompare(b.id),
+        );
+      });
 
       // Check for latest active AI insight on inbound message
-      const latestInboundWithInsight = (res.messages || [])
-        .slice()
-        .reverse()
-        .find((m) => m.direction === "INBOUND" && m.aiInsight);
-
-      if (latestInboundWithInsight?.aiInsight) {
-        setActiveInsight(latestInboundWithInsight.aiInsight);
+      const latestInboundWithInsight = newestFirst.find((message) =>
+        message.direction === "INBOUND"
+        && message.aiInsight?.reviewStatus === "PENDING_REVIEW"
+        && message.aiInsight.messageId === message.id
+        && !dismissedInsightIdsRef.current.has(message.aiInsight.id)
+        && (!message.aiInsight.leadId || message.aiInsight.leadId === lead.id),
+      );
+      if (!silent || !activeInsight) {
+        setActiveInsight(latestInboundWithInsight?.aiInsight || null);
+        setActiveInsightLeadId(latestInboundWithInsight ? lead.id : null);
       }
-    } catch (err) {
-      // Handle error
+    } catch {
+      setMessagesLoadError(true);
     } finally {
+      messagesRequestInFlightRef.current = false;
       if (!silent) setLoading(false);
+      if (refreshAfterMessagesRequestRef.current) {
+        refreshAfterMessagesRequestRef.current = false;
+        window.setTimeout(() => void loadMessages(true), 0);
+      }
+    }
+  };
+
+  const loadOlderMessages = async () => {
+    if (!token || !lead.id || !hasOlderMessages || loadingOlderMessages || messagesRequestInFlightRef.current) return;
+    const cursorId = olderCursorId || messages[0]?.id;
+    const scroll = messagesScrollRef.current;
+    if (!cursorId || !scroll) return;
+    const previousHeight = scroll.scrollHeight;
+    setLoadingOlderMessages(true);
+    messagesRequestInFlightRef.current = true;
+    try {
+      const res = await getLeadWhatsAppMessages(token, { leadId: lead.id, limit: 50, order: "desc", cursorId });
+      setHasOlderMessages(Boolean(res.hasMore));
+      setOlderCursorId(res.nextCursorId || null);
+      const olderFirst = res.messages.slice().reverse();
+      setMessages((previous) => {
+        const merged = new Map(olderFirst.map((message) => [message.id, message]));
+        for (const message of previous) merged.set(message.id, message);
+        return [...merged.values()].sort((a, b) =>
+          new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime() || a.id.localeCompare(b.id),
+        );
+      });
+      requestAnimationFrame(() => {
+        if (messagesScrollRef.current) messagesScrollRef.current.scrollTop += messagesScrollRef.current.scrollHeight - previousHeight;
+      });
+    } catch {
+      setFeedbackMsg("Couldn’t load earlier messages. Please try again.");
+      setTimeout(() => setFeedbackMsg(null), 4000);
+    } finally {
+      messagesRequestInFlightRef.current = false;
+      setLoadingOlderMessages(false);
+      if (refreshAfterMessagesRequestRef.current) {
+        refreshAfterMessagesRequestRef.current = false;
+        window.setTimeout(() => void loadMessages(true), 0);
+      }
     }
   };
 
@@ -160,7 +314,8 @@ export function LeadWhatsAppHub({
       setTeamSessions(sessions);
 
       // Primary rule: assignees chat is default sender
-      const assignedUserId = lead.contributors?.[0]?.userId;
+      const assignedUserId = [...(lead.contributors || [])]
+        .sort((a, b) => Number(b.percentage) - Number(a.percentage))[0]?.userId;
       const assignedSession = sessions.find((s) => s.userId === assignedUserId && s.status === "CONNECTED");
 
       if (assignedSession) {
@@ -181,30 +336,35 @@ export function LeadWhatsAppHub({
 
   const loadTemplates = async () => {
     if (!token) return;
+    setTemplatesLoading(true);
+    setTemplatesError(false);
     try {
       const tpls = await getWhatsAppTemplates(token);
       setTemplates(tpls);
     } catch (err) {
-      // Handle error
+      setTemplatesError(true);
+    } finally {
+      setTemplatesLoading(false);
     }
   };
 
   // ── Duplicate Message Check ────────────────────────────────────
 
-  const isDuplicateMessage = (contentOrMedia: string): boolean => {
+  const isDuplicateMessage = (contentOrMedia: string, mediaType?: string): boolean => {
     const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
     return messages.some((m) => {
       const msgTime = new Date(m.timestamp).getTime();
       if (msgTime < oneDayAgo) return false;
-      return (
+      return m.direction === "OUTBOUND" && (
         m.content.trim().toLowerCase() === contentOrMedia.trim().toLowerCase() ||
-        (m.mediaUrl && m.mediaUrl === contentOrMedia)
+        (m.mediaUrl && m.mediaUrl === contentOrMedia) ||
+        (!!mediaType && m.messageType === mediaType && m.caption?.trim().toLowerCase() === contentOrMedia.trim().toLowerCase())
       );
     });
   };
 
-  const executeWithDuplicateCheck = (title: string, checkContent: string, action: () => void) => {
-    if (isDuplicateMessage(checkContent)) {
+  const executeWithDuplicateCheck = (title: string, checkContent: string, action: (confirmDuplicate?: boolean) => void, mediaType?: string, confirmDuplicate = false) => {
+    if (!confirmDuplicate && isDuplicateMessage(checkContent, mediaType)) {
       setDuplicateWarning({
         isOpen: true,
         title,
@@ -228,7 +388,7 @@ export function LeadWhatsAppHub({
         loadMessages(true);
       }, 3000);
     } catch (err: any) {
-      alert(err.message || "Failed to sync chat history");
+      showFeedbackError(err, "Failed to sync chat history");
     } finally {
       setSyncingHistory(false);
     }
@@ -252,16 +412,20 @@ export function LeadWhatsAppHub({
 
       recorder.start(100);
       setIsRecording(true);
+      waPresence.startRecordingPresence();
       setRecordingSeconds(0);
+      recordingStartedAtRef.current = performance.now();
       recordingTimerRef.current = setInterval(() => {
-        setRecordingSeconds((prev) => prev + 1);
-      }, 1000);
+        const startedAt = recordingStartedAtRef.current;
+        if (startedAt != null) setRecordingSeconds(Math.floor((performance.now() - startedAt) / 1000));
+      }, 200);
     } catch (err: any) {
-      alert("Microphone access denied or not available: " + err.message);
+      showFeedbackError(err, "Microphone unavailable. Check browser permission and try again.");
     }
   };
 
   const cancelRecording = () => {
+    waPresence.stopPresence();
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       mediaRecorderRef.current.stop();
       mediaRecorderRef.current.stream.getTracks().forEach((t) => t.stop());
@@ -274,9 +438,13 @@ export function LeadWhatsAppHub({
 
   const stopAndSendRecording = async () => {
     if (!mediaRecorderRef.current || !token) return;
+    waPresence.stopPresence();
     const recorder = mediaRecorderRef.current;
 
-    recorder.onstop = async () => {
+    recorder.onstop = () => {
+      if (recordingStartedAtRef.current != null) {
+        setRecordingSeconds(Math.floor((performance.now() - recordingStartedAtRef.current) / 1000));
+      }
       if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
       recorder.stream.getTracks().forEach((t) => t.stop());
       setIsRecording(false);
@@ -284,34 +452,39 @@ export function LeadWhatsAppHub({
       const mimeType = recorder.mimeType || "audio/ogg";
       const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
       if (audioBlob.size < 500) {
-        alert("Voice note is too short");
+        showFeedbackError(null, "Record a little longer before sending.");
         return;
       }
 
-      setSending(true);
-      try {
-        const ext = mimeType.includes("webm") ? "webm" : "ogg";
-        const uploaded = await uploadWhatsAppMedia(token, audioBlob, `voice-${Date.now()}.${ext}`);
-
-        await sendWhatsAppMessage(token, {
-          leadId: lead.id,
-          text: "",
-          mediaUrl: uploaded.url,
-          mediaType: "audio",
-          caption: "Voice Note",
-          preferredUserId: selectedSenderId || undefined,
-        });
-
-        loadMessages(true);
-        setFeedbackMsg("Live voice note sent to lead!");
-        setTimeout(() => setFeedbackMsg(null), 3000);
-      } catch (err: any) {
-        alert(err.message || "Failed to send voice note");
-      } finally {
-        setSending(false);
-        setRecordingSeconds(0);
-        audioChunksRef.current = [];
-      }
+      executeWithDuplicateCheck("Voice Note", "Voice Note", async (confirmDuplicate) => {
+        setSending(true);
+        waPresence.stopPresence();
+        try {
+          const ext = mimeType.includes("webm") ? "webm" : "ogg";
+          const uploaded = await uploadWhatsAppMedia(token, audioBlob, `voice-${Date.now()}.${ext}`);
+          await sendWhatsAppMessage(token, {
+            leadId: lead.id,
+            text: "",
+            mediaUrl: uploaded.url,
+            mediaType: "audio",
+            caption: "Voice Note",
+            recordedLive: true,
+            preferredUserId: selectedSenderId || undefined,
+            quotedMessageId: replyTo?.id,
+            confirmDuplicate,
+          });
+          setReplyTo(null);
+          loadMessages(true);
+          setFeedbackMsg("Voice note queued. It will send after this recording finishes processing.");
+          setTimeout(() => setFeedbackMsg(null), 3000);
+        } catch (err: any) {
+          showFeedbackError(err, "Failed to send voice note");
+        } finally {
+          setSending(false);
+          setRecordingSeconds(0);
+          audioChunksRef.current = [];
+        }
+      }, "audio");
     };
 
     recorder.stop();
@@ -321,7 +494,7 @@ export function LeadWhatsAppHub({
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 25 * 1024 * 1024) {
-        alert("File size exceeds 25 MB limit");
+        showFeedbackError(null, "File must be 25 MB or smaller.");
         return;
       }
       setAttachedFile(file);
@@ -330,108 +503,133 @@ export function LeadWhatsAppHub({
 
   const handleSendAttachedFile = async () => {
     if (!token || !attachedFile || sending) return;
-    setSending(true);
-    setUploadingMedia(true);
-    try {
-      const uploaded = await uploadWhatsAppMedia(token, attachedFile);
-      await sendWhatsAppMessage(token, {
-        leadId: lead.id,
-        text: inputText.trim() || uploaded.originalName,
-        mediaUrl: uploaded.url,
-        mediaType: uploaded.mediaType,
-        caption: inputText.trim() || uploaded.originalName,
-        preferredUserId: selectedSenderId || undefined,
-      });
-
-      setAttachedFile(null);
-      setInputText("");
-      loadMessages(true);
-      setFeedbackMsg(`Attachment "${uploaded.originalName}" sent successfully!`);
-      setTimeout(() => setFeedbackMsg(null), 3500);
-    } catch (err: any) {
-      alert(err.message || "Failed to send attachment");
-    } finally {
-      setSending(false);
-      setUploadingMedia(false);
-    }
+    const file = attachedFile;
+    const duplicateKey = inputText.trim() || file.name;
+    executeWithDuplicateCheck(`Attachment "${file.name}"`, duplicateKey, async (confirmDuplicate) => {
+      setSending(true);
+      waPresence.stopPresence();
+      setUploadingMedia(true);
+      try {
+        const uploaded = await uploadWhatsAppMedia(token, file);
+        await sendWhatsAppMessage(token, {
+          leadId: lead.id,
+          text: inputText.trim() || uploaded.originalName,
+          mediaUrl: uploaded.url,
+          mediaType: uploaded.mediaType,
+          fileName: uploaded.originalName,
+          caption: inputText.trim() || uploaded.originalName,
+          preferredUserId: selectedSenderId || undefined,
+          quotedMessageId: replyTo?.id,
+          confirmDuplicate,
+        });
+        setAttachedFile(null);
+        setInputText("");
+        setReplyTo(null);
+        loadMessages(true);
+        setFeedbackMsg(`Attachment "${uploaded.originalName}" queued for WhatsApp delivery.`);
+        setTimeout(() => setFeedbackMsg(null), 3500);
+      } catch (err: any) {
+        showFeedbackError(err, "Failed to send attachment");
+      } finally {
+        setSending(false);
+        setUploadingMedia(false);
+      }
+    });
   };
 
-  const handleSendText = async () => {
+  const handleSendText = async (confirmDuplicate = false) => {
     if (!token || !inputText.trim() || sending) return;
     const textToSend = inputText.trim();
 
-    executeWithDuplicateCheck("text message", textToSend, async () => {
+    executeWithDuplicateCheck("text message", textToSend, async (confirmDuplicate) => {
       setSending(true);
+      waPresence.stopPresence();
       try {
         await sendWhatsAppMessage(token, {
           leadId: lead.id,
           text: textToSend,
           preferredUserId: selectedSenderId || undefined,
+          quotedMessageId: replyTo?.id,
+          confirmDuplicate,
         });
         setInputText("");
+        setReplyTo(null);
         loadMessages(true);
-        setFeedbackMsg("WhatsApp message sent!");
+        setFeedbackMsg("Message queued. It will send in order.");
         setTimeout(() => setFeedbackMsg(null), 3000);
       } catch (err: any) {
-        alert(err.message || "Failed to send message. Please ensure a WhatsApp session is connected.");
+        if (!confirmDuplicate && err?.code === "409") {
+          setDuplicateWarning({ isOpen: true, title: "text message", action: () => { void handleSendText(true); } });
+          return;
+        }
+        showFeedbackError(err, "Failed to send message. Please ensure a WhatsApp session is connected.");
       } finally {
         setSending(false);
       }
-    });
+    }, undefined, confirmDuplicate);
   };
 
-  const handleSendVoiceNote = async (audioUrl: string, title: string) => {
+  const handleRetryFailedMessage = async (messageId: string) => {
+    if (!token || retryingMessageId) return;
+    setRetryingMessageId(messageId);
+    try {
+      await retryWhatsAppMessage(token, messageId);
+      loadMessages(true);
+    } catch (err: any) {
+      showFeedbackError(err, "Message couldn't be queued for retry. Refresh chat and check delivery status.");
+    } finally {
+      setRetryingMessageId(null);
+    }
+  };
+
+  const handleWhatsAppMessageAction = async (msg: WhatsAppMessageItem, action: "EDIT" | "DELETE_EVERYONE" | "DELETE_FOR_ME") => {
     if (!token) return;
-    executeWithDuplicateCheck(`Voice Note: "${title}"`, audioUrl, async () => {
-      setSending(true);
-      try {
-        await sendWhatsAppMessage(token, {
-          leadId: lead.id,
-          text: title,
-          mediaUrl: audioUrl,
-          mediaType: "audio",
-          caption: title,
-          preferredUserId: selectedSenderId || undefined,
-        });
-        loadMessages(true);
-        setFeedbackMsg(`Voice Note "${title}" sent!`);
-        setTimeout(() => setFeedbackMsg(null), 3000);
-      } catch (err: any) {
-        alert(err.message || "Failed to send voice note");
-      } finally {
-        setSending(false);
-      }
-    });
+    const text = action === "EDIT" ? window.prompt("Edit message", msg.content || "") : undefined;
+    if (action === "EDIT" && (!text?.trim() || text.trim() === msg.content)) return;
+    if (action === "DELETE_EVERYONE" && !window.confirm("Delete this message for everyone in WhatsApp?")) return;
+    try {
+      await actOnWhatsAppMessage(token, msg.id, action, text || undefined);
+      await loadMessages(true);
+    } catch (error) {
+      showFeedbackError(error, "WhatsApp could not update this message. Check account connection and message age.");
+    }
   };
 
   const handleSendStatusBundle = async (bundle: {
     title: string;
     items: Array<{
-      type: "text" | "audio" | "document" | "video";
+      type: "text" | "audio" | "image" | "document" | "video";
       content: string;
       mediaUrl?: string;
       caption?: string;
       variants?: string[];
+      audioMode?: "voice" | "file";
     }>;
-  }) => {
+  }, confirmDuplicate = false) => {
     if (!token) return;
-    executeWithDuplicateCheck(`Bundle: "${bundle.title}"`, bundle.title, async () => {
+    executeWithDuplicateCheck(`Bundle: "${bundle.title}"`, bundle.title, async (confirmDuplicate) => {
       setSending(true);
+      waPresence.stopPresence();
       try {
         await sendWhatsAppBundle(token, {
           leadId: lead.id,
           bundleTitle: bundle.title,
+          confirmDuplicate,
           items: bundle.items,
         });
         loadMessages(true);
-        setFeedbackMsg(`Bundle "${bundle.title}" initiated with background anti-spam staggering!`);
+        setFeedbackMsg(`Bundle "${bundle.title}" queued. Messages will send one at a time with safety delays.`);
         setTimeout(() => setFeedbackMsg(null), 4000);
       } catch (err: any) {
-        alert(err.message || "Failed to send bundle");
+        if (!confirmDuplicate && err?.code === "409") {
+          setDuplicateWarning({ isOpen: true, title: `Bundle: "${bundle.title}"`, action: () => { void handleSendStatusBundle(bundle, true); } });
+          return;
+        }
+        showFeedbackError(err, "Failed to send bundle");
       } finally {
         setSending(false);
       }
-    });
+    }, undefined, confirmDuplicate);
   };
 
   const handleApplyAiStatus = async (insightId: string) => {
@@ -444,127 +642,67 @@ export function LeadWhatsAppHub({
       onRefreshLead?.();
       loadMessages(true);
     } catch (err: any) {
-      alert(err.message || "Failed to apply status");
+      showFeedbackError(err, "Failed to apply status");
     }
   };
 
-  const handleApproveAiReply = async (insightId: string, replyText: string) => {
+  const handleApproveAiReply = async (insightId: string, replyText: string, confirmDuplicate = false) => {
     if (!token) return;
-    try {
-      await approveAiSuggestedReply(token, insightId, replyText);
-      setFeedbackMsg("AI suggested reply approved and sent!");
-      setTimeout(() => setFeedbackMsg(null), 3500);
-      loadMessages(true);
-      setActiveInsight(null);
-    } catch (err: any) {
-      alert(err.message || "Failed to approve reply");
-    }
-  };
-
-  const toggleAudio = (url: string) => {
-    if (playingAudio === url) {
-      audioPlayerRef.current?.pause();
-      setPlayingAudio(null);
-    } else {
-      if (audioPlayerRef.current) {
-        audioPlayerRef.current.src = url;
-        audioPlayerRef.current.play();
-        setPlayingAudio(url);
+    executeWithDuplicateCheck("AI suggested reply", replyText, async (confirmDuplicate) => {
+      try {
+        await approveAiSuggestedReply(token, insightId, replyText, confirmDuplicate);
+      setFeedbackMsg("AI suggested reply queued for WhatsApp delivery.");
+        setTimeout(() => setFeedbackMsg(null), 3500);
+        loadMessages(true);
+        setActiveInsight(null);
+      } catch (err: any) {
+        if (!confirmDuplicate && err?.code === "409") {
+          setDuplicateWarning({ isOpen: true, title: "AI suggested reply", action: () => { void handleApproveAiReply(insightId, replyText, true); } });
+          return;
+        }
+        showFeedbackError(err, "Failed to approve reply");
       }
-    }
+    }, undefined, confirmDuplicate);
   };
 
-  // ── Status-Related Follow-Up Bundles Definition ───────────────
-
-  const getStatusBundles = () => {
-    const contactName = primaryContact?.name || "Respected Usthad";
-
-    return [
-      {
-        title: "Introduction & Madrasa Software Overview",
-        subtitle: "Voice Note + Feature Video + Brochure PDF",
-        tag: "FOR NEW & CONTACTED",
-        items: [
-          {
-            type: "text" as const,
-            content: `Assalamu Alaikum ${contactName}, thank you for reaching out regarding ${lead.name}. We are pleased to share our Madrasa Management Software overview below.`,
-            variants: [
-              `Assalamu Alaikum ${contactName}, pleased to connect regarding ${lead.name}. Sharing our complete software features below.`,
-              `Assalamu Alaikum Respected Usthad, here are the details and introduction for ${lead.name}'s digital madrasa management system.`,
-              `Assalamu Alaikum ${contactName}, hope you are doing well. Please find the madrasa platform details below.`,
-            ],
-          },
-          {
-            type: "audio" as const,
-            content: "Malayalam Usthad Software Introduction",
-            mediaUrl: "https://actions.google.com/sounds/v1/speech/greeting.ogg",
-            caption: "Usthad Overview Voice Note",
-          },
-          {
-            type: "document" as const,
-            content: "Features, Exams & Fee Management System",
-            mediaUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
-            caption: "Madrasa_Software_Brochure.pdf",
-          },
-        ],
-      },
-      {
-        title: "Demo Confirmation & Meeting Guide",
-        subtitle: "Usthad Audio Reminder + Walkthrough",
-        tag: "FOR DEMO SCHEDULED",
-        items: [
-          {
-            type: "text" as const,
-            content: `Assalamu Alaikum ${contactName}. Looking forward to our scheduled software demonstration for ${lead.name}. Our academic coordinator will guide you step by step.`,
-            variants: [
-              `Assalamu Alaikum ${contactName}. Just confirming our upcoming software demo for ${lead.name}. Excited to demonstrate the platform.`,
-              `Assalamu Alaikum Respected Usthad. Sending a gentle confirmation for our scheduled software presentation for ${lead.name}.`,
-            ],
-          },
-          {
-            type: "audio" as const,
-            content: "Demo Session Preparation Audio",
-            mediaUrl: "https://actions.google.com/sounds/v1/speech/greeting.ogg",
-            caption: "Demo Reminder Voice Note",
-          },
-        ],
-      },
-      {
-        title: "Fee Proposal & Package Guide",
-        subtitle: "Fee Overview Audio + Official Proposal PDF",
-        tag: "FOR PRICING INQUIRIES",
-        items: [
-          {
-            type: "text" as const,
-            content: `Assalamu Alaikum ${contactName}. Here is the complete software subscription plan tailored for ${lead.name} (${lead.studentCount || 0} students).`,
-            variants: [
-              `Assalamu Alaikum ${contactName}. Please find the pricing proposal and fee structure for ${lead.name} below.`,
-              `Assalamu Alaikum Respected Usthad. As discussed, sharing the formal fee quote and software plan for ${lead.name}.`,
-            ],
-          },
-          {
-            type: "audio" as const,
-            content: "Software Pricing Structure Explanation",
-            mediaUrl: "https://actions.google.com/sounds/v1/speech/greeting.ogg",
-            caption: "Fee Proposal Voice Note",
-          },
-          {
-            type: "document" as const,
-            content: "Official Software Proposal & Package Document",
-            mediaUrl: "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf",
-            caption: "Madrasa_Software_Proposal.pdf",
-          },
-        ],
-      },
-    ];
-  };
-
-  const statusBundles = getStatusBundles();
   const assignedAgentName = lead.contributors?.[0]?.user?.name || "Assigned Representative";
+
+  const handleQueueSavedTemplate = (template: WhatsAppTemplateItem) => {
+    const variables: Record<string, string> = {
+      "{{leadName}}": lead.name || "",
+      "{{madrasaName}}": lead.name || "",
+      "{{district}}": lead.district || "",
+      "{{place}}": lead.place || "",
+      "{{contactName}}": primaryContact?.name || "Respected Usthad",
+      "{{sadrName}}": primaryContact?.name || "Respected Usthad",
+      "{{phone}}": primaryContact?.phone || "",
+      "{{agentName}}": currentUser?.name || assignedAgentName,
+    };
+    const interpolate = (value?: string | null) => Object.entries(variables).reduce(
+      (text, [key, replacement]) => text.split(key).join(replacement), value || "",
+    );
+    const groups = template.items?.length ? template.items : [{ variants: [template.mediaUrl && template.mediaType
+      ? { type: template.mediaType as "audio" | "image" | "video" | "document", mediaUrl: template.mediaUrl, audioMode: template.audioMode || "voice", caption: template.body }
+      : { type: "text" as const, content: template.body }] }];
+    const items = groups.flatMap((group) => {
+      if (!group.variants.length) return [];
+      const variant = group.variants[Math.floor(Math.random() * group.variants.length)];
+      return [{
+        type: variant.type,
+        content: interpolate(variant.content) || interpolate(variant.caption) || `[${variant.type.toUpperCase()}]`,
+        mediaUrl: variant.mediaUrl || undefined,
+        caption: interpolate(variant.caption) || undefined,
+        fileName: variant.fileName || undefined,
+        audioMode: variant.audioMode === "file" ? "file" as const : "voice" as const,
+      }];
+    });
+    if (!items.length) return;
+    setShowTemplates(false);
+    void handleSendStatusBundle({ title: template.title, items });
+  };
 
   return (
     <div className="bg-white rounded-2xl border border-emerald-200/90 shadow-2xs overflow-hidden transition-all my-4">
-      <audio ref={audioPlayerRef} onEnded={() => setPlayingAudio(null)} className="hidden" />
 
       {/* Duplicate Warning Confirmation Dialog */}
       {duplicateWarning?.isOpen && (
@@ -591,7 +729,7 @@ export function LeadWhatsAppHub({
                 onClick={() => {
                   const act = duplicateWarning.action;
                   setDuplicateWarning(null);
-                  act();
+                  act(true);
                 }}
                 className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-colors shadow-2xs"
               >
@@ -672,174 +810,21 @@ export function LeadWhatsAppHub({
               <span>{feedbackMsg}</span>
             </div>
           )}
-
-          {/* 1. AI Recommendation Banner (Status Change & Next Action) */}
-          {activeInsight && activeInsight.reviewStatus === "PENDING_REVIEW" && (
-            <div className="p-3 bg-sky-50 border border-sky-200 rounded-2xl text-xs space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 font-bold text-sky-950">
-                  <Sparkles className="w-4 h-4 text-sky-600" />
-                  <span>AI Conversation Insight:</span>
-                  {activeInsight.intent && (
-                    <span className="px-2 py-0.5 bg-sky-200 text-sky-900 rounded-md text-[10px] uppercase font-black">
-                      {activeInsight.intent}
-                    </span>
-                  )}
-                </div>
-                <button
-                  onClick={() => setActiveInsight(null)}
-                  className="text-gray-400 hover:text-gray-600 text-xs"
-                >
-                  Dismiss
-                </button>
-              </div>
-
-              {activeInsight.summary && (
-                <p className="text-gray-700 italic bg-white p-2 rounded-xl border border-sky-100">
-                  "{activeInsight.summary}"
-                </p>
-              )}
-
-              {/* Status Update 1-Click Action */}
-              {activeInsight.suggestedLeadStatus && activeInsight.suggestedLeadStatus !== lead.status && (
-                <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-sky-200 flex-wrap gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-gray-600">Suggested Stage Move:</span>
-                    <span className="font-bold text-gray-500">{lead.status}</span>
-                    <ArrowRight className="w-3 h-3 text-sky-600" />
-                    <span className="font-bold px-2 py-0.5 bg-amber-100 text-amber-900 rounded text-[11px]">
-                      {activeInsight.suggestedLeadStatus}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleApplyAiStatus(activeInsight.id)}
-                    className="px-3 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-bold transition-all shadow-2xs flex items-center gap-1"
-                  >
-                    <span>Apply Status Update</span>
-                  </button>
-                </div>
-              )}
-
-              {/* Suggested Reply 1-Click Action */}
-              {activeInsight.suggestedReply && (
-                <div className="bg-white p-2.5 rounded-xl border border-sky-200 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-gray-700">AI Suggested Reply:</span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setInputText(activeInsight.suggestedReply || "")}
-                        className="text-[11px] font-semibold text-sky-700 hover:text-sky-900 bg-sky-50 px-2 py-0.5 rounded"
-                      >
-                        Copy to Input
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleApproveAiReply(activeInsight.id, activeInsight.suggestedReply || "")}
-                        className="text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-2.5 py-0.5 rounded"
-                      >
-                        Approve & Send
-                      </button>
-                    </div>
-                  </div>
-                  <p className="text-gray-800 text-xs whitespace-pre-wrap">{activeInsight.suggestedReply}</p>
-                </div>
-              )}
+          {feedbackErrorMsg && (
+            <div role="alert" className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-semibold flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span className="flex-1">{feedbackErrorMsg}</span>
+              <button type="button" onClick={() => setFeedbackErrorMsg(null)} aria-label="Dismiss error" className="p-1 rounded hover:bg-rose-100"><X className="w-3.5 h-3.5" /></button>
             </div>
           )}
-
-          {/* 2. One-Click Status Follow-Up Bundles (Voices / Videos / Documents) */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Instant 1-Click Follow-Up Bundles (Deferred Anti-Spam)</span>
-              </span>
-              <span className="text-[10px] text-gray-400 font-medium">Automatic 6-10s background spacing</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {statusBundles.map((b) => (
-                <div
-                  key={b.title}
-                  className="p-3 bg-gray-50 hover:bg-emerald-50/50 border border-gray-200 hover:border-emerald-300 rounded-2xl transition-all shadow-2xs space-y-2 flex flex-col justify-between"
-                >
-                  <div className="space-y-1">
-                    <span className="text-[9px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-full inline-block">
-                      {b.tag}
-                    </span>
-                    <h4 className="font-bold text-xs text-gray-900 leading-snug">{b.title}</h4>
-                    <p className="text-[11px] text-gray-500">{b.subtitle}</p>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={sending || !targetPhone}
-                    onClick={() => handleSendStatusBundle(b)}
-                    className="w-full mt-2 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-40 text-white rounded-xl text-xs font-bold transition-all shadow-2xs flex items-center justify-center gap-1"
-                  >
-                    <Send className="w-3 h-3" />
-                    <span>Send Bundle</span>
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* 3. Pre-Recorded Voice Notes Quick-Share */}
-          <div className="p-3 bg-gray-50/80 border border-gray-200 rounded-2xl space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
-                <Mic className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Pre-Recorded Voice Notes (Malayalam Overview)</span>
-              </span>
-              <span className="text-[10px] text-gray-400">Renders as genuine WhatsApp voice note (PTT)</span>
-            </div>
-
-            <div className="flex items-center justify-between p-2 bg-white rounded-xl border border-gray-200 flex-wrap gap-2 text-xs">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => toggleAudio("https://actions.google.com/sounds/v1/speech/greeting.ogg")}
-                  className="p-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-colors"
-                >
-                  {playingAudio === "https://actions.google.com/sounds/v1/speech/greeting.ogg" ? (
-                    <Pause className="w-3.5 h-3.5" />
-                  ) : (
-                    <Play className="w-3.5 h-3.5" />
-                  )}
-                </button>
-                <div>
-                  <span className="font-bold text-gray-800 block">Malayalam Sadr Usthad & Committee Intro</span>
-                  <span className="text-[10px] text-gray-500">Audio overview of attendance, fee counter & exam features</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={sending || !targetPhone}
-                onClick={() =>
-                  handleSendVoiceNote(
-                    "https://actions.google.com/sounds/v1/speech/greeting.ogg",
-                    "Malayalam Madrasa Software Overview"
-                  )
-                }
-                className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-colors shadow-2xs flex items-center gap-1"
-              >
-                <Send className="w-3 h-3" />
-                <span>Send Voice Note</span>
-              </button>
-            </div>
-          </div>
 
           {/* 4. Live WhatsApp Message Thread for this Lead */}
           <div className="border border-gray-200 rounded-2xl overflow-hidden shadow-2xs">
             <div className="p-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between text-xs flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <span className="font-bold text-gray-700">Live WhatsApp Conversation</span>
+                <span className="font-bold text-gray-700">WhatsApp Conversation</span>
                 <span className="text-gray-400 font-medium">
-                  {targetPhone ? `Connected to +${targetPhone}` : "No contact phone configured"}
+                  {targetPhone ? `CRM contact: +${targetPhone}` : "No contact phone configured"}
                 </span>
               </div>
 
@@ -858,7 +843,20 @@ export function LeadWhatsAppHub({
               )}
             </div>
 
-            <div className="p-3.5 max-h-80 overflow-y-auto space-y-3 bg-slate-50/50">
+            <div
+              ref={messagesScrollRef}
+              onScroll={(event) => {
+                if (event.currentTarget.scrollTop < 80) void loadOlderMessages();
+              }}
+              className="p-3.5 max-h-80 overflow-y-auto space-y-3 bg-[#efeae2]"
+            >
+              {loadingOlderMessages && <p className="text-center text-[11px] text-gray-500">Loading earlier messages…</p>}
+              {messagesLoadError && (
+                <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                  <span>Couldn’t load messages. Check your connection and try again.</span>
+                  <button type="button" onClick={() => void loadMessages()} className="font-bold underline">Retry</button>
+                </div>
+              )}
               {loading ? (
                 <div className="py-12 text-center text-gray-400 space-y-2">
                   <RefreshCw className="w-5 h-5 animate-spin mx-auto text-emerald-600" />
@@ -910,8 +908,8 @@ export function LeadWhatsAppHub({
                       <div
                         className={`max-w-[85%] rounded-2xl p-2.5 shadow-2xs space-y-1.5 ${
                           isOutbound
-                            ? "bg-emerald-600 text-white rounded-br-xs"
-                            : "bg-white text-gray-900 border border-gray-200/80 rounded-bl-xs"
+                            ? "bg-[#d9fdd3] text-[#111b21] rounded-br-xs"
+                            : "bg-white text-[#111b21] border border-black/5 rounded-bl-xs"
                         }`}
                       >
                         {!isOutbound && msg.senderName && (
@@ -920,22 +918,38 @@ export function LeadWhatsAppHub({
                           </p>
                         )}
 
+                        {msg.quotedMessage && (
+                          <div className="border-l-[3px] border-emerald-500 bg-black/5 rounded-md px-2 py-1 mb-1">
+                            <p className="text-[10px] font-bold opacity-80">{msg.quotedMessage.direction === "OUTBOUND" ? "You" : msg.senderName || "Contact"}</p>
+                            <p className="text-[11px] line-clamp-2 opacity-90">{msg.quotedMessage.content || msg.quotedMessage.caption || `[${msg.quotedMessage.messageType}]`}</p>
+                          </div>
+                        )}
+
                         {/* Media Rendering */}
-                        {isAudio ? (
+                        {msg.deletedAt ? <p className="text-xs italic text-gray-500">You deleted this message</p> : isAudio ? (
                           <div className={`p-2 rounded-xl space-y-1 ${isOutbound ? "bg-black/15 text-white" : "bg-emerald-50 text-emerald-950 border border-emerald-100"}`}>
                             <div className="flex items-center gap-1.5 text-xs font-semibold">
                               <Mic className="w-3.5 h-3.5 text-emerald-400" />
-                              <span>WhatsApp Voice Note</span>
+                              <span>{msg.audioMode === "file" ? "Audio file" : "WhatsApp voice note"}</span>
                             </div>
                             {msg.mediaUrl ? (
-                              <audio
-                                controls
+                            <>
+                              <WhatsAppVoiceNote
                                 src={getWhatsAppMediaUrl(msg.mediaUrl)}
-                                preload="none"
-                                className="w-full h-8 mt-1 max-w-[240px]"
+                                outbound={isOutbound}
+                                label={msg.audioMode === "file" ? "Audio file" : "Voice message"}
+                                onPlay={() => requestPlayedReceipt(msg)}
+                                className="py-1"
                               />
+                              <a href={getWhatsAppMediaDownloadUrl(msg.mediaUrl)} className="inline-flex items-center gap-1 text-[11px] font-bold underline opacity-90">
+                                <Download className="w-3 h-3" /> Download voice note
+                              </a>
+                            </>
                             ) : (
-                              <p className="text-[11px] italic opacity-80">{msg.caption || "[Voice Note]"}</p>
+                              <div className="space-y-1">
+                                <p className="text-[11px] italic opacity-80">{msg.caption || "Voice note"}</p>
+                                <p className="text-[11px] opacity-80">This attachment isn’t available in CRM yet. Try syncing chat history to restore it.</p>
+                              </div>
                             )}
                           </div>
                         ) : isImage ? (
@@ -948,6 +962,12 @@ export function LeadWhatsAppHub({
                                 onClick={() => window.open(getWhatsAppMediaUrl(msg.mediaUrl), "_blank")}
                               />
                             )}
+                          {msg.mediaUrl && (
+                            <a href={getWhatsAppMediaDownloadUrl(msg.mediaUrl)} className="inline-flex items-center gap-1 text-[11px] font-bold underline opacity-90">
+                              <Download className="w-3 h-3" /> Download image
+                            </a>
+                          )}
+                          {!msg.mediaUrl && <p className="text-[11px] opacity-80">This attachment isn’t available in CRM yet. Try syncing chat history to restore it.</p>}
                             {msg.caption && <p className="text-xs whitespace-pre-wrap">{msg.caption}</p>}
                           </div>
                         ) : isVideo ? (
@@ -956,31 +976,39 @@ export function LeadWhatsAppHub({
                               <video
                                 src={getWhatsAppMediaUrl(msg.mediaUrl)}
                                 controls
+                                preload="metadata"
+                                playsInline
+                                poster={msg.videoThumbnailUrl ? getWhatsAppMediaUrl(msg.videoThumbnailUrl) : undefined}
                                 className="max-h-56 rounded-xl w-full"
                               />
                             )}
+                          {msg.mediaUrl && (
+                            <a href={getWhatsAppMediaDownloadUrl(msg.mediaUrl)} className="inline-flex items-center gap-1 text-[11px] font-bold underline opacity-90">
+                              <Download className="w-3 h-3" /> Download video
+                            </a>
+                          )}
+                          {!msg.mediaUrl && <p className="text-[11px] opacity-80">This attachment isn’t available in CRM yet. Try syncing chat history to restore it.</p>}
                             {msg.caption && <p className="text-xs whitespace-pre-wrap">{msg.caption}</p>}
                           </div>
                         ) : isDoc ? (
                           <div className={`p-2 rounded-xl space-y-1 text-xs ${isOutbound ? "bg-black/15 text-white" : "bg-gray-50 text-gray-900 border border-gray-200"}`}>
                             <div className="flex items-center gap-2">
                               <Paperclip className="w-4 h-4 shrink-0" />
-                              <span className="font-semibold truncate">{msg.caption || "Document Attachment"}</span>
+                              <span className="font-semibold truncate">{msg.fileName || msg.caption || "Document Attachment"}</span>
                             </div>
                             {msg.mediaUrl && (
                               <a
-                                href={getWhatsAppMediaUrl(msg.mediaUrl)}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                                href={getWhatsAppMediaDownloadUrl(msg.mediaUrl)}
                                 className="inline-flex items-center gap-1 text-[11px] font-bold underline opacity-90 hover:opacity-100"
                               >
                                 <Download className="w-3 h-3" />
                                 <span>Download File</span>
                               </a>
                             )}
+                            {!msg.mediaUrl && <p className="text-[11px] opacity-80">This attachment isn’t available in CRM yet. Try syncing chat history to restore it.</p>}
                           </div>
                         ) : (
-                          <p className="text-xs whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                          <p className={`text-xs whitespace-pre-wrap leading-relaxed ${msg.deletedAt ? "italic text-gray-500" : ""}`}>{msg.deletedAt ? "You deleted this message" : msg.content}</p>
                         )}
 
                         <div
@@ -990,9 +1018,69 @@ export function LeadWhatsAppHub({
                         >
                           <Clock className="w-2.5 h-2.5" />
                           <span>{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                          {isOutbound && <CheckCircle2 className="w-3 h-3 ml-0.5 text-emerald-200" />}
+                          {!isOutbound && msg.status === "PLAYED" && <span className="text-[9px] text-emerald-700">Played</span>}
+                          {isOutbound && (
+                            <span
+                              className={`ml-1 inline-flex items-center gap-1 text-[10px] font-medium ${msg.status === "READ" ? "text-[#027eb5]" : msg.status === "FAILED" ? "text-rose-700" : msg.status === "SENDING" ? "text-emerald-700" : msg.status === "PENDING" || msg.status === "UNKNOWN" ? "text-amber-700" : "text-[#667781]"}`}
+                              title={
+                                msg.status === "FAILED" ? "Not sent" :
+                                msg.status === "UNKNOWN" ? "Delivery is unconfirmed. Check WhatsApp before retrying." :
+                                msg.status === "SENDING" ? "Preparing and sending this WhatsApp item now." :
+                                msg.status === "PENDING" ? "Waiting to send" :
+                                msg.status === "PLAYED" ? "Played" : msg.status === "READ" ? "Read" :
+                                msg.status === "DELIVERED" ? "Delivered" : "Sent"
+                              }
+                              aria-label={`Message ${
+                                msg.status === "FAILED" ? "not sent" :
+                                msg.status === "UNKNOWN" ? "delivery unconfirmed; check WhatsApp before retrying" :
+                                msg.status === "SENDING" ? "sending now" :
+                                msg.status === "PENDING" ? "waiting to send" :
+                                msg.status === "PLAYED" ? "played" : msg.status === "READ" ? "read" :
+                                msg.status === "DELIVERED" ? "delivered" : "sent"
+                              }`}
+                            >
+                              {msg.status === "UNKNOWN" ? <AlertTriangle className="w-3 h-3 text-amber-600" /> :
+                                msg.status === "FAILED" ? <AlertTriangle className="w-3 h-3 text-rose-200" /> :
+                                msg.status === "PENDING" ? <Clock className="w-3 h-3 text-amber-200" /> :
+                                msg.status === "SENDING" ? <RefreshCw className="w-3 h-3 animate-spin text-emerald-700" /> :
+                                msg.status === "DELIVERED" || msg.status === "READ" || msg.status === "PLAYED"
+                                  ? <CheckCheck className={`w-3 h-3 ${msg.status === "READ" || msg.status === "PLAYED" ? "text-[#53bdeb]" : "text-[#667781]"}`} />
+                                  : <Check className="w-3 h-3" />}
+                            <span>{msg.status === "UNKNOWN" ? "Check WhatsApp before retrying" : msg.status === "FAILED" ? "Not sent" : msg.status === "SENDING" ? msg.messageType === "audio" && msg.audioMode !== "file" ? "Recording voice note…" : msg.messageType === "video" ? "Sending video…" : msg.messageType === "image" ? "Sending image…" : msg.messageType === "document" ? "Sending file…" : "Sending…" : msg.status === "PENDING" ? `Queued · ~${new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : msg.status === "PLAYED" ? "Played" : msg.status === "READ" ? "Read" : msg.status === "DELIVERED" ? "Delivered" : "Sent"}</span>
+                            </span>
+                          )}
                         </div>
                       </div>
+
+                      <button
+                        type="button"
+                        disabled={!msg.whatsappMsgId || !msg.userId || !["SENT", "DELIVERED", "READ", "PLAYED"].includes(msg.status)}
+                        onClick={() => {
+                          if (!msg.whatsappMsgId || !msg.userId || !["SENT", "DELIVERED", "READ", "PLAYED"].includes(msg.status)) return;
+                          setReplyTo(msg);
+                          setSelectedSenderId(msg.userId);
+                        }}
+                        className="mt-0.5 px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                        title={!msg.whatsappMsgId || !["SENT", "DELIVERED", "READ", "PLAYED"].includes(msg.status) ? "Reply available after WhatsApp confirms the message" : "Reply to this message"}
+                      >
+                        <Reply className="w-3 h-3" /> Reply
+                      </button>
+
+                      {isOutbound && msg.status === "FAILED" && (msg.retryCount || 0) < 3 && (
+                        <button type="button" onClick={() => void handleRetryFailedMessage(msg.id)} disabled={retryingMessageId !== null} className="mt-0.5 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 hover:text-rose-900 disabled:opacity-50 inline-flex items-center gap-1" aria-label="Retry sending failed message">
+                          <RefreshCw className={`w-3 h-3 ${retryingMessageId === msg.id ? "animate-spin" : ""}`} />
+                          {retryingMessageId === msg.id ? "Queueing…" : `Try again${msg.retryCount ? ` · ${msg.retryCount}/3` : ""}`}
+                        </button>
+                      )}
+                      {isOutbound && msg.status === "FAILED" && (msg.retryCount || 0) >= 3 && <span className="mt-0.5 px-1.5 py-0.5 text-[10px] text-gray-500">Retry limit reached · check WhatsApp</span>}
+                      <details className="relative inline-block text-[10px] text-gray-500"><summary className="mt-0.5 px-1.5 py-0.5 cursor-pointer hover:text-emerald-700">Info</summary><div className="absolute z-20 bottom-full right-0 mb-1 w-56 rounded-lg border border-gray-200 bg-white p-2 text-[11px] text-gray-700 shadow-lg"><strong>{isOutbound ? `Sent by ${msg.user?.name || "CRM user"}` : `From ${msg.senderName || msg.senderPhone}`}</strong><div>{new Date(msg.timestamp).toLocaleString()}</div><div>Status: {msg.status}</div>{msg.whatsappReadReceiptAt && <div>Read: {new Date(msg.whatsappReadReceiptAt).toLocaleString()}</div>}{msg.whatsappPlayedReceiptAt && <div>Played: {new Date(msg.whatsappPlayedReceiptAt).toLocaleString()}</div>}{msg.editedAt && <div>Edited: {new Date(msg.editedAt).toLocaleString()}</div>}</div></details>
+                      <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "DELETE_FOR_ME")} title="Hide this message from your CRM view only; WhatsApp message stays unchanged" className="mt-0.5 px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-rose-700">Delete for me</button>
+                      {isOutbound && msg.userId === currentUser?.id && msg.whatsappMsgId && !msg.deletedAt && new Date(msg.timestamp).getTime() > Date.now() - 15 * 60_000 && msg.messageType === "text" && (
+                        <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "EDIT")} className="mt-0.5 px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-emerald-700">Edit</button>
+                      )}
+                      {isOutbound && msg.userId === currentUser?.id && msg.whatsappMsgId && !msg.deletedAt && new Date(msg.timestamp).getTime() > Date.now() - 48 * 60 * 60_000 && (
+                        <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "DELETE_EVERYONE")} className="mt-0.5 px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-rose-700">Delete for everyone</button>
+                      )}
 
                       {!isOutbound && !msg.aiInsight && (
                         <button
@@ -1002,10 +1090,16 @@ export function LeadWhatsAppHub({
                             setAnalyzingId(msg.id);
                             try {
                               const ins = await analyzeWhatsAppMessageWithAi(token, msg.id);
+                              if (ins.messageId !== msg.id || (ins.leadId && ins.leadId !== lead.id)) {
+                                showFeedbackError(null, "Suggestion could not be matched to this conversation. Please try again.");
+                                return;
+                              }
                               setActiveInsight(ins);
+                              setActiveInsightLeadId(lead.id);
+                              dismissedInsightIdsRef.current.delete(ins.id);
                               loadMessages(true);
                             } catch (e: any) {
-                              alert("AI Analysis failed");
+                              showFeedbackError(null, "Could not analyze this message. Please try again.");
                             } finally {
                               setAnalyzingId(null);
                             }
@@ -1020,6 +1114,16 @@ export function LeadWhatsAppHub({
                           <span>Analyze with AI</span>
                         </button>
                       )}
+                      {activeInsight && activeInsightLeadId === lead.id && activeInsight.messageId === msg.id && msg.leadId === lead.id && (
+                        <WhatsAppAiInsightCard
+                          insight={activeInsight}
+                          sourceText={msg.content || msg.caption || `[${msg.messageType}]`}
+                          onDismiss={() => { dismissedInsightIdsRef.current.add(activeInsight.id); setActiveInsight(null); setActiveInsightLeadId(null); }}
+                          onUseReply={setInputText}
+                          onApproveReply={handleApproveAiReply}
+                          onApplyStatus={handleApplyAiStatus}
+                        />
+                      )}
                     </div>
                   );
                 })
@@ -1031,15 +1135,18 @@ export function LeadWhatsAppHub({
             {showTemplates && (
               <div className="p-2.5 bg-white border-t border-gray-200 max-h-40 overflow-y-auto space-y-1">
                 <div className="flex items-center justify-between text-xs font-bold text-gray-700 pb-1">
-                  <span>Select Reusable Template:</span>
-                  <button onClick={() => setShowTemplates(false)} className="text-gray-400">Close</button>
+                  <span>Message templates</span>
+                  <button type="button" onClick={() => setShowTemplates(false)} className="text-gray-400">Close</button>
                 </div>
-                {templates.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      let body = t.body;
+                {templatesLoading ? <p role="status" className="p-2 text-xs text-gray-500">Loading templates…</p> : templatesError ? <p role="alert" className="p-2 text-xs text-rose-700">Templates couldn't load. <button type="button" onClick={() => void loadTemplates()} className="font-bold underline">Try again</button></p> : templates.length === 0 ? <p className="p-2 text-xs text-gray-500">No templates yet. Add message or media templates from Presets.</p> : templates.map((t) => {
+                  const templateText = t.body || t.items?.flatMap((group) => group.variants).find((variant) => variant.type === "text")?.content || "";
+                  const canQueue = Boolean(t.items?.length || t.mediaUrl || templateText.trim());
+                  return (
+                  <div key={t.id} className="p-2 hover:bg-emerald-50 rounded-lg text-xs space-y-1">
+                    {templateText.trim() ? <button
+                      type="button"
+                      onClick={() => {
+                      let body = templateText;
                       body = body.split("{{leadName}}").join(lead.name);
                       body = body.split("{{district}}").join(lead.district || "");
                       body = body.split("{{contactName}}").join(primaryContact?.name || "Respected Usthad");
@@ -1047,12 +1154,14 @@ export function LeadWhatsAppHub({
                       setInputText(body);
                       setShowTemplates(false);
                     }}
-                    className="w-full text-left p-2 hover:bg-emerald-50 rounded-lg text-xs space-y-0.5 transition-colors"
-                  >
-                    <div className="font-bold text-gray-800">{t.title}</div>
-                    <div className="text-[11px] text-gray-500 truncate">{t.body}</div>
-                  </button>
-                ))}
+                      className="w-full text-left space-y-0.5 transition-colors"
+                    >
+                      <div className="font-bold text-gray-800">{t.title}</div>
+                      <div className="text-[11px] text-gray-500 truncate">{templateText}</div>
+                    </button> : <div className="font-bold text-gray-800">{t.title}</div>}
+                    {canQueue && <button type="button" disabled={sending || !targetPhone} onClick={() => handleQueueSavedTemplate(t)} className="text-[10px] font-bold text-emerald-800 disabled:opacity-40 flex items-center gap-1"><Send className="w-3 h-3" />{t.items?.length ? `Queue sequence · ${t.items.length} messages` : "Send template"}</button>}
+                  </div>
+                );})}
               </div>
             )}
 
@@ -1062,9 +1171,31 @@ export function LeadWhatsAppHub({
                 type="file"
                 ref={fileInputRef}
                 onChange={handleFileChange}
-                accept="image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,audio/*"
+                accept="*/*"
                 className="hidden"
               />
+
+            {remotePresence.length > 0 && (
+              <div className="min-h-4 text-[11px] text-emerald-700 font-medium" role="status" aria-live="polite">
+                {remotePresence.slice(0, 2).map((presence) => (
+                  <span key={presence.actorKey} className="inline-flex items-center gap-1.5 mr-3">
+                    <span className="flex gap-0.5" aria-hidden="true"><i className="w-1 h-1 rounded-full bg-emerald-600 animate-bounce" /><i className="w-1 h-1 rounded-full bg-emerald-600 animate-bounce [animation-delay:120ms]" /><i className="w-1 h-1 rounded-full bg-emerald-600 animate-bounce [animation-delay:240ms]" /></span>
+                    {presence.userName} {presence.state === "recording" ? "is recording a voice note" : "is typing"}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {replyTo && (
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-2" role="status">
+                <Reply className="w-4 h-4 text-emerald-700 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-bold text-emerald-800">Replying to {replyTo.direction === "OUTBOUND" ? replyTo.user?.name || "your message" : replyTo.senderName || "contact"}</p>
+                  <p className="text-[11px] text-gray-700 truncate">{replyTo.content || replyTo.caption || `[${replyTo.messageType}]`}</p>
+                </div>
+                <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply" className="p-1 rounded-md text-gray-500 hover:bg-emerald-100"><X className="w-3.5 h-3.5" /></button>
+              </div>
+            )}
 
               {/* Attachment Preview Bar */}
               {attachedFile && (
@@ -1126,7 +1257,7 @@ export function LeadWhatsAppHub({
                         className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-[11px] font-bold flex items-center gap-1 border border-emerald-200"
                       >
                         <FileText className="w-3.5 h-3.5" />
-                        <span>Presets / Templates</span>
+                        <span>Templates</span>
                       </button>
 
                       <button
@@ -1160,7 +1291,11 @@ export function LeadWhatsAppHub({
                     <textarea
                       rows={2}
                       value={inputText}
-                      onChange={(e) => setInputText(e.target.value)}
+                      onChange={(e) => {
+                        setInputText(e.target.value);
+                        waPresence.notifyTyping(e.target.value.trim().length > 0);
+                      }}
+                      onBlur={waPresence.stopPresence}
                       placeholder={
                         targetPhone
                           ? attachedFile

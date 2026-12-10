@@ -26,6 +26,8 @@ import { useAuthStore } from "@/store/auth";
 
 export default function CrmAiCampaignsPage() {
   const token = useAuthStore((s) => s.accessToken);
+  const role = useAuthStore((s) => s.user?.actorType);
+  const canManageSequences = ["SUPER_ADMIN", "SALES_MANAGER"].includes(role || "");
 
   const [sequences, setSequences] = useState<WhatsAppSequenceItem[]>([]);
   const [districts, setDistricts] = useState<DistrictItem[]>([]);
@@ -73,7 +75,7 @@ export default function CrmAiCampaignsPage() {
                   Bulk Automations & Smart Sequences
                 </h1>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Anti-spam grouped campaigns, human delay simulation & automated drip cadences
+                  Carefully paced campaigns and automated follow-up sequences
                 </p>
               </div>
             </div>
@@ -109,19 +111,19 @@ export default function CrmAiCampaignsPage() {
               <div className="bg-white/10 p-4 rounded-2xl border border-white/10 space-y-1.5">
                 <h4 className="font-bold text-sm text-emerald-200">24-Hour Lead Protection</h4>
                 <p className="text-xs text-emerald-100/80 leading-relaxed">
-                  Leads interacted with by any sales rep within the last 24 hours are automatically bypassed to protect active relationships.
+                  Recent CRM activity and outbound-only contacts stay excluded; recent WhatsApp replies remain eligible. Cold outreach is capped at 25 unique people per rolling 24 hours.
                 </p>
               </div>
               <div className="bg-white/10 p-4 rounded-2xl border border-white/10 space-y-1.5">
                 <h4 className="font-bold text-sm text-emerald-200">Multi-Variant Shuffling</h4>
                 <p className="text-xs text-emerald-100/80 leading-relaxed">
-                  Every message randomly cycles through 3+ distinct text drafts and token injections, eliminating repetitive bulk hash patterns.
+                  Choose saved preset bundles. Each selected bundle goes to every eligible lead; variants inside each bundle are selected per message.
                 </p>
               </div>
               <div className="bg-white/10 p-4 rounded-2xl border border-white/10 space-y-1.5">
-                <h4 className="font-bold text-sm text-emerald-200">Human Delay Simulation</h4>
+                <h4 className="font-bold text-sm text-emerald-200">Paced Delivery</h4>
                 <p className="text-xs text-emerald-100/80 leading-relaxed">
-                  Randomized 25s to 50s delays accompanied by live Baileys typing presence indicators (`composing`) simulate human agents.
+                  Sends are spread across the configured interval to avoid bursts. Pacing does not guarantee delivery or replace WhatsApp policy compliance.
                 </p>
               </div>
             </div>
@@ -167,7 +169,7 @@ export default function CrmAiCampaignsPage() {
                   onClick={() => setShowPresetsModal(true)}
                   className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition-colors shadow-2xs"
                 >
-                  Create First Sequence
+                  {canManageSequences ? "Create First Sequence" : "View Sequences"}
                 </button>
               </div>
             ) : (
@@ -205,7 +207,7 @@ export default function CrmAiCampaignsPage() {
                       onClick={() => setShowPresetsModal(true)}
                       className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl transition-colors"
                     >
-                      Manage Steps
+                      View Steps
                     </button>
                   </div>
                 ))}
@@ -226,6 +228,7 @@ export default function CrmAiCampaignsPage() {
         <WhatsAppPresetsModal
           isOpen={showPresetsModal}
           onClose={() => setShowPresetsModal(false)}
+          initialTab="sequences"
         />
       </div>
     </DashboardLayout>

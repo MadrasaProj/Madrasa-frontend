@@ -31,6 +31,8 @@ export type LeadSortOption =
   | "STUDENTS"
   | "NEWEST"
   | "OLDEST"
+  | "LAST_RESPONSE_ASC"
+  | "LAST_RESPONSE_DESC"
   | "NAME";
 
 // ─── Strictly Core Lead Statuses (Natural Sequence) ────────────────────────

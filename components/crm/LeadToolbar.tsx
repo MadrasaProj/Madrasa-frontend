@@ -27,8 +27,12 @@ import { cn } from "@/lib/utils";
 interface LeadToolbarProps {
   search: string;
   setSearch: (s: string) => void;
-  selectedAssignee: "ME" | "ALL" | "UNASSIGNED";
-  setSelectedAssignee: (a: "ME" | "ALL" | "UNASSIGNED") => void;
+  searchLoading?: boolean;
+  selectedAssignee: string;
+  currentUserId?: string;
+  currentUserName?: string;
+  setSelectedAssignee: (a: string) => void;
+  assigneeOptions: Array<{ id: string; name: string; role?: string }>;
   assigneeCounts: { me: number; all: number; unassigned: number };
   activeStage: string;
   setActiveStage: (s: string) => void;
@@ -64,6 +68,12 @@ interface LeadToolbarProps {
   setDueDateTo: (d: string) => void;
   lastContactedFilter: string;
   setLastContactedFilter: (f: any) => void;
+  whatsappResponseFilter: string;
+  setWhatsappResponseFilter: (f: string) => void;
+  responseDateFrom: string;
+  setResponseDateFrom: (date: string) => void;
+  responseDateTo: string;
+  setResponseDateTo: (date: string) => void;
   leadScoreFilter: string;
   setLeadScoreFilter: (f: string) => void;
   institutionSizeFilter: string;
@@ -73,8 +83,12 @@ interface LeadToolbarProps {
 export const LeadToolbar: React.FC<LeadToolbarProps> = ({
   search,
   setSearch,
+  searchLoading = false,
   selectedAssignee,
+  currentUserId,
+  currentUserName,
   setSelectedAssignee,
+  assigneeOptions,
   assigneeCounts,
   activeStage,
   setActiveStage,
@@ -99,11 +113,29 @@ export const LeadToolbar: React.FC<LeadToolbarProps> = ({
   setDueDateTo,
   lastContactedFilter,
   setLastContactedFilter,
+  whatsappResponseFilter,
+  setWhatsappResponseFilter,
+  responseDateFrom,
+  setResponseDateFrom,
+  responseDateTo,
+  setResponseDateTo,
   leadScoreFilter,
   setLeadScoreFilter,
   institutionSizeFilter,
   setInstitutionSizeFilter,
 }) => {
+  const displayedAssigneeId = selectedAssignee.startsWith("USER:")
+    ? selectedAssignee.slice(5)
+    : "";
+  const displayedAssignee = assigneeOptions.find((user) => user.id === displayedAssigneeId);
+  const assigneeLabel = selectedAssignee === "ME"
+    ? `Assigned to Me${currentUserName ? ` · ${currentUserName}` : ""}`
+    : selectedAssignee === "ALL"
+      ? "All Assignees / Leads"
+      : selectedAssignee === "UNASSIGNED"
+        ? "Unassigned"
+        : `Assigned: ${displayedAssignee?.name ?? "Unknown user"}`;
+
   const isAdvancedFiltered =
     dueDateFilter !== "ALL" ||
     lastContactedFilter !== "ALL" ||
@@ -112,9 +144,9 @@ export const LeadToolbar: React.FC<LeadToolbarProps> = ({
 
   return (
     <div className="bg-white rounded-2xl p-2.5 sm:p-3.5 border border-gray-200/90 shadow-2xs space-y-2">
-      {/* ── Row 1: Scope Segmented Pill (Strict 3-Column Equal Grid, Zero Overflow) & Urgency Chips ── */}
-      <div className="space-y-1.5">
-        <div className="grid grid-cols-3 gap-1 p-1 bg-gray-100/90 rounded-xl border border-gray-200/80 w-full text-xs font-bold select-none">
+      {/* ── Row 1: Lead ownership scope ── */}
+      <div>
+        <div className="grid grid-cols-3 gap-1 p-1 bg-gray-100/90 rounded-xl border border-gray-200/80 w-full min-w-0 text-xs font-bold select-none">
           <button
             type="button"
             onClick={() => setSelectedAssignee("ME")}
@@ -181,24 +213,39 @@ export const LeadToolbar: React.FC<LeadToolbarProps> = ({
             </span>
           </button>
         </div>
-
       </div>
 
       {/* ── Row 2: Search Input & Advanced Filters Toggle ── */}
       <div className="flex items-center gap-1.5 sm:gap-2">
         <div className="relative flex-1 min-w-0">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+          {searchLoading ? (
+            <span
+              role="status"
+              aria-label="Searching leads"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2"
+            >
+              <Search className="w-3.5 h-3.5 text-primary-600 animate-pulse" />
+            </span>
+          ) : (
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+          )}
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search madrasa, place, phone..."
+            aria-label="Search CRM leads"
+            aria-busy={searchLoading}
+            autoComplete="off"
+            maxLength={120}
             className="w-full h-8 pl-7 pr-7 bg-gray-50 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-primary-500 font-medium text-gray-900 placeholder:text-gray-400"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch("")}
+              aria-label="Clear search"
+              title="Clear search"
               className="absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
             >
               <X className="w-3 h-3" />
@@ -225,6 +272,26 @@ export const LeadToolbar: React.FC<LeadToolbarProps> = ({
 
       {/* ── Row 3: Horizontal Filter Chips Strip (Consistent Sizing, Zero Native OS Styling Quirks) ── */}
       <div className="flex items-center gap-1.5 overflow-x-auto sm:overflow-visible no-scrollbar py-0.5 -mx-0.5 px-0.5 select-none">
+        <CrmChipDropdown
+          label={assigneeLabel}
+          value={selectedAssignee}
+          options={[
+            { value: "ME", label: `Assigned to Me${currentUserName ? ` · ${currentUserName}` : ""} (${assigneeCounts.me})` },
+            { value: "ALL", label: `All Assignees / Leads (${assigneeCounts.all})` },
+            { value: "UNASSIGNED", label: `Unassigned (${assigneeCounts.unassigned})` },
+            ...assigneeOptions
+            .filter((u) => !!u.id && !!u.name)
+            .filter((u) => u.id !== currentUserId)
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((u) => ({ value: `USER:${u.id}`, label: `${u.name}${u.role ? ` · ${u.role}` : ""}` })),
+          ]}
+          onChange={setSelectedAssignee}
+          icon={<UserCheck className="w-3 h-3" />}
+          isActive={selectedAssignee !== "ALL"}
+          activeClassName="bg-emerald-50 text-emerald-900 border-emerald-300 font-bold"
+          minWidth="min-w-[220px]"
+        />
+
         {/* Stage Filter Dropdown */}
         <CrmChipDropdown
           label={
@@ -313,6 +380,10 @@ export const LeadToolbar: React.FC<LeadToolbarProps> = ({
               ? "Oldest Contact"
               : sortBy === "LAST_FOLLOWUP_DESC"
               ? "Recent Contact"
+              : sortBy === "LAST_RESPONSE_ASC"
+              ? "Oldest WhatsApp Reply"
+              : sortBy === "LAST_RESPONSE_DESC"
+              ? "Newest WhatsApp Reply"
               : sortBy === "STATUS_CHANGED_DESC"
               ? "Status Newest"
               : sortBy === "SCORE_DESC"
@@ -331,6 +402,8 @@ export const LeadToolbar: React.FC<LeadToolbarProps> = ({
             { value: "FOLLOWUP_DESC", label: "Latest Due" },
             { value: "LAST_FOLLOWUP_ASC", label: "Oldest Contact" },
             { value: "LAST_FOLLOWUP_DESC", label: "Recent Contact" },
+            { value: "LAST_RESPONSE_DESC", label: "Newest WhatsApp Reply" },
+            { value: "LAST_RESPONSE_ASC", label: "Oldest WhatsApp Reply" },
             { value: "STATUS_CHANGED_DESC", label: "Status Newest" },
             { value: "SCORE_DESC", label: "Hot to Cold" },
             { value: "STUDENTS", label: "Size (Highest)" },
@@ -456,6 +529,12 @@ export const LeadToolbar: React.FC<LeadToolbarProps> = ({
                   <option value="STALE_3D">Untouched &gt; 3 Days</option>
                   <option value="RECENT_48H">Contacted within 48 Hours</option>
                 </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1"><History className="w-3.5 h-3.5 text-emerald-600" /> WhatsApp response:</label>
+                <select value={whatsappResponseFilter} onChange={(e) => setWhatsappResponseFilter(e.target.value)} className="w-full min-h-[34px] sm:min-h-[36px] bg-white border border-gray-200 text-xs font-medium py-1.5 px-2.5 rounded-xl text-gray-800"><option value="ALL">Any response</option><option value="REPLIED">Replied</option><option value="NOT_REPLIED">Not replied</option></select>
+                <div className="grid grid-cols-2 gap-1.5"><input aria-label="WhatsApp response from" type="datetime-local" value={responseDateFrom} onChange={(e) => setResponseDateFrom(e.target.value)} className="w-full bg-white border border-gray-200 text-[11px] min-h-[32px] px-1.5 rounded-lg" /><input aria-label="WhatsApp response to" type="datetime-local" value={responseDateTo} onChange={(e) => setResponseDateTo(e.target.value)} className="w-full bg-white border border-gray-200 text-[11px] min-h-[32px] px-1.5 rounded-lg" /></div>
               </div>
 
               {/* Lead Priority Score */}

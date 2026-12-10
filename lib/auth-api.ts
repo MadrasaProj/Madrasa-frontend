@@ -125,6 +125,7 @@ export type AuthSessionPayload = {
   user: {
     sub: string;
     name: string;
+    username?: string;
     role: string;
     actorType?: string;
     clientId?: string;

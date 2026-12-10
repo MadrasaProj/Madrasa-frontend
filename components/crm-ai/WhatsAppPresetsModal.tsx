@@ -11,60 +11,111 @@ import {
   Send,
   Eye,
   Upload,
-  Mic,
-  Paperclip,
+  Pencil,
 } from "lucide-react";
 import {
   WhatsAppTemplateItem,
+  WhatsAppTemplateMessageGroup,
+  WhatsAppTemplateMessageVariant,
   WhatsAppSequenceItem,
   getWhatsAppTemplates,
   createWhatsAppTemplate,
+  updateWhatsAppTemplate,
+  deleteWhatsAppTemplate,
   getWhatsAppSequences,
+  createWhatsAppSequence,
+  updateWhatsAppSequence,
+  deleteWhatsAppSequence,
+  cancelWhatsAppSequenceEnrollment,
+  enrollLeadInSequence,
   previewWhatsAppTemplate,
   uploadWhatsAppMedia,
+  getWhatsAppMediaUrl,
 } from "@/lib/crm-whatsapp-api";
+import { listLeads, type LeadListItem } from "@/lib/crm-api";
 import { useAuthStore } from "@/store/auth";
 
 interface WhatsAppPresetsModalProps {
   isOpen: boolean;
   onClose: () => void;
   leadIdForPreview?: string;
+  initialTab?: "templates" | "sequences";
 }
 
 export function WhatsAppPresetsModal({
   isOpen,
   onClose,
   leadIdForPreview,
+  initialTab = "templates",
 }: WhatsAppPresetsModalProps) {
   const token = useAuthStore((s) => s.accessToken);
+  const currentUser = useAuthStore((s) => s.user);
+  const canManageSequences = ["SUPER_ADMIN", "SALES_MANAGER"].includes(currentUser?.actorType || "");
   const [activeTab, setActiveTab] = useState<"templates" | "sequences">("templates");
   const [templates, setTemplates] = useState<WhatsAppTemplateItem[]>([]);
   const [sequences, setSequences] = useState<WhatsAppSequenceItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // New Template Form
   const [showCreate, setShowCreate] = useState(false);
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [newCategory, setNewCategory] = useState("lead_nurturing");
-  const [newBody, setNewBody] = useState("");
-  const [newMediaUrl, setNewMediaUrl] = useState("");
-  const [newMediaType, setNewMediaType] = useState("text");
+  const [newItems, setNewItems] = useState<WhatsAppTemplateMessageGroup[]>([{ variants: [{ type: "text", content: "" }] }]);
+  const [uploadGroupIndex, setUploadGroupIndex] = useState<number | null>(null);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [creating, setCreating] = useState(false);
+  const [showCreateSequence, setShowCreateSequence] = useState(false);
+  const [editingSequenceId, setEditingSequenceId] = useState<string | null>(null);
+  const [sequenceTitle, setSequenceTitle] = useState("");
+  const [sequenceDescription, setSequenceDescription] = useState("");
+  const [sequenceSteps, setSequenceSteps] = useState<Array<{ templateId: string; customBody: string; delayHours: number }>>([
+    { templateId: "", customBody: "", delayHours: 24 },
+  ]);
+  const [sequenceError, setSequenceError] = useState<string | null>(null);
+  const [creatingSequence, setCreatingSequence] = useState(false);
+  const [leads, setLeads] = useState<LeadListItem[]>([]);
+  const [enrollingSequenceId, setEnrollingSequenceId] = useState<string | null>(null);
+  const [enrollmentLeadId, setEnrollmentLeadId] = useState("");
+  const [enrollmentError, setEnrollmentError] = useState<string | null>(null);
+  const [enrolling, setEnrolling] = useState(false);
 
   const handleMediaSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !token) return;
+    const files = Array.from(e.target.files || []);
+    if (!files.length || !token) return;
     setUploadingMedia(true);
     try {
-      const res = await uploadWhatsAppMedia(token, file);
-      setNewMediaUrl(res.url);
-      setNewMediaType(res.mediaType);
+      const uploaded: WhatsAppTemplateMessageVariant[] = [];
+      for (const file of files) {
+        const res = await uploadWhatsAppMedia(token, file);
+        uploaded.push({ type: res.mediaType as WhatsAppTemplateMessageVariant["type"], mediaUrl: res.url, fileName: res.originalName, caption: "", ...(res.mediaType === "audio" ? { audioMode: "voice" as const } : {}) });
+      }
+      setNewItems((current) => {
+        const next = current.map((group) => ({ variants: [...group.variants] }));
+        const initialGroup = uploadGroupIndex === null ? undefined : next[uploadGroupIndex];
+        const initialType = initialGroup?.variants[0]?.type;
+        const matching = new Map<string, WhatsAppTemplateMessageVariant[]>();
+        for (const variant of uploaded) {
+          const key = (initialType === variant.type || (!initialType && !matching.has("target"))) && uploadGroupIndex !== null
+            ? "target"
+            : variant.type;
+          matching.set(key, [...(matching.get(key) || []), variant]);
+        }
+        for (const [key, variants] of matching) {
+          if (key === "target" && initialGroup) next[uploadGroupIndex!].variants.push(...variants);
+          else if (key === "target") next.push({ variants });
+          else next.push({ variants });
+        }
+        return next;
+      });
     } catch (err: any) {
-      alert("Failed to upload media: " + err.message);
+      setLoadError(err?.message || "Some files couldn't upload. Try again.");
     } finally {
       setUploadingMedia(false);
+      setUploadGroupIndex(null);
+      e.target.value = "";
     }
   };
 
@@ -76,19 +127,36 @@ export function WhatsAppPresetsModal({
     loadData();
   }, [isOpen, token, activeTab]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    setActiveTab(initialTab);
+    setShowCreate(false);
+    setShowCreateSequence(false);
+    setSequenceError(null);
+  }, [isOpen, initialTab]);
+
   const loadData = async () => {
     if (!token) return;
     setLoading(true);
+    setLoadError(null);
     try {
       if (activeTab === "templates") {
         const data = await getWhatsAppTemplates(token);
         setTemplates(data);
       } else {
-        const seqData = await getWhatsAppSequences(token);
+        const [seqData, templateData, leadData] = await Promise.all([
+          getWhatsAppSequences(token),
+          getWhatsAppTemplates(token),
+          listLeads(token),
+        ]);
         setSequences(seqData);
+        setTemplates(templateData);
+        setLeads(leadData);
       }
-    } catch (err) {
-      // Handle error
+    } catch {
+      setLoadError(activeTab === "templates"
+        ? "Templates couldn't load. Check your connection and try again."
+        : "Sequences couldn't load. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -96,26 +164,158 @@ export function WhatsAppPresetsModal({
 
   const handleCreateTemplate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token || !newTitle.trim() || !newBody.trim()) return;
+    if (!token || !newTitle.trim()) return;
+    if (!newItems.length || newItems.some((group) => !group.variants.length || group.variants.some((variant) =>
+      variant.type === "text" ? !variant.content?.trim() : !variant.mediaUrl,
+    ))) {
+      setLoadError("Finish every message first. Add text or upload a file for each media option.");
+      return;
+    }
     setCreating(true);
+    setLoadError(null);
     try {
-      await createWhatsAppTemplate(token, {
+      const body = newItems.flatMap((group) => {
+        const primaryText = group.variants.find((variant) => variant.type === "text" && variant.content?.trim());
+        return primaryText ? [primaryText.content || ""] : [];
+      }).join("\n");
+      const payload = {
         title: newTitle.trim(),
         category: newCategory,
-        body: newBody.trim(),
-        mediaUrl: newMediaUrl.trim() || undefined,
-        mediaType: newMediaType !== "text" ? newMediaType : undefined,
-      });
+        body,
+        items: newItems,
+      };
+      if (editingTemplateId) await updateWhatsAppTemplate(token, editingTemplateId, payload);
+      else await createWhatsAppTemplate(token, payload);
       setNewTitle("");
-      setNewBody("");
-      setNewMediaUrl("");
-      setNewMediaType("text");
+      setNewItems([{ variants: [{ type: "text", content: "" }] }]);
       setShowCreate(false);
-      loadData();
-    } catch (err) {
-      // Error handling
+      setEditingTemplateId(null);
+      await loadData();
+    } catch (err: any) {
+      setLoadError(err?.message || "Template couldn't be saved. Check the details and try again.");
     } finally {
       setCreating(false);
+    }
+  };
+
+  const resetTemplateForm = () => {
+    setEditingTemplateId(null);
+    setNewTitle("");
+    setNewCategory("lead_nurturing");
+    setNewItems([{ variants: [{ type: "text", content: "" }] }]);
+    setShowCreate(false);
+  };
+
+  const editTemplate = (template: WhatsAppTemplateItem) => {
+    setEditingTemplateId(template.id);
+    setNewTitle(template.title);
+    setNewCategory(template.category);
+    setNewItems(template.items?.length ? template.items : [{ variants: [{ type: template.mediaUrl && template.mediaType ? template.mediaType as WhatsAppTemplateMessageVariant["type"] : "text", content: template.body, mediaUrl: template.mediaUrl, audioMode: template.audioMode || "voice" }] }]);
+    setShowCreate(true);
+  };
+
+  const removeTemplate = async (template: WhatsAppTemplateItem) => {
+    if (!token || !window.confirm(`Delete template “${template.title}”?`)) return;
+    try {
+      await deleteWhatsAppTemplate(token, template.id);
+      await loadData();
+    } catch {
+      setLoadError("Template couldn't be deleted. It may be in use by a sequence.");
+    }
+  };
+
+  const handleCreateSequence = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    if (!sequenceTitle.trim() || sequenceSteps.some((step) => !step.templateId)) {
+      setSequenceError("Enter a sequence name and choose a saved template for every step.");
+      return;
+    }
+    setCreatingSequence(true);
+    setSequenceError(null);
+    try {
+      const payload = {
+        title: sequenceTitle.trim(),
+        description: sequenceDescription.trim() || undefined,
+        steps: sequenceSteps.map((step, index) => ({
+          stepOrder: index + 1,
+          delayHours: step.delayHours,
+          templateId: step.templateId || undefined,
+        })),
+      };
+      if (editingSequenceId) await updateWhatsAppSequence(token, editingSequenceId, payload);
+      else await createWhatsAppSequence(token, payload);
+      setSequenceTitle("");
+      setSequenceDescription("");
+      setSequenceSteps([{ templateId: "", customBody: "", delayHours: 24 }]);
+      setShowCreateSequence(false);
+      setEditingSequenceId(null);
+      await loadData();
+    } catch {
+      setSequenceError("Sequence couldn't be saved. Check each step and try again.");
+    } finally {
+      setCreatingSequence(false);
+    }
+  };
+
+  const editSequence = (sequence: WhatsAppSequenceItem) => {
+    setEditingSequenceId(sequence.id);
+    setSequenceTitle(sequence.title);
+    setSequenceDescription(sequence.description || "");
+    setSequenceSteps(sequence.steps.map((step) => ({
+      templateId: step.templateId || "",
+      customBody: step.customBody || "",
+      delayHours: step.delayHours,
+    })));
+    setShowCreateSequence(true);
+    setSequenceError(null);
+  };
+
+  const removeSequence = async (sequence: WhatsAppSequenceItem) => {
+    if (!token || !window.confirm(`Delete sequence “${sequence.title}”?`)) return;
+    try {
+      await deleteWhatsAppSequence(token, sequence.id);
+      await loadData();
+    } catch {
+      setSequenceError("Cancel active enrollments before deleting this sequence.");
+    }
+  };
+
+  const cancelEnrollment = async (enrollmentId: string) => {
+    if (!token || !window.confirm("Cancel scheduled follow-ups for this lead?")) return;
+    try {
+      await cancelWhatsAppSequenceEnrollment(token, enrollmentId);
+      await loadData();
+    } catch {
+      setSequenceError("Enrollment couldn't be cancelled. Refresh and try again.");
+    }
+  };
+
+  const updateSequenceStep = (
+    index: number,
+    update: Partial<{ templateId: string; customBody: string; delayHours: number }>,
+  ) => {
+    setSequenceSteps((steps) => steps.map((step, stepIndex) =>
+      stepIndex === index ? { ...step, ...update } : step,
+    ));
+  };
+
+  const handleEnrollLead = async (sequenceId: string) => {
+    if (!token || !enrollmentLeadId) {
+      setEnrollmentError("Choose a lead to enroll.");
+      return;
+    }
+    setEnrolling(true);
+    setEnrollmentError(null);
+    try {
+      await enrollLeadInSequence(token, { sequenceId, leadId: enrollmentLeadId });
+      setEnrollingSequenceId(null);
+      setEnrollmentLeadId("");
+      await loadData();
+    } catch {
+      setEnrollmentError("Lead couldn't be enrolled. Check whether they are already in this sequence, then try again.");
+    } finally {
+      setEnrolling(false);
     }
   };
 
@@ -130,10 +330,6 @@ export function WhatsAppPresetsModal({
     } catch (err) {
       // Handle error
     }
-  };
-
-  const insertVariable = (variable: string) => {
-    setNewBody((prev) => prev + ` {{${variable}}}`);
   };
 
   if (!isOpen) return null;
@@ -164,7 +360,7 @@ export function WhatsAppPresetsModal({
         <div className="p-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
           <div className="flex gap-2">
             <button
-              onClick={() => { setActiveTab("templates"); setShowCreate(false); }}
+              onClick={() => { setActiveTab("templates"); resetTemplateForm(); }}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 activeTab === "templates"
                   ? "bg-white text-emerald-700 shadow-xs border border-gray-200"
@@ -174,7 +370,7 @@ export function WhatsAppPresetsModal({
               Message Templates
             </button>
             <button
-              onClick={() => { setActiveTab("sequences"); setShowCreate(false); }}
+              onClick={() => { setActiveTab("sequences"); resetTemplateForm(); }}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 activeTab === "sequences"
                   ? "bg-white text-emerald-700 shadow-xs border border-gray-200"
@@ -187,20 +383,27 @@ export function WhatsAppPresetsModal({
 
           {activeTab === "templates" && (
             <button
-              onClick={() => setShowCreate(!showCreate)}
+              onClick={() => showCreate ? resetTemplateForm() : (resetTemplateForm(), setShowCreate(true))}
               className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{showCreate ? "Cancel" : "New Template"}</span>
             </button>
           )}
+          {activeTab === "sequences" && canManageSequences && (
+            <button onClick={() => { if (showCreateSequence) { setShowCreateSequence(false); setEditingSequenceId(null); } else { setEditingSequenceId(null); setShowCreateSequence(true); } setSequenceError(null); }} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5">
+              <Plus className="w-3.5 h-3.5" />{showCreateSequence ? "Cancel" : "New Sequence"}
+            </button>
+          )}
         </div>
 
         {/* Content Body */}
         <div className="p-5 overflow-y-auto space-y-4 flex-1">
+          {loadError && <div role="alert" className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center justify-between"><span>{loadError}</span><button onClick={loadData} className="font-bold underline">Try again</button></div>}
+          {loading && <p role="status" className="text-xs text-gray-500">Loading {activeTab}…</p>}
           {showCreate && (
             <form onSubmit={handleCreateTemplate} className="p-4 bg-emerald-50/50 border border-emerald-200 rounded-2xl space-y-3">
-              <h4 className="font-bold text-xs text-emerald-950 uppercase tracking-wider">Create Reusable Template</h4>
+              <h4 className="font-bold text-xs text-emerald-950 uppercase tracking-wider">{editingTemplateId ? "Edit Reusable Template" : "Create Reusable Template"}</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1">Title</label>
@@ -228,95 +431,67 @@ export function WhatsAppPresetsModal({
                 </div>
               </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-medium text-gray-700">Message Content</label>
-                  <div className="flex items-center gap-1 flex-wrap">
-                    <span className="text-[10px] text-gray-500 font-medium mr-1">Insert Variable:</span>
-                    {["leadName", "contactName", "district", "agentName"].map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        onClick={() => insertVariable(v)}
-                        className="text-[10px] bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold px-1.5 py-0.5 rounded-md"
-                      >
-                        {`{{${v}}}`}
-                      </button>
-                    ))}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div><label className="block text-xs font-medium text-gray-700">Messages sent in order</label><p className="text-[10px] text-gray-500">Add text or media messages. Variants in one group send as one random choice.</p></div>
+                  <input type="file" multiple ref={fileInputRef} onChange={handleMediaSelected} accept="*/*" className="hidden" />
+                  <div className="flex gap-1 shrink-0">
+                    <button type="button" onClick={() => setNewItems((items) => [...items, { variants: [{ type: "text", content: "" }] }])} className="px-2 py-1.5 rounded-lg bg-white border text-[10px] font-bold">+ Text</button>
+                    <button type="button" onClick={() => setNewItems((items) => [...items, { variants: [] }])} className="px-2 py-1.5 rounded-lg bg-white border text-[10px] font-bold">+ Media</button>
                   </div>
                 </div>
-                <textarea
-                  rows={4}
-                  required
-                  placeholder="Assalamu Alaikum {{contactName}}, we are pleased to introduce our software to {{leadName}} in {{district}}..."
-                  value={newBody}
-                  onChange={(e) => setNewBody(e.target.value)}
-                  className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-emerald-500 bg-white leading-relaxed"
-                />
-              </div>
-
-              {/* Optional Preset Media Attachment (Voice Note, Video, PDF) */}
-              <div className="space-y-1.5 pt-1">
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleMediaSelected}
-                  accept="audio/*,application/pdf,image/*,video/*"
-                  className="hidden"
-                />
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-medium text-gray-700">
-                    Optional Preset Media Attachment (Voice Note, PDF, Video)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={uploadingMedia}
-                    className="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1"
-                  >
-                    <Upload className="w-3 h-3" />
-                    <span>{uploadingMedia ? "Uploading..." : "Upload File"}</span>
-                  </button>
-                </div>
-
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={newMediaUrl}
-                    onChange={(e) => setNewMediaUrl(e.target.value)}
-                    placeholder="File URL or upload from disk..."
-                    className="flex-1 text-xs px-3 py-1.5 rounded-xl border border-gray-300 bg-white"
-                  />
-                  <select
-                    value={newMediaType}
-                    onChange={(e) => setNewMediaType(e.target.value)}
-                    className="text-xs px-2 py-1.5 rounded-xl border border-gray-300 bg-white font-medium"
-                  >
-                    <option value="text">Text Only</option>
-                    <option value="audio">Audio Voice Note (PTT)</option>
-                    <option value="document">PDF / Document</option>
-                    <option value="video">Video</option>
-                    <option value="image">Image</option>
-                  </select>
-                </div>
+                {newItems.map((group, groupIndex) => {
+                  const groupType = group.variants[0]?.type;
+                  return <div key={groupIndex} className="p-3 bg-white border border-gray-200 rounded-xl space-y-2">
+                    <div className="flex justify-between items-center"><strong className="text-xs">Message {groupIndex + 1}{group.variants.length > 1 ? ` · ${group.variants.length} variants` : ""}</strong><button type="button" aria-label={`Remove message ${groupIndex + 1}`} onClick={() => setNewItems((items) => items.filter((_, index) => index !== groupIndex))} className="text-rose-700"><Trash2 className="w-4 h-4" /></button></div>
+                    {group.variants.map((variant, variantIndex) => <div key={variantIndex} className="p-2 rounded-lg bg-gray-50 border border-gray-100 space-y-2">
+                      <div className="flex justify-between items-center"><span className="text-[10px] font-semibold text-gray-500">{group.variants.length > 1 ? `Random choice ${variantIndex + 1}` : variant.type === "text" ? "Text message" : `${variant.type} attachment`}</span>{group.variants.length > 1 && <button type="button" aria-label="Remove variant" onClick={() => setNewItems((items) => items.map((item, index) => index === groupIndex ? { variants: item.variants.filter((_, vi) => vi !== variantIndex) } : item))} className="text-rose-700"><X className="w-3.5 h-3.5" /></button>}</div>
+                      {variant.type === "text" ? <><textarea rows={3} required placeholder="Write text or insert lead variables" value={variant.content || ""} onChange={(e) => setNewItems((items) => items.map((item, index) => index === groupIndex ? { variants: item.variants.map((v, vi) => vi === variantIndex ? { ...v, content: e.target.value } : v) } : item))} className="w-full text-xs p-2.5 rounded-lg border bg-white" />
+                        <div className="flex gap-1 flex-wrap">{["leadName", "contactName", "district", "agentName"].map((v) => <button key={v} type="button" onClick={() => setNewItems((items) => items.map((item, index) => index === groupIndex ? { variants: item.variants.map((entry, vi) => vi === variantIndex ? { ...entry, content: `${entry.content || ""} {{${v}}}` } : entry) } : item))} className="text-[10px] bg-emerald-100 px-1.5 py-0.5 rounded">{`{{${v}}}`}</button>)}</div></>
+                        : <>
+                          {variant.mediaUrl ? <a href={getWhatsAppMediaUrl(variant.mediaUrl)} target="_blank" rel="noreferrer" className="block truncate text-xs text-sky-700 underline">{variant.fileName || variant.mediaUrl.split("/").pop()}</a> : <p className="text-[11px] text-amber-700">Choose file to add this media message.</p>}
+                          {["image", "video", "document"].includes(variant.type) && <input type="text" value={variant.caption || ""} onChange={(e) => setNewItems((items) => items.map((item, index) => index === groupIndex ? { variants: item.variants.map((v, vi) => vi === variantIndex ? { ...v, caption: e.target.value } : v) } : item))} placeholder="Optional WhatsApp caption" maxLength={500} className="w-full text-xs p-2 rounded-lg border" />}
+                          {variant.type === "audio" && <select value={variant.audioMode || "voice"} onChange={(e) => setNewItems((items) => items.map((item, index) => index === groupIndex ? { variants: item.variants.map((v, vi) => vi === variantIndex ? { ...v, audioMode: e.target.value as "voice" | "file" } : v) } : item))} className="text-xs px-2 py-1.5 rounded-lg border bg-white"><option value="voice">WhatsApp voice note</option><option value="file">Audio file</option></select>}
+                        </>}
+                    </div>)}
+                    {groupType === "text" && <button type="button" onClick={() => setNewItems((items) => items.map((item, index) => index === groupIndex ? { variants: [...item.variants, { type: "text", content: "" }] } : item))} className="text-[10px] font-bold text-emerald-800">+ Add text variation</button>}
+                    {(groupType && groupType !== "text" || !groupType) && <button type="button" disabled={uploadingMedia} onClick={() => { setUploadGroupIndex(groupIndex); fileInputRef.current?.click(); }} className="text-[10px] font-bold text-emerald-800 flex items-center gap-1 disabled:opacity-50"><Upload className="w-3 h-3" />{uploadingMedia ? "Uploading files…" : group.variants.length ? "Add file variations" : "Upload file(s)"}</button>}
+                  </div>;
+                })}
               </div>
 
               <div className="flex justify-end gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => setShowCreate(false)}
+                  onClick={resetTemplateForm}
                   className="px-3 py-1.5 rounded-xl text-xs font-medium text-gray-600 hover:bg-gray-100"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={creating}
+                  disabled={creating || uploadingMedia || !newItems.length || newItems.some((group) => !group.variants.length)}
                   className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors"
                 >
-                  {creating ? "Saving..." : "Save Template"}
+                  {creating ? "Saving..." : editingTemplateId ? "Update Template" : "Save Template"}
                 </button>
               </div>
+            </form>
+          )}
+
+          {showCreateSequence && activeTab === "sequences" && canManageSequences && (
+            <form onSubmit={handleCreateSequence} className="p-4 bg-emerald-50/50 border border-emerald-200 rounded-2xl space-y-3">
+              <h4 className="font-bold text-xs text-emerald-950 uppercase tracking-wider">{editingSequenceId ? "Edit Follow-up Sequence" : "Create Follow-up Sequence"}</h4>
+              <label className="block text-xs font-medium text-gray-700">Sequence name<input required maxLength={120} value={sequenceTitle} onChange={(e) => setSequenceTitle(e.target.value)} className="mt-1 w-full text-xs p-2.5 rounded-xl border border-gray-300 bg-white" placeholder="e.g. New lead follow-up" /></label>
+              <label className="block text-xs font-medium text-gray-700">Description (optional)<input maxLength={500} value={sequenceDescription} onChange={(e) => setSequenceDescription(e.target.value)} className="mt-1 w-full text-xs p-2.5 rounded-xl border border-gray-300 bg-white" /></label>
+              {sequenceSteps.map((step, index) => <div key={index} className="p-3 bg-white border border-gray-200 rounded-xl space-y-2">
+                <div className="flex items-center justify-between"><strong className="text-xs">Step {index + 1}</strong>{sequenceSteps.length > 1 && <button type="button" aria-label={`Remove step ${index + 1}`} onClick={() => setSequenceSteps((steps) => steps.filter((_, i) => i !== index))} className="text-rose-700"><Trash2 className="w-4 h-4" /></button>}</div>
+                <label className="block text-xs text-gray-700">Send after (hours)<input required type="number" min={1} max={8760} step={1} value={step.delayHours} onChange={(e) => updateSequenceStep(index, { delayHours: Number(e.target.value) })} className="mt-1 w-full p-2 rounded-lg border border-gray-300" /></label>
+                <label className="block text-xs text-gray-700">Saved template<select required value={step.templateId} onChange={(e) => updateSequenceStep(index, { templateId: e.target.value })} className="mt-1 w-full p-2 rounded-lg border border-gray-300 bg-white"><option value="">Choose a saved template</option>{templates.map((template) => <option key={template.id} value={template.id}>{template.title}</option>)}</select></label>
+              </div>)}
+              {sequenceSteps.length < 20 && <button type="button" onClick={() => setSequenceSteps((steps) => [...steps, { templateId: "", customBody: "", delayHours: 24 }])} className="text-xs font-bold text-emerald-800">+ Add step</button>}
+              {sequenceError && <p role="alert" className="text-xs text-rose-700">{sequenceError}</p>}
+              <div className="flex justify-end"><button type="submit" disabled={creatingSequence} className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold disabled:opacity-50">{creatingSequence ? "Saving…" : editingSequenceId ? "Update Sequence" : "Save Sequence"}</button></div>
             </form>
           )}
 
@@ -342,7 +517,7 @@ export function WhatsAppPresetsModal({
 
           {activeTab === "templates" ? (
             <div className="space-y-2.5">
-              {templates.length === 0 ? (
+              {templates.length === 0 && !loading && !loadError ? (
                 <div className="py-10 text-center text-gray-400 text-xs">
                   No templates created yet. Click "New Template" above to add one.
                 </div>
@@ -359,6 +534,9 @@ export function WhatsAppPresetsModal({
                           {tpl.category.replace("_", " ")}
                         </span>
                       </div>
+                      <div className="flex gap-1">
+                      <button type="button" onClick={() => editTemplate(tpl)} className="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold flex items-center gap-1"><Pencil className="w-3 h-3" />Edit</button>
+                      <button type="button" onClick={() => void removeTemplate(tpl)} aria-label={`Delete ${tpl.title}`} className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-xs font-semibold"><Trash2 className="w-3 h-3" /></button>
                       {leadIdForPreview && (
                         <button
                           onClick={() => handlePreview(tpl.id)}
@@ -368,17 +546,24 @@ export function WhatsAppPresetsModal({
                           <span>Preview with Lead</span>
                         </button>
                       )}
+                      </div>
                     </div>
-                    <p className="text-xs text-gray-600 whitespace-pre-wrap leading-relaxed line-clamp-3 bg-gray-50/70 p-2.5 rounded-xl border border-gray-100 font-mono text-[11px]">
-                      {tpl.body}
-                    </p>
+                    <p className="text-[10px] text-gray-500">{tpl.items?.length || 1} ordered message{(tpl.items?.length || 1) === 1 ? "" : "s"} · {tpl.items?.reduce((sum, group) => sum + group.variants.length, 0) || 1} selectable variant{tpl.items?.reduce((sum, group) => sum + group.variants.length, 0) === 1 ? "" : "s"}</p>
+                    <div className="space-y-1.5">
+                      {(tpl.items || [{ variants: [{ type: tpl.mediaUrl && tpl.mediaType ? tpl.mediaType as WhatsAppTemplateMessageVariant["type"] : "text", content: tpl.body, mediaUrl: tpl.mediaUrl, audioMode: tpl.audioMode }] }]).map((group, index) => <div key={index} className="p-2 rounded-lg bg-gray-50 border border-gray-100 space-y-1">
+                        <span className="text-[9px] font-bold uppercase text-gray-500">Message {index + 1}{group.variants.length > 1 ? ` · random ${group.variants.length}` : ""}</span>
+                        {group.variants.map((variant, variantIndex) => <div key={variantIndex} className="text-[10px] text-gray-700">
+                          {variant.type === "text" ? <p className="whitespace-pre-wrap line-clamp-3">{variant.content}</p> : <div className="flex items-center gap-2"><span className="capitalize">{variant.type}{variant.caption ? ` · ${variant.caption}` : ""}</span>{variant.mediaUrl && variant.type === "audio" && <audio controls preload="none" src={getWhatsAppMediaUrl(variant.mediaUrl)} className="h-8 max-w-48" />}{variant.mediaUrl && variant.type === "image" && <img src={getWhatsAppMediaUrl(variant.mediaUrl)} alt={`${tpl.title} attachment`} loading="lazy" className="max-h-20 max-w-28 rounded object-contain" />}{variant.mediaUrl && variant.type !== "audio" && variant.type !== "image" && <a href={getWhatsAppMediaUrl(variant.mediaUrl)} target="_blank" rel="noreferrer" className="text-sky-700 underline">Open file</a>}{variant.audioMode === "file" && <span>Audio file</span>}</div>}
+                        </div>)}
+                      </div>)}
+                    </div>
                   </div>
                 ))
               )}
             </div>
           ) : (
             <div className="space-y-3">
-              {sequences.length === 0 ? (
+              {sequences.length === 0 && !loading && !loadError ? (
                 <div className="py-10 text-center text-gray-400 text-xs">
                   No automated sequences configured yet.
                 </div>
@@ -418,6 +603,26 @@ export function WhatsAppPresetsModal({
                         </div>
                       ))}
                     </div>
+                    {!!seq.enrollments?.length && <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl space-y-1.5">
+                      <p className="text-[11px] font-bold text-amber-900">Active follow-ups ({seq.enrollments.length})</p>
+                      {seq.enrollments.map((enrollment) => <div key={enrollment.id} className="flex items-center justify-between gap-2 text-[11px] text-amber-900"><span className="truncate">{enrollment.lead.name}</span><button type="button" onClick={() => void cancelEnrollment(enrollment.id)} className="shrink-0 underline font-semibold">Cancel follow-ups</button></div>)}
+                    </div>}
+                    <div className="flex justify-end">
+                      {canManageSequences && <div className="flex gap-1 mr-auto"><button type="button" disabled={!!seq.enrollments?.length} title={seq.enrollments?.length ? "Cancel active follow-ups before editing" : "Edit sequence"} onClick={() => editSequence(seq)} className="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold flex items-center gap-1 disabled:opacity-40"><Pencil className="w-3 h-3" />Edit</button><button type="button" disabled={!!seq.enrollments?.length} title={seq.enrollments?.length ? "Cancel active follow-ups before deleting" : "Delete sequence"} aria-label={`Delete ${seq.title}`} onClick={() => void removeSequence(seq)} className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg disabled:opacity-40"><Trash2 className="w-3 h-3" /></button></div>}
+                      <button type="button" onClick={() => { setEnrollingSequenceId(enrollingSequenceId === seq.id ? null : seq.id); setEnrollmentError(null); }} className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-lg">
+                        {enrollingSequenceId === seq.id ? "Cancel enrollment" : "Enroll a lead"}
+                      </button>
+                    </div>
+                    {enrollingSequenceId === seq.id && <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl space-y-2">
+                      <label className="block text-xs font-semibold text-gray-700">Lead
+                        <select value={enrollmentLeadId} onChange={(e) => setEnrollmentLeadId(e.target.value)} className="mt-1 w-full p-2 rounded-lg border border-gray-300 bg-white">
+                          <option value="">Choose a lead</option>
+                          {leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.name} · {lead.status}</option>)}
+                        </select>
+                      </label>
+                      {enrollmentError && <p role="alert" className="text-xs text-rose-700">{enrollmentError}</p>}
+                      <div className="flex justify-end"><button type="button" disabled={enrolling} onClick={() => void handleEnrollLead(seq.id)} className="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-bold disabled:opacity-50">{enrolling ? "Enrolling…" : "Enroll lead"}</button></div>
+                    </div>}
                   </div>
                 ))
               )}

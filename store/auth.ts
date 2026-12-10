@@ -28,6 +28,7 @@ export type { StudentInfo };
 interface User {
   id: string;
   name: string;
+  username?: string;
   role: UserRole;
   actorType: AuthActorType;
   tenantSlug?: string;
@@ -79,6 +80,7 @@ export type AuthSessionPayload = {
   user: {
     sub: string;
     name: string;
+    username?: string;
     role: AuthActorType | string;
     actorType?: AuthActorType | string;
     client?: {
@@ -254,6 +256,7 @@ function buildUser(
   return {
     id: payload.sub,
     name: payload.name,
+    username: payload.username,
     role: routeRoleByActor[actorType],
     actorType,
     tenantSlug: payload.client?.slug ?? payload.client?.subdomain,
