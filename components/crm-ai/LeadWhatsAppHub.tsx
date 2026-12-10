@@ -54,7 +54,7 @@ import {
 import { updateLead, LeadDetail } from "@/lib/crm-api";
 import { useAuthStore } from "@/store/auth";
 import { getCrmAiSocket } from "@/lib/crm-ai-socket";
-import { useRemoteWhatsAppPresence, useWhatsAppPresence } from "./useWhatsAppPresence";
+import { formatContactPresenceLabel, useRemoteWhatsAppPresence, useWhatsAppPresence } from "./useWhatsAppPresence";
 import { friendlyErrorMessage } from "@/lib/fetch";
 import { WhatsAppAiInsightCard } from "./WhatsAppAiInsightCard";
 import { WhatsAppVoiceNote } from "./WhatsAppVoiceNote";
@@ -158,7 +158,7 @@ export function LeadWhatsAppHub({
     if (!stickToBottomRef.current) return;
     stickToBottomRef.current = false;
     const scroll = messagesScrollRef.current;
-    if (scroll) scroll.scrollTo({ top: scroll.scrollHeight, behavior: "smooth" });
+    if (scroll) scroll.scrollTop = scroll.scrollHeight;
   }, [messages]);
 
   useEffect(() => {
@@ -180,30 +180,80 @@ export function LeadWhatsAppHub({
     if (!token || !lead.id || !isExpanded) return;
     void loadMessages();
     const socket = getCrmAiSocket(token);
-    const refreshForLead = (message: { leadId?: string; direction?: string }) => {
+    let queueRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleQueueRefresh = () => {
+      if (queueRefreshTimer) clearTimeout(queueRefreshTimer);
+      queueRefreshTimer = setTimeout(() => {
+        queueRefreshTimer = null;
+        void loadMessages(true);
+      }, 450);
+    };
+    const handleNewMessage = (message: Partial<WhatsAppMessageItem> & { leadId?: string; direction?: string }) => {
       if (message?.leadId !== lead.id) return;
-      void loadMessages(true);
       if (message.direction === "INBOUND") onRefreshLead?.();
+      const needsSignedMedia = Boolean(
+        (message.mediaUrl?.startsWith("/api/v2/crm/whatsapp/media/") && !message.mediaUrl.includes("signature="))
+        || (message.videoThumbnailUrl?.startsWith("/api/v2/crm/whatsapp/media/") && !message.videoThumbnailUrl.includes("signature=")),
+      );
+      if (message.id && message.timestamp && !needsSignedMedia) {
+        const scroll = messagesScrollRef.current;
+        if (scroll && scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 96) {
+          stickToBottomRef.current = true;
+        }
+        setMessages((previous) => {
+          if (previous.some((m) => m.id === message.id)) {
+            return previous.map((m) => (m.id === message.id ? { ...m, ...(message as WhatsAppMessageItem) } : m));
+          }
+          return [...previous, message as WhatsAppMessageItem].sort((a, b) =>
+            new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime() || a.id.localeCompare(b.id),
+          );
+        });
+        return;
+      }
+      scheduleQueueRefresh();
+    };
+    const handleQueueChanged = (event: { leadId?: string }) => {
+      if (event?.leadId && event.leadId !== lead.id) return;
+      scheduleQueueRefresh();
     };
     const refreshStatus = (event: { leadId?: string; messageId?: string; whatsappMsgId?: string; status?: WhatsAppMessageItem["status"]; isRead?: boolean }) => {
       if (event?.leadId && event.leadId !== lead.id) return;
-      let matched = false;
-      if (event?.messageId || event?.whatsappMsgId) {
-        setMessages((current) => current.map((message) => {
-          if (message.id !== event.messageId && (!event.whatsappMsgId || message.whatsappMsgId !== event.whatsappMsgId)) return message;
-          matched = true;
-          return { ...message, ...(event.status ? { status: event.status } : {}), ...(event.isRead != null ? { isRead: event.isRead } : {}) };
-        }));
-      }
-      if (!matched) void loadMessages(true);
+      if (!event?.messageId && !event?.whatsappMsgId) return;
+      setMessages((current) => current.map((message) => {
+        if (message.id !== event.messageId && (!event.whatsappMsgId || message.whatsappMsgId !== event.whatsappMsgId)) return message;
+        return { ...message, ...(event.status ? { status: event.status } : {}), ...(event.isRead != null ? { isRead: event.isRead } : {}) };
+      }));
     };
-    socket.on("whatsapp.message", refreshForLead);
+    const handleMessageUpdated = (event: { leadId?: string; messageId?: string; content?: string; editedAt?: string; deletedAt?: string; status?: WhatsAppMessageItem["status"]; videoThumbnailUrl?: string }) => {
+      if (event?.leadId && event.leadId !== lead.id) return;
+      if (!event?.messageId) return;
+      if (event.videoThumbnailUrl?.startsWith("/api/v2/crm/whatsapp/media/") && !event.videoThumbnailUrl.includes("signature=")) {
+        scheduleQueueRefresh();
+        return;
+      }
+      setMessages((current) => current.map((message) => (
+        message.id === event.messageId
+          ? {
+              ...message,
+              ...(event.content !== undefined ? { content: event.content } : {}),
+              ...(event.editedAt !== undefined ? { editedAt: event.editedAt } : {}),
+              ...(event.deletedAt !== undefined ? { deletedAt: event.deletedAt } : {}),
+              ...(event.status ? { status: event.status } : {}),
+              ...(event.videoThumbnailUrl ? { videoThumbnailUrl: event.videoThumbnailUrl } : {}),
+            }
+          : message
+      )));
+    };
+    socket.on("whatsapp.message", handleNewMessage);
     socket.on("whatsapp.message.status", refreshStatus);
-    socket.on("whatsapp.queue.changed", refreshForLead);
+    socket.on("whatsapp.message.updated", handleMessageUpdated);
+    socket.on("whatsapp.queue.changed", handleQueueChanged);
     return () => {
-      socket.off("whatsapp.message", refreshForLead);
+      if (queueRefreshTimer) clearTimeout(queueRefreshTimer);
+      socket.off("whatsapp.message", handleNewMessage);
       socket.off("whatsapp.message.status", refreshStatus);
-      socket.off("whatsapp.queue.changed", refreshForLead);
+      socket.off("whatsapp.message.updated", handleMessageUpdated);
+      socket.off("whatsapp.queue.changed", handleQueueChanged);
     };
   }, [token, lead.id, isExpanded, onRefreshLead]);
 
@@ -232,16 +282,26 @@ export function LeadWhatsAppHub({
       if (!silent) {
         setHasOlderMessages(Boolean(res.hasMore));
         stickToBottomRef.current = true;
-      } else {
-        const scroll = messagesScrollRef.current;
-        if (scroll && scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 96) {
-          stickToBottomRef.current = true;
-        }
       }
       setOlderCursorId((current) => (!silent || !current ? res.nextCursorId || null : current));
       setMessages((previous) => {
         const merged = new Map(previous.map((message) => [message.id, message]));
-        for (const message of newestPage) merged.set(message.id, message);
+        for (const message of newestPage) {
+          const prev = merged.get(message.id);
+          const sameMedia = prev?.mediaUrl && message.mediaUrl && prev.mediaUrl.split("?")[0] === message.mediaUrl.split("?")[0];
+          const sameThumb = prev?.videoThumbnailUrl && message.videoThumbnailUrl && prev.videoThumbnailUrl.split("?")[0] === message.videoThumbnailUrl.split("?")[0];
+          merged.set(message.id, {
+            ...message,
+            ...(sameMedia ? { mediaUrl: prev!.mediaUrl } : {}),
+            ...(sameThumb ? { videoThumbnailUrl: prev!.videoThumbnailUrl } : {}),
+          });
+        }
+        if (silent && merged.size > previous.length) {
+          const scroll = messagesScrollRef.current;
+          if (scroll && scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 96) {
+            stickToBottomRef.current = true;
+          }
+        }
         return [...merged.values()].sort((a, b) =>
           new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime() || a.id.localeCompare(b.id),
         );
@@ -371,7 +431,7 @@ export function LeadWhatsAppHub({
         action,
       });
     } else {
-      action();
+      action(confirmDuplicate);
     }
   };
 
@@ -438,7 +498,6 @@ export function LeadWhatsAppHub({
 
   const stopAndSendRecording = async () => {
     if (!mediaRecorderRef.current || !token) return;
-    waPresence.stopPresence();
     const recorder = mediaRecorderRef.current;
 
     recorder.onstop = () => {
@@ -452,13 +511,13 @@ export function LeadWhatsAppHub({
       const mimeType = recorder.mimeType || "audio/ogg";
       const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
       if (audioBlob.size < 500) {
+        waPresence.stopPresence();
         showFeedbackError(null, "Record a little longer before sending.");
         return;
       }
 
       executeWithDuplicateCheck("Voice Note", "Voice Note", async (confirmDuplicate) => {
         setSending(true);
-        waPresence.stopPresence();
         try {
           const ext = mimeType.includes("webm") ? "webm" : "ogg";
           const uploaded = await uploadWhatsAppMedia(token, audioBlob, `voice-${Date.now()}.${ext}`);
@@ -480,6 +539,7 @@ export function LeadWhatsAppHub({
         } catch (err: any) {
           showFeedbackError(err, "Failed to send voice note");
         } finally {
+          waPresence.stopPresence();
           setSending(false);
           setRecordingSeconds(0);
           audioChunksRef.current = [];
@@ -755,10 +815,21 @@ export function LeadWhatsAppHub({
                 {messages.length} Messages
               </span>
             </div>
-            <p className="text-[11px] text-emerald-100 flex items-center gap-1.5 mt-0.5">
-              <span>Primary Sender: <strong>{assignedAgentName}</strong></span>
-              {targetPhone && <span>• Target: <strong>+{targetPhone}</strong></span>}
-            </p>
+            {(() => {
+              const presenceLabel = formatContactPresenceLabel(remotePresence);
+              return (
+                <p className="text-[11px] text-emerald-100 flex items-center gap-1.5 mt-0.5">
+                  {presenceLabel ? (
+                    <span className={presenceLabel.active ? "text-emerald-300 font-semibold" : "text-emerald-100/80"}>{presenceLabel.text}</span>
+                  ) : (
+                    <>
+                      <span>Primary Sender: <strong>{assignedAgentName}</strong></span>
+                      {targetPhone && <span>• Target: <strong>+{targetPhone}</strong></span>}
+                    </>
+                  )}
+                </p>
+              );
+            })()}
           </div>
         </div>
 
@@ -886,16 +957,27 @@ export function LeadWhatsAppHub({
                   )}
                 </div>
               ) : (
-                messages.map((msg) => {
+                messages.map((msg, index) => {
                   const isOutbound = msg.direction === "OUTBOUND";
                   const isAudio = msg.messageType === "audio" || (msg.mediaUrl && /\.(ogg|mp3|wav|m4a|aac)($|\?)/i.test(msg.mediaUrl));
                   const isImage = msg.messageType === "image" || (msg.mediaUrl && /\.(jpg|jpeg|png|webp|gif)($|\?)/i.test(msg.mediaUrl));
                   const isVideo = msg.messageType === "video" || (msg.mediaUrl && /\.(mp4|mov|webm)($|\?)/i.test(msg.mediaUrl));
                   const isDoc = msg.messageType === "document" || (!isAudio && !isImage && !isVideo && !!msg.mediaUrl);
+                  const msgDay = new Date(msg.timestamp).toDateString();
+                  const prevDay = index > 0 ? new Date(messages[index - 1].timestamp).toDateString() : null;
+                  const showDayDivider = msgDay !== prevDay;
+                  const todayStr = new Date().toDateString();
+                  const yesterdayStr = new Date(Date.now() - 86_400_000).toDateString();
+                  const dayLabel = msgDay === todayStr ? "Today" : msgDay === yesterdayStr ? "Yesterday" : new Date(msg.timestamp).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
 
                   return (
+                    <div key={msg.id} className="space-y-2">
+                      {showDayDivider && (
+                        <div className="flex justify-center py-1">
+                          <span className="rounded-lg bg-white/90 px-3 py-1 text-[11px] font-medium text-[#54656f] shadow-2xs">{dayLabel}</span>
+                        </div>
+                      )}
                     <div
-                      key={msg.id}
                       className={`flex flex-col ${isOutbound ? "items-end" : "items-start"}`}
                     >
                       {isOutbound && (
@@ -927,7 +1009,7 @@ export function LeadWhatsAppHub({
 
                         {/* Media Rendering */}
                         {msg.deletedAt ? <p className="text-xs italic text-gray-500">You deleted this message</p> : isAudio ? (
-                          <div className={`p-2 rounded-xl space-y-1 ${isOutbound ? "bg-black/15 text-white" : "bg-emerald-50 text-emerald-950 border border-emerald-100"}`}>
+                          <div className={`p-2 rounded-xl space-y-1 ${isOutbound ? "bg-black/5 text-[#111b21]" : "bg-emerald-50 text-emerald-950 border border-emerald-100"}`}>
                             <div className="flex items-center gap-1.5 text-xs font-semibold">
                               <Mic className="w-3.5 h-3.5 text-emerald-400" />
                               <span>{msg.audioMode === "file" ? "Audio file" : "WhatsApp voice note"}</span>
@@ -938,6 +1020,7 @@ export function LeadWhatsAppHub({
                                 src={getWhatsAppMediaUrl(msg.mediaUrl)}
                                 outbound={isOutbound}
                                 label={msg.audioMode === "file" ? "Audio file" : "Voice message"}
+                                durationSeconds={msg.mediaDurationSeconds}
                                 onPlay={() => requestPlayedReceipt(msg)}
                                 className="py-1"
                               />
@@ -991,7 +1074,7 @@ export function LeadWhatsAppHub({
                             {msg.caption && <p className="text-xs whitespace-pre-wrap">{msg.caption}</p>}
                           </div>
                         ) : isDoc ? (
-                          <div className={`p-2 rounded-xl space-y-1 text-xs ${isOutbound ? "bg-black/15 text-white" : "bg-gray-50 text-gray-900 border border-gray-200"}`}>
+                          <div className={`p-2 rounded-xl space-y-1 text-xs ${isOutbound ? "bg-black/5 text-[#111b21]" : "bg-gray-50 text-gray-900 border border-gray-200"}`}>
                             <div className="flex items-center gap-2">
                               <Paperclip className="w-4 h-4 shrink-0" />
                               <span className="font-semibold truncate">{msg.fileName || msg.caption || "Document Attachment"}</span>
@@ -1011,17 +1094,11 @@ export function LeadWhatsAppHub({
                           <p className={`text-xs whitespace-pre-wrap leading-relaxed ${msg.deletedAt ? "italic text-gray-500" : ""}`}>{msg.deletedAt ? "You deleted this message" : msg.content}</p>
                         )}
 
-                        <div
-                          className={`flex items-center justify-end gap-1 text-[10px] pt-0.5 ${
-                            isOutbound ? "text-emerald-100" : "text-gray-400"
-                          }`}
-                        >
-                          <Clock className="w-2.5 h-2.5" />
+                        <div className="flex items-center justify-end gap-1 text-[10px] pt-0.5 text-[#667781]">
                           <span>{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                          {!isOutbound && msg.status === "PLAYED" && <span className="text-[9px] text-emerald-700">Played</span>}
                           {isOutbound && (
                             <span
-                              className={`ml-1 inline-flex items-center gap-1 text-[10px] font-medium ${msg.status === "READ" ? "text-[#027eb5]" : msg.status === "FAILED" ? "text-rose-700" : msg.status === "SENDING" ? "text-emerald-700" : msg.status === "PENDING" || msg.status === "UNKNOWN" ? "text-amber-700" : "text-[#667781]"}`}
+                              className={`ml-0.5 inline-flex items-center gap-1 text-[10px] font-medium ${msg.status === "READ" || msg.status === "PLAYED" ? "text-[#53bdeb]" : msg.status === "FAILED" ? "text-rose-700" : msg.status === "SENDING" ? "text-emerald-700" : msg.status === "PENDING" || msg.status === "UNKNOWN" ? "text-amber-700" : "text-[#667781]"}`}
                               title={
                                 msg.status === "FAILED" ? "Not sent" :
                                 msg.status === "UNKNOWN" ? "Delivery is unconfirmed. Check WhatsApp before retrying." :
@@ -1040,47 +1117,66 @@ export function LeadWhatsAppHub({
                               }`}
                             >
                               {msg.status === "UNKNOWN" ? <AlertTriangle className="w-3 h-3 text-amber-600" /> :
-                                msg.status === "FAILED" ? <AlertTriangle className="w-3 h-3 text-rose-200" /> :
-                                msg.status === "PENDING" ? <Clock className="w-3 h-3 text-amber-200" /> :
+                                msg.status === "FAILED" ? <AlertTriangle className="w-3 h-3 text-rose-600" /> :
+                                msg.status === "PENDING" ? <Clock className="w-3 h-3 text-amber-600" /> :
                                 msg.status === "SENDING" ? <RefreshCw className="w-3 h-3 animate-spin text-emerald-700" /> :
                                 msg.status === "DELIVERED" || msg.status === "READ" || msg.status === "PLAYED"
-                                  ? <CheckCheck className={`w-3 h-3 ${msg.status === "READ" || msg.status === "PLAYED" ? "text-[#53bdeb]" : "text-[#667781]"}`} />
-                                  : <Check className="w-3 h-3" />}
-                            <span>{msg.status === "UNKNOWN" ? "Check WhatsApp before retrying" : msg.status === "FAILED" ? "Not sent" : msg.status === "SENDING" ? msg.messageType === "audio" && msg.audioMode !== "file" ? "Recording voice note…" : msg.messageType === "video" ? "Sending video…" : msg.messageType === "image" ? "Sending image…" : msg.messageType === "document" ? "Sending file…" : "Sending…" : msg.status === "PENDING" ? `Queued · ~${new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : msg.status === "PLAYED" ? "Played" : msg.status === "READ" ? "Read" : msg.status === "DELIVERED" ? "Delivered" : "Sent"}</span>
+                                  ? <CheckCheck className={`w-3.5 h-3.5 ${msg.status === "READ" || msg.status === "PLAYED" ? "text-[#53bdeb]" : "text-[#667781]"}`} />
+                                  : <Check className="w-3.5 h-3.5 text-[#667781]" />}
+                              {["UNKNOWN", "FAILED", "SENDING", "PENDING"].includes(msg.status) && (
+                                <span>{msg.status === "UNKNOWN" ? "Check WhatsApp" : msg.status === "FAILED" ? "Not sent" : msg.status === "SENDING" ? (msg.messageType === "audio" && msg.audioMode !== "file" ? "Recording…" : "Sending…") : `Queued · ${new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}</span>
+                              )}
                             </span>
                           )}
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={!msg.whatsappMsgId || !msg.userId || !["SENT", "DELIVERED", "READ", "PLAYED"].includes(msg.status)}
-                        onClick={() => {
-                          if (!msg.whatsappMsgId || !msg.userId || !["SENT", "DELIVERED", "READ", "PLAYED"].includes(msg.status)) return;
-                          setReplyTo(msg);
-                          setSelectedSenderId(msg.userId);
-                        }}
-                        className="mt-0.5 px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1"
-                        title={!msg.whatsappMsgId || !["SENT", "DELIVERED", "READ", "PLAYED"].includes(msg.status) ? "Reply available after WhatsApp confirms the message" : "Reply to this message"}
-                      >
-                        <Reply className="w-3 h-3" /> Reply
-                      </button>
-
-                      {isOutbound && msg.status === "FAILED" && (msg.retryCount || 0) < 3 && (
-                        <button type="button" onClick={() => void handleRetryFailedMessage(msg.id)} disabled={retryingMessageId !== null} className="mt-0.5 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 hover:text-rose-900 disabled:opacity-50 inline-flex items-center gap-1" aria-label="Retry sending failed message">
-                          <RefreshCw className={`w-3 h-3 ${retryingMessageId === msg.id ? "animate-spin" : ""}`} />
-                          {retryingMessageId === msg.id ? "Queueing…" : `Try again${msg.retryCount ? ` · ${msg.retryCount}/3` : ""}`}
+                      <div className="mt-0.5 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={!msg.whatsappMsgId || !msg.userId || !["SENT", "DELIVERED", "READ", "PLAYED"].includes(msg.status)}
+                          onClick={() => {
+                            if (!msg.whatsappMsgId || !msg.userId || !["SENT", "DELIVERED", "READ", "PLAYED"].includes(msg.status)) return;
+                            setReplyTo(msg);
+                            setSelectedSenderId(msg.userId);
+                          }}
+                          className="px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                          title={!msg.whatsappMsgId || !["SENT", "DELIVERED", "READ", "PLAYED"].includes(msg.status) ? "Reply available after WhatsApp confirms the message" : "Reply to this message"}
+                        >
+                          <Reply className="w-3 h-3" /> Reply
                         </button>
-                      )}
-                      {isOutbound && msg.status === "FAILED" && (msg.retryCount || 0) >= 3 && <span className="mt-0.5 px-1.5 py-0.5 text-[10px] text-gray-500">Retry limit reached · check WhatsApp</span>}
-                      <details className="relative inline-block text-[10px] text-gray-500"><summary className="mt-0.5 px-1.5 py-0.5 cursor-pointer hover:text-emerald-700">Info</summary><div className="absolute z-20 bottom-full right-0 mb-1 w-56 rounded-lg border border-gray-200 bg-white p-2 text-[11px] text-gray-700 shadow-lg"><strong>{isOutbound ? `Sent by ${msg.user?.name || "CRM user"}` : `From ${msg.senderName || msg.senderPhone}`}</strong><div>{new Date(msg.timestamp).toLocaleString()}</div><div>Status: {msg.status}</div>{msg.whatsappReadReceiptAt && <div>Read: {new Date(msg.whatsappReadReceiptAt).toLocaleString()}</div>}{msg.whatsappPlayedReceiptAt && <div>Played: {new Date(msg.whatsappPlayedReceiptAt).toLocaleString()}</div>}{msg.editedAt && <div>Edited: {new Date(msg.editedAt).toLocaleString()}</div>}</div></details>
-                      <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "DELETE_FOR_ME")} title="Hide this message from your CRM view only; WhatsApp message stays unchanged" className="mt-0.5 px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-rose-700">Delete for me</button>
-                      {isOutbound && msg.userId === currentUser?.id && msg.whatsappMsgId && !msg.deletedAt && new Date(msg.timestamp).getTime() > Date.now() - 15 * 60_000 && msg.messageType === "text" && (
-                        <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "EDIT")} className="mt-0.5 px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-emerald-700">Edit</button>
-                      )}
-                      {isOutbound && msg.userId === currentUser?.id && msg.whatsappMsgId && !msg.deletedAt && new Date(msg.timestamp).getTime() > Date.now() - 48 * 60 * 60_000 && (
-                        <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "DELETE_EVERYONE")} className="mt-0.5 px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-rose-700">Delete for everyone</button>
-                      )}
+
+                        {isOutbound && msg.status === "FAILED" && (msg.retryCount || 0) < 3 && (
+                          <button type="button" onClick={() => void handleRetryFailedMessage(msg.id)} disabled={retryingMessageId !== null} className="px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 hover:text-rose-900 disabled:opacity-50 inline-flex items-center gap-1" aria-label="Retry sending failed message">
+                            <RefreshCw className={`w-3 h-3 ${retryingMessageId === msg.id ? "animate-spin" : ""}`} />
+                            {retryingMessageId === msg.id ? "Queueing…" : `Try again${msg.retryCount ? ` · ${msg.retryCount}/3` : ""}`}
+                          </button>
+                        )}
+                        {isOutbound && msg.status === "FAILED" && (msg.retryCount || 0) >= 3 && <span className="px-1.5 py-0.5 text-[10px] text-gray-500">Retry limit reached · check WhatsApp</span>}
+                        <details className="relative inline-block text-[10px] text-gray-500">
+                          <summary className="px-1.5 py-0.5 cursor-pointer hover:text-emerald-700 list-none select-none">•••</summary>
+                          <div className={`absolute z-20 bottom-full ${isOutbound ? "right-0" : "left-0"} mb-1 w-56 rounded-lg border border-gray-200 bg-white p-2 text-[11px] text-gray-700 shadow-lg space-y-1.5`}>
+                            <div>
+                              <strong>{isOutbound ? `Sent by ${msg.user?.name || "CRM user"}` : `From ${msg.senderName || msg.senderPhone}`}</strong>
+                              <div className="text-gray-500">{new Date(msg.timestamp).toLocaleString()}</div>
+                              <div>Status: {msg.status}</div>
+                              {msg.whatsappReadReceiptAt && <div>Read: {new Date(msg.whatsappReadReceiptAt).toLocaleString()}</div>}
+                              {msg.whatsappPlayedReceiptAt && <div>Played: {new Date(msg.whatsappPlayedReceiptAt).toLocaleString()}</div>}
+                              {msg.editedAt && <div>Edited: {new Date(msg.editedAt).toLocaleString()}</div>}
+                            </div>
+                            <div className="border-t border-gray-100 pt-1 flex flex-col items-start gap-1">
+                              {isOutbound && msg.userId === currentUser?.id && msg.whatsappMsgId && !msg.deletedAt && new Date(msg.timestamp).getTime() > Date.now() - 15 * 60_000 && msg.messageType === "text" && (
+                                <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "EDIT")} className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-gray-700 hover:text-emerald-700">Edit</button>
+                              )}
+                              <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "DELETE_FOR_ME")} title="Hide this message from your CRM view only; WhatsApp message stays unchanged" className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-gray-700 hover:text-rose-700">Delete for me</button>
+                              {isOutbound && msg.userId === currentUser?.id && msg.whatsappMsgId && !msg.deletedAt && new Date(msg.timestamp).getTime() > Date.now() - 48 * 60 * 60_000 && (
+                                <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "DELETE_EVERYONE")} className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-rose-700">Delete for everyone</button>
+                              )}
+                            </div>
+                          </div>
+                        </details>
+                      </div>
+                    </div>
 
                       {!isOutbound && !msg.aiInsight && (
                         <button
@@ -1141,26 +1237,49 @@ export function LeadWhatsAppHub({
                 {templatesLoading ? <p role="status" className="p-2 text-xs text-gray-500">Loading templates…</p> : templatesError ? <p role="alert" className="p-2 text-xs text-rose-700">Templates couldn't load. <button type="button" onClick={() => void loadTemplates()} className="font-bold underline">Try again</button></p> : templates.length === 0 ? <p className="p-2 text-xs text-gray-500">No templates yet. Add message or media templates from Presets.</p> : templates.map((t) => {
                   const templateText = t.body || t.items?.flatMap((group) => group.variants).find((variant) => variant.type === "text")?.content || "";
                   const canQueue = Boolean(t.items?.length || t.mediaUrl || templateText.trim());
+                  const count = t.items?.length || (canQueue ? 1 : 0);
                   return (
-                  <div key={t.id} className="p-2 hover:bg-emerald-50 rounded-lg text-xs space-y-1">
-                    {templateText.trim() ? <button
+                  <div key={t.id} className="group flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 hover:bg-emerald-50 hover:border-emerald-200 transition-colors p-2 text-xs">
+                    <button
                       type="button"
-                      onClick={() => {
-                      let body = templateText;
-                      body = body.split("{{leadName}}").join(lead.madrasaName || lead.name);
-                      body = body.split("{{madrasaName}}").join(lead.madrasaName || lead.name);
-                      body = body.split("{{district}}").join(lead.district || "");
-                      body = body.split("{{contactName}}").join(primaryContact?.name || "Respected Usthad");
-                      body = body.split("{{agentName}}").join(currentUser?.name || "Representative");
-                      setInputText(body);
-                      setShowTemplates(false);
-                    }}
-                      className="w-full text-left space-y-0.5 transition-colors"
+                      disabled={sending || !targetPhone || !canQueue}
+                      onClick={() => handleQueueSavedTemplate(t)}
+                      className="flex-1 min-w-0 text-left flex items-center justify-between gap-2 disabled:opacity-40 cursor-pointer"
                     >
-                      <div className="font-bold text-gray-800">{t.title}</div>
-                      <div className="text-[11px] text-gray-500 truncate">{templateText}</div>
-                    </button> : <div className="font-bold text-gray-800">{t.title}</div>}
-                    {canQueue && <button type="button" disabled={sending || !targetPhone} onClick={() => handleQueueSavedTemplate(t)} className="text-[10px] font-bold text-emerald-800 disabled:opacity-40 flex items-center gap-1"><Send className="w-3 h-3" />{t.items?.length ? `Queue sequence · ${t.items.length} messages` : "Send template"}</button>}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-gray-900 truncate">{t.title}</span>
+                          {count > 0 && (
+                            <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                              {count} {count === 1 ? "msg" : "msgs"}
+                            </span>
+                          )}
+                        </div>
+                        {templateText.trim() && <div className="text-[11px] text-gray-500 truncate mt-0.5">{templateText}</div>}
+                      </div>
+                      <span className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white group-hover:bg-emerald-700">
+                        <Send className="w-3 h-3" /> Send
+                      </span>
+                    </button>
+                    {templateText.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          let body = templateText;
+                          body = body.split("{{leadName}}").join(lead.madrasaName || lead.name);
+                          body = body.split("{{madrasaName}}").join(lead.madrasaName || lead.name);
+                          body = body.split("{{district}}").join(lead.district || "");
+                          body = body.split("{{contactName}}").join(primaryContact?.name || "Respected Usthad");
+                          body = body.split("{{agentName}}").join(currentUser?.name || "Representative");
+                          setInputText(body);
+                          setShowTemplates(false);
+                        }}
+                        title="Insert text into composer"
+                        className="shrink-0 rounded-lg border border-gray-200 bg-white px-2 py-1 text-[10px] font-medium text-gray-600 hover:text-emerald-700 hover:border-emerald-300"
+                      >
+                        Edit
+                      </button>
+                    )}
                   </div>
                 );})}
               </div>
@@ -1176,9 +1295,9 @@ export function LeadWhatsAppHub({
                 className="hidden"
               />
 
-            {remotePresence.length > 0 && (
+            {remotePresence.filter((p) => p.state === "composing" || p.state === "recording").length > 0 && (
               <div className="min-h-4 text-[11px] text-emerald-700 font-medium" role="status" aria-live="polite">
-                {remotePresence.slice(0, 2).map((presence) => (
+                {remotePresence.filter((p) => p.state === "composing" || p.state === "recording").slice(0, 2).map((presence) => (
                   <span key={presence.actorKey} className="inline-flex items-center gap-1.5 mr-3">
                     <span className="flex gap-0.5" aria-hidden="true"><i className="w-1 h-1 rounded-full bg-emerald-600 animate-bounce" /><i className="w-1 h-1 rounded-full bg-emerald-600 animate-bounce [animation-delay:120ms]" /><i className="w-1 h-1 rounded-full bg-emerald-600 animate-bounce [animation-delay:240ms]" /></span>
                     {presence.userName} {presence.state === "recording" ? "is recording a voice note" : "is typing"}

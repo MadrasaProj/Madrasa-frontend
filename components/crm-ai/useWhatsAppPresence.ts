@@ -2,13 +2,47 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { subscribeWhatsAppPresence, updateWhatsAppPresence } from "@/lib/crm-whatsapp-api";
 import { getCrmAiSocket } from "@/lib/crm-ai-socket";
 
-type PresenceState = "composing" | "recording" | "paused";
+type OutboundPresenceState = "composing" | "recording" | "paused";
+type PresenceState = OutboundPresenceState | "available" | "unavailable";
 
 export interface RemoteWhatsAppPresence {
   actorKey: string;
   userName: string;
   source: "TEAM" | "CONTACT";
   state: Exclude<PresenceState, "paused">;
+  lastSeenAt?: number;
+}
+
+export function formatWhatsAppLastSeen(timestampMs?: number): string {
+  if (!timestampMs || !Number.isFinite(timestampMs)) return "";
+  const d = new Date(timestampMs);
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const yesterdayStart = todayStart - 86_400_000;
+  const timeStr = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (d.getTime() >= todayStart) return `last seen today at ${timeStr}`;
+  if (d.getTime() >= yesterdayStart) return `last seen yesterday at ${timeStr}`;
+  return `last seen ${d.toLocaleDateString([], { day: "numeric", month: "short" })} at ${timeStr}`;
+}
+
+export function formatContactPresenceLabel(items: RemoteWhatsAppPresence[]): { text: string; active: boolean } | null {
+  const contact = items.find((item) => item.source === "CONTACT");
+  if (contact) {
+    if (contact.state === "recording") return { text: "recording audio...", active: true };
+    if (contact.state === "composing") return { text: "typing...", active: true };
+    if (contact.state === "available") return { text: "online", active: true };
+    if (contact.state === "unavailable") {
+      return { text: formatWhatsAppLastSeen(contact.lastSeenAt) || "offline", active: false };
+    }
+  }
+  const teammate = items.find((item) => item.source === "TEAM");
+  if (teammate) {
+    return {
+      text: `${teammate.userName} is ${teammate.state === "recording" ? "recording audio..." : "typing..."}`,
+      active: true,
+    };
+  }
+  return null;
 }
 
 export function useWhatsAppPresence(
@@ -17,11 +51,11 @@ export function useWhatsAppPresence(
   preferredUserId: string,
   enabled = true,
 ) {
-  const stateRef = useRef<PresenceState>("paused");
+  const stateRef = useRef<OutboundPresenceState>("paused");
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const transition = useCallback((state: PresenceState, heartbeat = false) => {
+  const transition = useCallback((state: OutboundPresenceState, heartbeat = false) => {
     if (!token || !leadId || (stateRef.current === state && !heartbeat)) return;
     stateRef.current = state;
     void updateWhatsAppPresence(token, {
@@ -133,13 +167,18 @@ export function useRemoteWhatsAppPresence(
       userName?: string;
       source?: "TEAM" | "CONTACT";
       state?: PresenceState;
+      lastSeenAt?: number;
       expiresAt?: number;
     }) => {
       if (event.leadId !== leadId) return;
       const source = event.source === "CONTACT" ? "CONTACT" : "TEAM";
       if (source === "TEAM" && event.userId && event.userId === currentUserId) return;
       const actorKey = source === "CONTACT" ? "CONTACT" : event.userId || event.userName || "TEAM";
-      if (event.state !== "composing" && event.state !== "recording") {
+      const rawState = event.state;
+      const isContactState = source === "CONTACT" && (rawState === "available" || rawState === "unavailable");
+      const nextState: Exclude<PresenceState, "paused"> | null =
+        rawState === "composing" || rawState === "recording" || isContactState ? rawState : null;
+      if (!nextState) {
         clearActor(actorKey);
         return;
       }
@@ -147,12 +186,14 @@ export function useRemoteWhatsAppPresence(
         actorKey,
         userName: event.userName || (source === "CONTACT" ? "Contact" : "A teammate"),
         source,
-        state: event.state,
+        state: nextState,
+        ...(event.lastSeenAt ? { lastSeenAt: event.lastSeenAt } : {}),
       };
       setPresenceByActor((current) => new Map(current).set(actorKey, activity));
       const existingTimer = expiryTimers.current.get(actorKey);
       if (existingTimer) clearTimeout(existingTimer);
-      const timeout = Math.max(500, Math.min(8_000, (event.expiresAt || Date.now() + 6_000) - Date.now()));
+      const maxWindow = event.state === "unavailable" ? 60_000 : event.state === "available" ? 30_000 : 8_000;
+      const timeout = Math.max(500, Math.min(maxWindow, (event.expiresAt || Date.now() + 6_000) - Date.now()));
       expiryTimers.current.set(actorKey, setTimeout(() => clearActor(actorKey), timeout));
     };
     socket.on("whatsapp.presence", handlePresence);

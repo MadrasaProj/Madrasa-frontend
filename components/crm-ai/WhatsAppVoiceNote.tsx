@@ -8,6 +8,7 @@ interface WhatsAppVoiceNoteProps {
   onPlay?: () => void;
   className?: string;
   label?: string;
+  durationSeconds?: number | null;
 }
 
 function formatTime(seconds: number) {
@@ -16,10 +17,11 @@ function formatTime(seconds: number) {
   return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
 }
 
-export function WhatsAppVoiceNote({ src, outbound, onPlay, className = "", label = "Voice message" }: WhatsAppVoiceNoteProps) {
+export function WhatsAppVoiceNote({ src, outbound, onPlay, className = "", label = "Voice message", durationSeconds }: WhatsAppVoiceNoteProps) {
+  const initialDuration = durationSeconds && Number.isFinite(durationSeconds) && durationSeconds > 0 ? durationSeconds : 0;
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
-  const [duration, setDuration] = useState(0);
+  const [duration, setDuration] = useState(initialDuration);
   const [currentTime, setCurrentTime] = useState(0);
   const [loadError, setLoadError] = useState(false);
   const progress = duration > 0 ? currentTime / duration : 0;
@@ -28,9 +30,15 @@ export function WhatsAppVoiceNote({ src, outbound, onPlay, className = "", label
   useEffect(() => {
     setPlaying(false);
     setCurrentTime(0);
-    setDuration(0);
+    setDuration(durationSeconds && Number.isFinite(durationSeconds) && durationSeconds > 0 ? durationSeconds : 0);
     setLoadError(false);
-  }, [src]);
+  }, [src, durationSeconds]);
+
+  const syncDuration = (reported: number) => {
+    if (Number.isFinite(reported) && reported > 0) {
+      setDuration(reported);
+    }
+  };
 
   const toggle = async () => {
     const audio = audioRef.current;
@@ -61,7 +69,8 @@ export function WhatsAppVoiceNote({ src, outbound, onPlay, className = "", label
         ref={audioRef}
         src={src}
         preload="metadata"
-        onLoadedMetadata={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+        onLoadedMetadata={(event) => syncDuration(event.currentTarget.duration)}
+        onDurationChange={(event) => syncDuration(event.currentTarget.duration)}
         onCanPlay={() => setLoadError(false)}
         onError={() => setLoadError(true)}
         onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
