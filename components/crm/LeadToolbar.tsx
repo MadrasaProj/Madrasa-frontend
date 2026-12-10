@@ -76,6 +76,8 @@ interface LeadToolbarProps {
   setResponseDateTo: (date: string) => void;
   leadScoreFilter: string;
   setLeadScoreFilter: (f: string) => void;
+  identifierQualityFilter: string;
+  setIdentifierQualityFilter: (f: string) => void;
   institutionSizeFilter: string;
   setInstitutionSizeFilter: (f: any) => void;
 }
@@ -121,6 +123,8 @@ export const LeadToolbar: React.FC<LeadToolbarProps> = ({
   setResponseDateTo,
   leadScoreFilter,
   setLeadScoreFilter,
+  identifierQualityFilter,
+  setIdentifierQualityFilter,
   institutionSizeFilter,
   setInstitutionSizeFilter,
 }) => {
@@ -140,6 +144,7 @@ export const LeadToolbar: React.FC<LeadToolbarProps> = ({
     dueDateFilter !== "ALL" ||
     lastContactedFilter !== "ALL" ||
     leadScoreFilter !== "ALL" ||
+    identifierQualityFilter !== "ALL" ||
     institutionSizeFilter !== "ALL";
 
   return (
@@ -551,6 +556,17 @@ export const LeadToolbar: React.FC<LeadToolbarProps> = ({
                   <option value="HOT">Hot Deals</option>
                   <option value="WARM">Warm Prospects</option>
                   <option value="COLD">Cold Leads</option>
+                </select>
+              </div>
+
+              {/* Institution Size */}
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">Identifier quality:</label>
+                <select value={identifierQualityFilter} onChange={(e) => setIdentifierQualityFilter(e.target.value)} className="w-full min-h-[34px] sm:min-h-[36px] bg-white border border-gray-200 text-xs font-medium py-1.5 px-2.5 rounded-xl text-gray-800">
+                  <option value="ALL">All identifier records</option>
+                  <option value="VALID">Valid code and numeric ID</option>
+                  <option value="MISSING_ID">Valid code, missing numeric ID</option>
+                  <option value="MISMATCH">Invalid code or ID mismatch</option>
                 </select>
               </div>
 

@@ -117,7 +117,8 @@ export default function CrmAiUnansweredPage() {
                     >
                       <div className="space-y-1.5 min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="font-bold text-sm text-gray-900">{item.leadName}</h4>
+                          <h4 className="font-bold text-sm text-gray-900">{item.madrasaName || item.leadName}</h4>
+                          <p className="text-[10px] text-gray-500 font-mono">{item.madrasaName ? `Code ${item.leadName} · ` : ""}ID {item.uniqueId || "missing"}</p>
                           <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-gray-100 text-gray-700">
                             {item.leadStatus}
                           </span>

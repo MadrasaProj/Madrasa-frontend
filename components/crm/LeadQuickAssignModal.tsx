@@ -50,7 +50,7 @@ export const LeadQuickAssignModal: React.FC<LeadQuickAssignModalProps> = ({
                 <Users className="w-5 h-5 text-primary-600" />
                 <span>Reassign Lead</span>
               </h3>
-              <p className="text-xs text-gray-500 mt-0.5 truncate max-w-xs">{lead.name}</p>
+              <p className="text-[11px] text-gray-500 mt-0.5 truncate max-w-xs">{lead.madrasaName || "Madrasa name missing"} · {lead.name} · ID {lead.uniqueId || "missing"}</p>
             </div>
             <button
               type="button"

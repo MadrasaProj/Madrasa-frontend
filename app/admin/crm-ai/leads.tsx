@@ -111,6 +111,7 @@ export default function CrmAiLeadsPage() {
   const [responseDateFrom, setResponseDateFrom] = useState("");
   const [responseDateTo, setResponseDateTo] = useState("");
   const [leadScoreFilter, setLeadScoreFilter] = useState<string>("ALL");
+  const [identifierQualityFilter, setIdentifierQualityFilter] = useState<string>("ALL");
   const [institutionSizeFilter, setInstitutionSizeFilter] =
     useState<string>("ALL");
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
@@ -286,6 +287,8 @@ export default function CrmAiLeadsPage() {
   // Form States
   const [formData, setFormData] = useState<LeadFormData>({
     name: "",
+    madrasaName: "",
+    uniqueId: "",
     type: "Samastha",
     districtId: "",
     district: "",
@@ -472,6 +475,8 @@ export default function CrmAiLeadsPage() {
   const handleOpenCreateDrawer = () => {
     setFormData({
       name: "",
+      madrasaName: "",
+      uniqueId: "",
       type: "Samastha",
       districtId: districts[0]?.id || "",
       district: districts[0]?.name || "",
@@ -512,6 +517,8 @@ export default function CrmAiLeadsPage() {
 
     setFormData({
       name: lead.name || "",
+      madrasaName: lead.madrasaName || "",
+      uniqueId: lead.uniqueId || "",
       type: lead.type || "Samastha",
       districtId:
         lead.districtId ||
@@ -550,6 +557,8 @@ export default function CrmAiLeadsPage() {
     try {
       const payload: any = {
         name: formData.name.trim(),
+        madrasaName: formData.madrasaName.trim() || null,
+        uniqueId: formData.uniqueId.trim() || null,
         type: formData.type,
         districtId: formData.districtId || undefined,
         district: formData.district,
@@ -962,6 +971,16 @@ export default function CrmAiLeadsPage() {
       if (institutionSizeFilter === "SMALL" && (l.studentCount || 0) >= 100)
         return false;
 
+      if (identifierQualityFilter !== "ALL") {
+        const suffix = l.name.trim().match(/^[A-Za-z]+([0-9]+)$/)?.[1];
+        const validCode = Boolean(suffix && BigInt(suffix) > 0n);
+        const validId = Boolean(l.uniqueId && suffix && l.uniqueId === BigInt(suffix).toString());
+        if (identifierQualityFilter === "VALID" && !validId) return false;
+        if (identifierQualityFilter === "MISSING_ID" && (!validCode || l.uniqueId)) return false;
+        const mismatch = !validCode || Boolean(l.uniqueId && suffix && l.uniqueId !== BigInt(suffix).toString());
+        if (identifierQualityFilter === "MISMATCH" && !mismatch) return false;
+      }
+
       return true;
     });
   }, [
@@ -978,6 +997,7 @@ export default function CrmAiLeadsPage() {
     responseDateTo,
     leadScoreFilter,
     institutionSizeFilter,
+    identifierQualityFilter,
     debouncedSearch,
     myIdentifiers,
     effectiveUserId,
@@ -1116,6 +1136,7 @@ export default function CrmAiLeadsPage() {
     whatsappResponseFilter !== "ALL" ||
     responseDateFrom !== "" || responseDateTo !== "" ||
     leadScoreFilter !== "ALL" ||
+    identifierQualityFilter !== "ALL" ||
     institutionSizeFilter !== "ALL";
 
   const handleResetFilters = () => {
@@ -1132,6 +1153,7 @@ export default function CrmAiLeadsPage() {
     setResponseDateFrom("");
     setResponseDateTo("");
     setLeadScoreFilter("ALL");
+    setIdentifierQualityFilter("ALL");
     setInstitutionSizeFilter("ALL");
   };
 
@@ -1256,6 +1278,8 @@ export default function CrmAiLeadsPage() {
           setResponseDateTo={setResponseDateTo}
           leadScoreFilter={leadScoreFilter}
           setLeadScoreFilter={setLeadScoreFilter}
+          identifierQualityFilter={identifierQualityFilter}
+          setIdentifierQualityFilter={setIdentifierQualityFilter}
           institutionSizeFilter={institutionSizeFilter}
           setInstitutionSizeFilter={setInstitutionSizeFilter}
         />

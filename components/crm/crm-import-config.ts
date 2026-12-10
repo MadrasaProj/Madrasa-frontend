@@ -10,17 +10,19 @@ export function createCrmImportConfig(
     templateFilename: "crm-contacts-template",
     columns: [
       {
-        header: "Madrasa Name",
+        header: "Identifier Code",
         field: "name",
         required: false,
         example: "Darul Huda Islamic Academy",
         validate: (val, row) => {
-          if (!val && !row.contactName) {
-            return "Either Madrasa Name or Contact Name must be provided";
+          if (!val && !row.madrasaName && !row.contactName) {
+            return "Identifier Code, Madrasa Name, or Contact Name must be provided";
           }
           return null;
         },
       },
+      { header: "Madrasa Name", field: "madrasaName", required: false, example: "Darul Huda Islamic Academy" },
+      { header: "Unique ID", field: "uniqueId", required: false, example: "123", validate: (val) => val && !/^[0-9]+$/.test(String(val)) ? "Unique ID must contain digits only" : null },
       {
         header: "District",
         field: "district",

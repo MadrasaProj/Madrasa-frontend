@@ -669,8 +669,8 @@ export function LeadWhatsAppHub({
 
   const handleQueueSavedTemplate = (template: WhatsAppTemplateItem) => {
     const variables: Record<string, string> = {
-      "{{leadName}}": lead.name || "",
-      "{{madrasaName}}": lead.name || "",
+      "{{leadName}}": lead.madrasaName || lead.name || "",
+      "{{madrasaName}}": lead.madrasaName || lead.name || "",
       "{{district}}": lead.district || "",
       "{{place}}": lead.place || "",
       "{{contactName}}": primaryContact?.name || "Respected Usthad",
@@ -1147,7 +1147,8 @@ export function LeadWhatsAppHub({
                       type="button"
                       onClick={() => {
                       let body = templateText;
-                      body = body.split("{{leadName}}").join(lead.name);
+                      body = body.split("{{leadName}}").join(lead.madrasaName || lead.name);
+                      body = body.split("{{madrasaName}}").join(lead.madrasaName || lead.name);
                       body = body.split("{{district}}").join(lead.district || "");
                       body = body.split("{{contactName}}").join(primaryContact?.name || "Respected Usthad");
                       body = body.split("{{agentName}}").join(currentUser?.name || "Representative");

@@ -21,6 +21,7 @@ export function WhatsAppVoiceNote({ src, outbound, onPlay, className = "", label
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
+  const [loadError, setLoadError] = useState(false);
   const progress = duration > 0 ? currentTime / duration : 0;
   const bars = Array.from({ length: 36 }, (_, index) => 5 + ((index * 17 + src.length * 7) % 17));
 
@@ -28,6 +29,7 @@ export function WhatsAppVoiceNote({ src, outbound, onPlay, className = "", label
     setPlaying(false);
     setCurrentTime(0);
     setDuration(0);
+    setLoadError(false);
   }, [src]);
 
   const toggle = async () => {
@@ -39,6 +41,7 @@ export function WhatsAppVoiceNote({ src, outbound, onPlay, className = "", label
         onPlay?.();
       } catch {
         setPlaying(false);
+        setLoadError(true);
       }
     } else {
       audio.pause();
@@ -53,12 +56,14 @@ export function WhatsAppVoiceNote({ src, outbound, onPlay, className = "", label
   };
 
   return (
-    <div className={`flex min-w-[220px] max-w-[280px] items-center gap-2.5 ${className}`}>
+    <div className={`flex min-w-[220px] max-w-[280px] flex-wrap items-center gap-2.5 ${className}`}>
       <audio
         ref={audioRef}
         src={src}
         preload="metadata"
         onLoadedMetadata={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+        onCanPlay={() => setLoadError(false)}
+        onError={() => setLoadError(true)}
         onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
@@ -88,6 +93,7 @@ export function WhatsAppVoiceNote({ src, outbound, onPlay, className = "", label
           <span>{formatTime(duration)}</span>
         </div>
       </div>
+      {loadError && <p role="status" className="w-full pl-12 text-[10px] text-rose-700">Audio unavailable. Sync past chat to restore it.</p>}
     </div>
   );
 }

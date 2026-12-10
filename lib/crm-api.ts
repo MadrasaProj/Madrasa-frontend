@@ -114,6 +114,8 @@ export interface LeadContributor {
 export interface LeadListItem {
   id: string;
   name: string;
+  madrasaName?: string | null;
+  uniqueId?: string | null;
   type: string;
   district: string;
   districtId?: string;
@@ -248,6 +250,8 @@ export function assignLead(
 
 export interface BulkImportLeadItem {
   name?: string;
+  madrasaName?: string;
+  uniqueId?: string;
   type?: string;
   district: string;
   place?: string;

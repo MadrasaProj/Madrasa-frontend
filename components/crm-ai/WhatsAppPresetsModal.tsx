@@ -605,7 +605,7 @@ export function WhatsAppPresetsModal({
                     </div>
                     {!!seq.enrollments?.length && <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl space-y-1.5">
                       <p className="text-[11px] font-bold text-amber-900">Active follow-ups ({seq.enrollments.length})</p>
-                      {seq.enrollments.map((enrollment) => <div key={enrollment.id} className="flex items-center justify-between gap-2 text-[11px] text-amber-900"><span className="truncate">{enrollment.lead.name}</span><button type="button" onClick={() => void cancelEnrollment(enrollment.id)} className="shrink-0 underline font-semibold">Cancel follow-ups</button></div>)}
+                      {seq.enrollments.map((enrollment) => <div key={enrollment.id} className="flex items-center justify-between gap-2 text-[11px] text-amber-900"><span className="truncate">{enrollment.lead.madrasaName || enrollment.lead.name} · {enrollment.lead.name}</span><button type="button" onClick={() => void cancelEnrollment(enrollment.id)} className="shrink-0 underline font-semibold">Cancel follow-ups</button></div>)}
                     </div>}
                     <div className="flex justify-end">
                       {canManageSequences && <div className="flex gap-1 mr-auto"><button type="button" disabled={!!seq.enrollments?.length} title={seq.enrollments?.length ? "Cancel active follow-ups before editing" : "Edit sequence"} onClick={() => editSequence(seq)} className="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold flex items-center gap-1 disabled:opacity-40"><Pencil className="w-3 h-3" />Edit</button><button type="button" disabled={!!seq.enrollments?.length} title={seq.enrollments?.length ? "Cancel active follow-ups before deleting" : "Delete sequence"} aria-label={`Delete ${seq.title}`} onClick={() => void removeSequence(seq)} className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg disabled:opacity-40"><Trash2 className="w-3 h-3" /></button></div>}
@@ -617,7 +617,7 @@ export function WhatsAppPresetsModal({
                       <label className="block text-xs font-semibold text-gray-700">Lead
                         <select value={enrollmentLeadId} onChange={(e) => setEnrollmentLeadId(e.target.value)} className="mt-1 w-full p-2 rounded-lg border border-gray-300 bg-white">
                           <option value="">Choose a lead</option>
-                          {leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.name} · {lead.status}</option>)}
+                          {leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.madrasaName || lead.name} · {lead.name} · ID {lead.uniqueId || "missing"} · {lead.status}</option>)}
                         </select>
                       </label>
                       {enrollmentError && <p role="alert" className="text-xs text-rose-700">{enrollmentError}</p>}

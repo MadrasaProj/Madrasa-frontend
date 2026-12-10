@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 
 export interface LeadFormData {
   name: string;
+  madrasaName: string;
+  uniqueId: string;
   type: string;
   districtId: string;
   district: string;
@@ -102,19 +104,35 @@ export const LeadFormDrawer: React.FC<LeadFormDrawerProps> = ({
           </div>
 
           <form onSubmit={onSubmit} className="space-y-3.5 flex-1 pb-6">
-            {/* Madrasa Name */}
+            {/* Stable identifier and institution name */}
             <div className="space-y-1">
               <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider">
-                Madrasa Name *
+                Identifier Code *
               </label>
               <input
                 required
                 type="text"
                 value={formData.name}
-                onChange={(e) => setFormData((p) => ({ ...p, name: e.target.value }))}
-                placeholder="e.g. Darul Uloom Kozhikode"
+                onChange={(e) => {
+                  const name = e.target.value;
+                  const suffix = name.trim().match(/^[A-Za-z]+([0-9]+)$/)?.[1];
+                  const nextId = suffix && BigInt(suffix) > 0n && BigInt(suffix) <= 9223372036854775807n ? BigInt(suffix).toString() : "";
+                  setFormData((p) => ({ ...p, name, uniqueId: nextId }));
+                }}
+                placeholder="e.g. ss123, kzd321"
                 className="w-full min-h-[38px] sm:min-h-[40px] bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-600"
               />
+              <p className="text-[11px] text-gray-500">Letters followed by digits. Numeric ID fills from suffix when available.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider">Madrasa Name</label>
+                <input type="text" value={formData.madrasaName} onChange={(e) => setFormData((p) => ({ ...p, madrasaName: e.target.value }))} placeholder="Institution name (optional)" className="w-full min-h-[38px] sm:min-h-[40px] bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-600" />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider">Unique ID</label>
+                <input type="text" inputMode="numeric" pattern="[0-9]*" value={formData.uniqueId} onChange={(e) => setFormData((p) => ({ ...p, uniqueId: e.target.value.replace(/\D/g, "") }))} placeholder="Auto from identifier code" className="w-full min-h-[38px] sm:min-h-[40px] bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-600" />
+              </div>
             </div>
 
             {/* Stage & Syllabus */}

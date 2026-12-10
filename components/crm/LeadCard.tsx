@@ -89,8 +89,9 @@ export const LeadCard: React.FC<LeadCardProps> = ({
         <div className="min-w-0 flex-1">
           <div className="flex justify-between items-center gap-1.5">
             <h3 className="text-sm font-bold text-gray-900 truncate leading-tight">
-              {lead.name}
+              {lead.madrasaName || lead.name}
             </h3>
+            <p className="text-[10px] text-gray-500 truncate">{lead.madrasaName ? `Code ${lead.name} · ID ${lead.uniqueId || "missing"}` : `Madrasa name missing · ID ${lead.uniqueId || "missing"}`}</p>
             <div className="flex items-center gap-1 shrink-0">
               {lead.score && (
                 <span

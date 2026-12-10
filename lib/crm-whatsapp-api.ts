@@ -109,6 +109,8 @@ export interface AiInsightItem {
 export interface ConversationThreadItem {
   leadId: string;
   leadName: string;
+  madrasaName?: string | null;
+  uniqueId?: string | null;
   leadStatus: string;
   district: string;
   place: string;
@@ -162,13 +164,15 @@ export interface WhatsAppSequenceItem {
     customBody?: string | null;
     mediaUrl?: string | null;
   }>;
-  enrollments?: Array<{ id: string; leadId: string; lead: { id: string; name: string } }>;
+  enrollments?: Array<{ id: string; leadId: string; lead: { id: string; name: string; madrasaName?: string | null; uniqueId?: string | null } }>;
   _count?: { enrollments: number };
 }
 
 export interface UnansweredConversationItem {
   leadId: string;
   leadName: string;
+  madrasaName?: string | null;
+  uniqueId?: string | null;
   leadStatus: string;
   district: string;
   contributors: Array<{ user: { id: string; name: string }; role: string }>;

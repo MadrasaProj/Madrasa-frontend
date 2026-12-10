@@ -196,8 +196,9 @@ export const LeadDetailView: React.FC<LeadDetailViewProps> = ({
         {/* Left: Lead Name, Place, Contact & Score in a single clean line */}
         <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
           <h2 className="text-sm sm:text-base font-bold text-gray-900 truncate">
-            {lead.name}
+            {lead.madrasaName || lead.name}
           </h2>
+          <span className="text-[10px] text-gray-500 font-mono shrink-0">{lead.name}{lead.uniqueId ? ` · ID ${lead.uniqueId}` : " · ID missing"}</span>
 
           {lead.place && (
             <span className="text-xs text-gray-500 truncate flex items-center gap-0.5">

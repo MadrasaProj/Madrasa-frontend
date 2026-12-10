@@ -418,8 +418,9 @@ export default function CrmAiWhatsAppPage() {
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <h4 className="font-bold text-sm text-gray-900 truncate">
-                              {thread.leadName}
+                              {thread.madrasaName || thread.leadName}
                             </h4>
+                            <span className="text-[10px] text-gray-500 font-mono truncate">{thread.madrasaName ? `Code ${thread.leadName} · ID ${thread.uniqueId || "missing"}` : `ID ${thread.uniqueId || "missing"}`}</span>
                             <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 bg-gray-100 text-gray-700 rounded-md">
                               {thread.leadStatus}
                             </span>
@@ -508,7 +509,7 @@ export default function CrmAiWhatsAppPage() {
           onSelectLead={(lead) => {
             setSelectedLead({
               leadId: lead.id,
-              leadName: lead.name,
+              leadName: lead.madrasaName || lead.name,
               leadStatus: lead.status,
               district: lead.district,
               place: lead.place,

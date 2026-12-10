@@ -125,8 +125,9 @@ export function WhatsAppInitiateChatModal({
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="font-bold text-xs sm:text-sm text-gray-900 group-hover:text-emerald-700 transition-colors truncate">
-                        {lead.name}
+                        {lead.madrasaName || lead.name}
                       </h4>
+                      <p className="text-[10px] text-gray-500 truncate font-mono">{lead.madrasaName ? `Code ${lead.name} · ID ${lead.uniqueId || "missing"}` : `ID ${lead.uniqueId || "missing"}`}</p>
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
                         {lead.status}
                       </span>
