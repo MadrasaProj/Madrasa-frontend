@@ -103,6 +103,25 @@ export function WhatsAppChatDrawer({
   const [olderCursorId, setOlderCursorId] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
+  const [openMenuMessageId, setOpenMenuMessageId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openMenuMessageId) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest("[data-wa-message-menu]")) {
+        setOpenMenuMessageId(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenMenuMessageId(null);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openMenuMessageId]);
   const [inputMessage, setInputMessage] = useState("");
   const [replyTo, setReplyTo] = useState<WhatsAppMessageItem | null>(null);
   const [duplicateWarning, setDuplicateWarning] = useState<{ title: string; onConfirm: () => void } | null>(null);
@@ -612,13 +631,18 @@ export function WhatsAppChatDrawer({
   };
 
   const handleWhatsAppMessageAction = async (msg: WhatsAppMessageItem, action: "EDIT" | "DELETE_EVERYONE" | "DELETE_FOR_ME") => {
+    setOpenMenuMessageId(null);
     if (!token) return;
     const text = action === "EDIT" ? window.prompt("Edit message", msg.content || "") : undefined;
     if (action === "EDIT" && (!text?.trim() || text.trim() === msg.content)) return;
     if (action === "DELETE_EVERYONE" && !window.confirm("Delete this message for everyone in WhatsApp?")) return;
     try {
       await actOnWhatsAppMessage(token, msg.id, action, text || undefined);
-      await loadMessages(true);
+      if (action === "DELETE_FOR_ME") {
+        setMessages((current) => current.filter((m) => m.id !== msg.id));
+      } else {
+        await loadMessages(true);
+      }
     } catch (error) {
       showActionError(error, "WhatsApp could not update this message. Check account connection and message age.");
     }
@@ -1310,28 +1334,38 @@ export function WhatsAppChatDrawer({
                         </button>
                       )}
                       {isOutbound && msg.status === "FAILED" && (msg.retryCount || 0) >= 3 && <span className="px-1.5 py-0.5 text-[10px] text-gray-500">Retry limit reached · check WhatsApp</span>}
-                      <details className="relative inline-block text-[10px] text-gray-500">
-                        <summary className="px-1.5 py-0.5 cursor-pointer hover:text-emerald-700 list-none select-none">•••</summary>
-                        <div className={`absolute z-20 bottom-full ${isOutbound ? "right-0" : "left-0"} mb-1 w-56 rounded-lg border border-gray-200 bg-white p-2 text-[11px] text-gray-700 shadow-lg space-y-1.5`}>
-                          <div>
-                            <strong>{isOutbound ? `Sent by ${msg.user?.name || "CRM user"}` : `From ${msg.senderName || msg.senderPhone}`}</strong>
-                            <div className="text-gray-500">{new Date(msg.timestamp).toLocaleString()}</div>
-                            <div>Status: {msg.status}</div>
-                            {msg.whatsappReadReceiptAt && <div>Read: {new Date(msg.whatsappReadReceiptAt).toLocaleString()}</div>}
-                            {msg.whatsappPlayedReceiptAt && <div>Played: {new Date(msg.whatsappPlayedReceiptAt).toLocaleString()}</div>}
-                            {msg.editedAt && <div>Edited: {new Date(msg.editedAt).toLocaleString()}</div>}
+                      <div className="relative inline-block text-[10px] text-gray-500" data-wa-message-menu>
+                        <button
+                          type="button"
+                          onClick={() => setOpenMenuMessageId((current) => (current === msg.id ? null : msg.id))}
+                          aria-expanded={openMenuMessageId === msg.id}
+                          aria-label="Message options"
+                          className="px-1.5 py-0.5 cursor-pointer hover:text-emerald-700 select-none rounded hover:bg-black/5"
+                        >
+                          •••
+                        </button>
+                        {openMenuMessageId === msg.id && (
+                          <div className={`absolute z-20 bottom-full ${isOutbound ? "right-0" : "left-0"} mb-1 w-56 rounded-lg border border-gray-200 bg-white p-2 text-[11px] text-gray-700 shadow-lg space-y-1.5`}>
+                            <div>
+                              <strong>{isOutbound ? `Sent by ${msg.user?.name || "CRM user"}` : `From ${msg.senderName || msg.senderPhone}`}</strong>
+                              <div className="text-gray-500">{new Date(msg.timestamp).toLocaleString()}</div>
+                              <div>Status: {msg.status}</div>
+                              {msg.whatsappReadReceiptAt && <div>Read: {new Date(msg.whatsappReadReceiptAt).toLocaleString()}</div>}
+                              {msg.whatsappPlayedReceiptAt && <div>Played: {new Date(msg.whatsappPlayedReceiptAt).toLocaleString()}</div>}
+                              {msg.editedAt && <div>Edited: {new Date(msg.editedAt).toLocaleString()}</div>}
+                            </div>
+                            <div className="border-t border-gray-100 pt-1 flex flex-col items-start gap-1">
+                              {isOutbound && msg.userId === currentUser?.id && msg.whatsappMsgId && !msg.deletedAt && new Date(msg.timestamp).getTime() > Date.now() - 15 * 60_000 && msg.messageType === "text" && (
+                                <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "EDIT")} className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-gray-700 hover:text-emerald-700">Edit</button>
+                              )}
+                              <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "DELETE_FOR_ME")} title="Hide this message from your CRM view only; WhatsApp message stays unchanged" className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-gray-700 hover:text-rose-700">Delete for me</button>
+                              {isOutbound && msg.userId === currentUser?.id && msg.whatsappMsgId && !msg.deletedAt && new Date(msg.timestamp).getTime() > Date.now() - 48 * 60 * 60_000 && (
+                                <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "DELETE_EVERYONE")} className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-rose-700">Delete for everyone</button>
+                              )}
+                            </div>
                           </div>
-                          <div className="border-t border-gray-100 pt-1 flex flex-col items-start gap-1">
-                            {isOutbound && msg.userId === currentUser?.id && msg.whatsappMsgId && !msg.deletedAt && new Date(msg.timestamp).getTime() > Date.now() - 15 * 60_000 && msg.messageType === "text" && (
-                              <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "EDIT")} className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-gray-700 hover:text-emerald-700">Edit</button>
-                            )}
-                            <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "DELETE_FOR_ME")} title="Hide this message from your CRM view only; WhatsApp message stays unchanged" className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-gray-700 hover:text-rose-700">Delete for me</button>
-                            {isOutbound && msg.userId === currentUser?.id && msg.whatsappMsgId && !msg.deletedAt && new Date(msg.timestamp).getTime() > Date.now() - 48 * 60 * 60_000 && (
-                              <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "DELETE_EVERYONE")} className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-rose-700">Delete for everyone</button>
-                            )}
-                          </div>
-                        </div>
-                      </details>
+                        )}
+                      </div>
                     </div>
                   </div>
 
