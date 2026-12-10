@@ -110,6 +110,7 @@ export interface OverallBestPerformanceResponse {
     bestIbadah: { studentId: string; name: string; percentage: number; className: string } | null;
   } | null;
   performers: OverallBestPerformer[];
+  highlightPerformers?: OverallBestPerformer[];
 }
 
 export const getOverallBestStudents = (

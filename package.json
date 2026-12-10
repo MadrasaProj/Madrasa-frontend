@@ -41,6 +41,7 @@
     "date-fns": "^4.4.0",
     "firebase": "^13.4.0",
     "framer-motion": "^12.36.0",
+    "gsap": "^3.15.1",
     "html2canvas-pro": "^2.0.4",
     "jspdf": "^4.2.1",
     "leafer-ui": "^2.1.6",

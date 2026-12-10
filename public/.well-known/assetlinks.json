@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.smartmadrasa.mobile",
+      "sha256_cert_fingerprints": [
+        "79:B6:BD:49:2E:E0:6A:DE:87:84:92:82:BB:03:8A:C2:D6:42:60:21:A5:42:57:CD:2F:CD:BF:2C:6E:FF:CD:9E"
+      ]
+    }
+  }
+]

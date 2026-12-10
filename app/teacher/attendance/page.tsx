@@ -486,7 +486,7 @@ export default function TeacherAttendancePage() {
            
         backHref="/teacher"
         action={!drawerOpen && (
-          <Button className="hidden lg:inline-flex" onClick={() => openAttendanceDrawer()}>
+          <Button size={"xs"} className="hidden lg:inline-flex" onClick={() => openAttendanceDrawer()}>
             <UserCheck aria-hidden="true" className="size-4" />
             {t("teacherPages", "markAttendanceDesc", lang)}
           </Button>

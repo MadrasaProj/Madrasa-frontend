@@ -65,11 +65,22 @@ export interface ReceiptData {
 
 export interface StudentFeeSummary {
   studentId: string;
-  feeTypes: Pick<FeeType, "id" | "name" | "amount" | "kind" | "frequency" | "dueDay" | "isDonation">[];
+  feeTypes: (Pick<FeeType, "id" | "name" | "amount" | "kind" | "frequency" | "dueDay" | "isDonation"> & {
+    overrideAmount?: number | null;
+  })[];
   payments: Omit<FeePayment, "student">[];
   totalDue: number;
   totalPaid: number;
   pendingCount: number;
+}
+
+export interface StudentFeeOverride {
+  id: string;
+  studentId: string;
+  feeTypeId: string;
+  amount: number;
+  notes?: string | null;
+  updatedAt: string;
 }
 
 export interface PaymentsListResponse {
@@ -186,6 +197,50 @@ export const undoCancelPayment = (clientId: string, token: string, id: string, s
 export const generatePayments = (clientId: string, token: string, data: { feeTypeId: string; academicYearId?: string; classIds?: string[] }, signal?: AbortSignal) =>
   apiFetch<{ generated: number; total?: number; dueDate?: string; message?: string }>(
     `${DEFAULT_API_BASE}/${clientId}/fees/generate`, token, { method: "POST", body: JSON.stringify(data), signal }
+  );
+
+// ─── Student Fee Overrides (All Intervals) ──────────────────────────────────
+
+export const getStudentFeeOverrides = (
+  clientId: string,
+  token: string,
+  params: { feeTypeId?: string; studentId?: string } = {},
+  signal?: AbortSignal,
+) => {
+  const q = new URLSearchParams();
+  if (params.feeTypeId) q.set("feeTypeId", params.feeTypeId);
+  if (params.studentId) q.set("studentId", params.studentId);
+  const qs = q.toString();
+  return apiFetch<StudentFeeOverride[]>(
+    `${DEFAULT_API_BASE}/${clientId}/fees/student-overrides${qs ? `?${qs}` : ""}`,
+    token,
+    { signal },
+  );
+};
+
+export const setStudentFeeOverride = (
+  clientId: string,
+  token: string,
+  data: { studentId: string; feeTypeId: string; amount: number; notes?: string },
+  signal?: AbortSignal,
+) =>
+  apiFetch<StudentFeeOverride & { updatedPayments: number }>(
+    `${DEFAULT_API_BASE}/${clientId}/fees/student-overrides`,
+    token,
+    { method: "POST", body: JSON.stringify(data), signal },
+  );
+
+export const deleteStudentFeeOverride = (
+  clientId: string,
+  token: string,
+  feeTypeId: string,
+  studentId: string,
+  signal?: AbortSignal,
+) =>
+  apiFetch<{ deleted: boolean; restoredAmount: number; updatedPayments: number }>(
+    `${DEFAULT_API_BASE}/${clientId}/fees/student-overrides/${feeTypeId}/${studentId}`,
+    token,
+    { method: "DELETE", signal },
   );
 
 // ─── Teacher → Admin Transactions ───────────────────────────────────────────

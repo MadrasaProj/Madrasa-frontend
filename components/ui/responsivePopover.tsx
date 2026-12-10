@@ -29,6 +29,7 @@ export interface ResponsivePopoverProps {
   desktopView?: DesktopView;
   /** Optional element to position the desktop popover against. Defaults to the last interacted element. */
   popoverAnchor?: React.ComponentProps<typeof PopoverContent>["anchor"];
+  popoverSide?: "top" | "bottom";
   compact?: boolean;
   fullHeight?: boolean;
   fullHeightWidth?: string;
@@ -68,6 +69,7 @@ export function ResponsivePopover({
   side = "responsive",
   desktopView = "popover",
   popoverAnchor,
+  popoverSide = "bottom",
   compact = false,
   fullHeight = false,
   fullHeightWidth = "650px",
@@ -238,7 +240,7 @@ export function ResponsivePopover({
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverContent
           anchor={popoverAnchor ?? (lastInteraction.current?.isConnected ? lastInteraction.current : viewportAnchor)}
-          side="bottom"
+          side={popoverSide}
           align="start"
           sideOffset={8}
           aria-label={typeof title === "string" ? title : "Details"}

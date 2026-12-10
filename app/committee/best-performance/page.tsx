@@ -1,3 +1,4 @@
+import { useBestPerformanceDetails } from "@/components/BestPerformanceDetails";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StudentAvatar } from "@/components/teacher/StudentAvatar";
@@ -80,8 +81,10 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
   );
   const [data, setData] = useState<BestPerformer[]>([]);
   const [overallData, setOverallData] = useState<OverallBestPerformer[]>([]);
+  const [highlightPerformers, setHighlightPerformers] = useState<OverallBestPerformer[]>([]);
   const [overallHighlights, setOverallHighlights] = useState<OverallBestPerformanceResponse["highlights"]>(null);
   const [customItems, setCustomItems] = useState<{ key: string; label: string; type: string }[]>([]);
+  const details = useBestPerformanceDetails(lang, customItems);
   const [loading, setLoading] = useState(true);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [period, setPeriod] = useState<{ from: string; to: string } | null>(null);
@@ -257,6 +260,7 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
         if (cancelled) return;
         setOverallData(res.performers);
         setOverallHighlights(res.highlights);
+        setHighlightPerformers(res.highlightPerformers ?? []);
         setPeriod(res.period);
       })
       .catch((err) => {
@@ -379,14 +383,22 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
     }
   };
 
+  const overallStudent = (studentId?: string) =>
+    overallData.find((student) => student.studentId === studentId)
+    ?? highlightPerformers.find((student) => student.studentId === studentId);
+  const ibadahLeader = (students: BestPerformer[], metric: "score" | "totalQuranPages" | "totalPrayers" | "streak") =>
+    students.reduce<BestPerformer | undefined>((leader, student) =>
+      !leader || student[metric] > leader[metric] ? student : leader, undefined);
+
   const visibleError = rankingCategory === "total" ? overallError : error;
 
   if (variant === "teacher") {
-    const streak = data.length ? Math.max(...data.map((item) => item.streak)) : 0;
+    const streakLeader = ibadahLeader(data, "streak");
+    const streak = streakLeader?.streak ?? 0;
     const summary = [
-      { label: lang === "ml" ? "മികച്ച സ്കോർ" : "Best score", value: data[0] ? formatScore(data[0].score) : "—" },
-      { label: lang === "ml" ? "ഖുർആൻ പേജുകൾ" : "Quran pages", value: data.length ? Math.max(...data.map((item) => item.totalQuranPages)) : 0 },
-      { label: lang === "ml" ? "നമസ്കാരങ്ങൾ" : "Prayers", value: data.length ? Math.max(...data.map((item) => item.totalPrayers)) : 0 },
+      { performer: data[0], metric: "score" as const, label: lang === "ml" ? "മികച്ച സ്കോർ" : "Best score", value: data[0] ? formatScore(data[0].score) : "—" },
+      { performer: ibadahLeader(data, "totalQuranPages"), metric: "pages" as const, label: lang === "ml" ? "ഖുർആൻ പേജുകൾ" : "Quran pages", value: data.length ? Math.max(...data.map((item) => item.totalQuranPages)) : 0 },
+      { performer: ibadahLeader(data, "totalPrayers"), metric: "prayers" as const, label: lang === "ml" ? "നമസ്കാരങ്ങൾ" : "Prayers", value: data.length ? Math.max(...data.map((item) => item.totalPrayers)) : 0 },
     ];
     const selectPeriod = (type: "week" | "month") => {
       setCustomRange(null);
@@ -439,7 +451,8 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
             <div className="bg-white overflow-hidden rounded-[28px] border-[3px] border-primary/15    ">
 
             <article className="relative isolate h-full  bg-linear-to-br from-white via-primary/5 to-primary/15 px-5 pb-5 pt-6 text-center text-gray-950 shadow-xl shadow-primary/10 before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-white/40">
-              <div className="relative mx-auto size-24">
+              {details.overlay(performer)}
+              <div className="pointer-events-none relative mx-auto size-24">
                 <StudentAvatar name={performer.name} photoUrl={performer.photoUrl} size="lg" className="size-full ring-4 ring-primary/15 [&>[data-slot=avatar-fallback]]:text-3xl" />
                 {index < 3 && (
                   <span className="absolute -bottom-1 -right-1 flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm shadow-gray-900/10 ring-4 ring-white" aria-label={`Rank ${index + 1}`}>
@@ -456,18 +469,18 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
               </div>
               <div className="mt-5">
                 <div className="grid grid-cols-2 divide-x divide-primary/15">
-                  <div className="flex flex-col items-center gap-1 px-2"><strong className="text-xl font-bold leading-none tabular-nums">{performer.totalPrayers}</strong><small className="text-[11px] font-medium text-gray-600">{lang === "ml" ? "നമസ്കാരം" : "Prayers"}</small></div>
-                  <div className="flex flex-col items-center gap-1 px-2"><strong className="text-xl font-bold leading-none tabular-nums">{performer.totalQuranPages}</strong><small className="text-[11px] font-medium text-gray-600">{lang === "ml" ? "പേജുകൾ" : "Pages"}</small></div>
+                  <div className="relative z-1 flex flex-col items-center gap-1 px-2">{details.overlay(performer, "prayers")}<strong className="text-xl font-bold leading-none tabular-nums">{performer.totalPrayers}</strong><small className="text-[11px] font-medium text-gray-600">{lang === "ml" ? "നമസ്കാരം" : "Prayers"}</small></div>
+                  <div className="relative z-1 flex flex-col items-center gap-1 px-2">{details.overlay(performer, "pages")}<strong className="text-xl font-bold leading-none tabular-nums">{performer.totalQuranPages}</strong><small className="text-[11px] font-medium text-gray-600">{lang === "ml" ? "പേജുകൾ" : "Pages"}</small></div>
                 </div>
                 <div className="mt-3 grid grid-cols-2 divide-x divide-primary/15 border-t border-primary/15 pt-3">
-                  <div className="flex flex-col items-center gap-1 px-2"><strong className="text-xl font-bold leading-none tabular-nums">{performer.streak}d</strong><small className="text-[11px] font-medium text-gray-600">{lang === "ml" ? "സ്ട്രീക്ക്" : "Streak"}</small></div>
-                  <div className="flex flex-col items-center gap-1 px-2"><strong className="text-xl font-bold leading-none tabular-nums">{performer.consistency}%</strong><small className="text-[11px] font-medium text-gray-600">{lang === "ml" ? "സ്ഥിരത" : "Consistency"}</small></div>
+                  <div className="relative z-1 flex flex-col items-center gap-1 px-2">{details.overlay(performer, "streak")}<strong className="text-xl font-bold leading-none tabular-nums">{performer.streak}d</strong><small className="text-[11px] font-medium text-gray-600">{lang === "ml" ? "സ്ട്രീക്ക്" : "Streak"}</small></div>
+                  <div className="relative z-1 flex flex-col items-center gap-1 px-2">{details.overlay(performer, "consistency")}<strong className="text-xl font-bold leading-none tabular-nums">{performer.consistency}%</strong><small className="text-[11px] font-medium text-gray-600">{lang === "ml" ? "സ്ഥിരത" : "Consistency"}</small></div>
                 </div>
               </div>
               {Object.entries(performer.customCounts ?? {}).some(([, value]) => value > 0) && (
                 <div className="mt-4 flex flex-wrap justify-center gap-x-3 gap-y-1 border-t border-primary/15 pt-3 text-xs font-medium text-gray-700">
                   {Object.entries(performer.customCounts ?? {}).filter(([, value]) => value > 0).map(([itemKey, value]) => (
-                    <span key={itemKey}>{value} {customItems.find((item) => item.key === itemKey)?.label ?? itemKey}</span>
+                    <span key={itemKey} className="relative z-1">{details.overlay(performer, `custom:${itemKey}`)}{value} {customItems.find((item) => item.key === itemKey)?.label ?? itemKey}</span>
                   ))}
                 </div>
               )}
@@ -480,6 +493,7 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
 
     if (rankingCategory === "total") return (
       <DashboardLayout>
+        {details.popover}
         <PageHeader title={lang === "ml" ? "ആകെ മികച്ച വിദ്യാർത്ഥി റാങ്കിംഗ്" : "Overall Best Student Ranking"} />
         {teacherCategoryTabs}
         <div className="mx-auto max-w-4xl space-y-5 px-4 pb-28 pt-6">
@@ -488,7 +502,8 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
           {overallError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{overallError}</p>}
           {!loading && !overallError && overallData.length === 0 && <p className="rounded-2xl border border-gray-100 bg-white p-8 text-center text-sm text-gray-500">{lang === "ml" ? "ഈ കാലയളവിൽ പ്രകടന വിവരങ്ങൾ ലഭ്യമല്ല" : "No performance records found for this period"}</p>}
           {!loading && !overallError && overallData.map((performer) => (
-            <article key={performer.studentId} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-xs sm:p-5">
+            <article key={performer.studentId} className="relative rounded-2xl border border-gray-100 bg-white p-4 shadow-xs sm:p-5">
+              {details.overlay(performer)}
               <div className="flex items-center gap-3">
                 <span className="w-9 shrink-0 text-center text-xl font-bold">{performer.rank <= 3 ? medalEmoji[performer.rank - 1] : `#${performer.rank}`}</span>
                 <StudentAvatar name={performer.name} photoUrl={data.find((student) => student.studentId === performer.studentId)?.photoUrl} size="lg" className="size-10" />
@@ -497,14 +512,15 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {[
-                  { label: lang === "ml" ? "ഹാജർ" : "Attendance", pillar: performer.attendance, color: "bg-emerald-50 text-emerald-800" },
-                  { label: lang === "ml" ? "ഹോംവർക്ക്" : "Homework", pillar: performer.homework, color: "bg-blue-50 text-blue-800" },
-                  { label: lang === "ml" ? "പരീക്ഷ" : "Exams", pillar: performer.exam, color: "bg-purple-50 text-purple-800" },
-                  { label: lang === "ml" ? "ഇബാദത്ത്" : "Ibadah", pillar: performer.ibadah, color: "bg-teal-50 text-teal-800" },
-                ].map(({ label, pillar, color }) => (
-                  <div key={label} className={cn("rounded-xl px-3 py-2", color)}>
+                  { key: "attendance" as const, label: lang === "ml" ? "ഹാജർ" : "Attendance", pillar: performer.attendance, color: "bg-emerald-50 text-emerald-800" },
+                  { key: "homework" as const, label: lang === "ml" ? "ഹോംവർക്ക്" : "Homework", pillar: performer.homework, color: "bg-blue-50 text-blue-800" },
+                  { key: "exam" as const, label: lang === "ml" ? "പരീക്ഷ" : "Exams", pillar: performer.exam, color: "bg-purple-50 text-purple-800" },
+                  { key: "ibadah" as const, label: lang === "ml" ? "ഇബാദത്ത്" : "Ibadah", pillar: performer.ibadah, color: "bg-teal-50 text-teal-800" },
+                ].map(({ key, label, pillar, color }) => (
+                  <div key={label} className={cn("relative z-1 rounded-xl px-3 py-2", color)}>
+                    {details.overlay(performer, key, label)}
                     <p className="text-xs font-medium">{label}</p>
-                    <p className="mt-1 text-lg font-bold tabular-nums">{pillar.score}<span className="text-xs font-medium">/25</span></p>
+                    <p className="mt-1 text-lg font-bold tabular-nums">{pillar.score}<span className="text-xs font-medium">/{pillar.maxScore}</span></p>
                   </div>
                 ))}
               </div>
@@ -518,6 +534,7 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
 
     return (
       <DashboardLayout>
+        {details.popover}
         <PageHeader
           title={lang === "ml" ? "മികച്ച ഇബാദത്ത്" : "Best Ibadah Performance"}
         />
@@ -536,6 +553,7 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                 className="hidden h-auto w-[80vw] max-w-[380px] object-contain motion-reduce:block sm:w-64"
               />
               <div className="absolute bottom-2 left-1/2 z-10   w-max max-w-[92vw] -translate-x-1/2 translate-y-1/2 items-baseline justify-center gap-2 rounded-3xl border border-white/70 bg-white/0 px-5 py-2 shadow-xl shadow-gray-900/10 backdrop-blur-sm">
+                {streakLeader && details.overlay(streakLeader, "streak")}
                 <div className="bg-linear-to-b from-primary to-primary/60 bg-clip-text text-[clamp(6rem,28vw,8rem)] font-black leading-none tabular-nums text-transparent">{streak}</div>
                 <div className="text-xs relative -top-2 font-semibold text-gray-600">{lang === "ml" ? "ദിവസങ്ങൾ" : "days"}</div>
               </div>
@@ -546,7 +564,8 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
             </p>
             {period && <p className="mt-3 text-xs text-gray-500">{formatDateRange()}</p>}
             <div className="mx-auto mt-7 grid max-w-md grid-cols-3 divide-x divide-gray-200 py-2">
-              {summary.map(({ label, value }) => <div key={label} className="flex flex-col items-center justify-center gap-1 px-2 text-center">
+              {summary.map(({ label, value, performer, metric }) => <div key={label} className="relative flex flex-col items-center justify-center gap-1 px-2 text-center">
+                {performer && details.overlay(performer, metric, label)}
                 <strong className="text-2xl font-bold leading-none tabular-nums text-gray-950">{value}</strong>
                 <span className="text-[11px] font-medium leading-tight text-gray-600 sm:text-xs">{label}</span>
               </div>)}
@@ -584,6 +603,7 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
 
   return (
     <DashboardLayout>
+      {details.popover}
       <div className="space-y-6">
         {/* Printable Container */}
         <div ref={printRef} className="space-y-6">
@@ -634,23 +654,30 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                   {
                     icon: Award,
                     label: lang === "ml" ? "മികച്ച ആകെ സ്കോർ" : "Top Total Score",
+                    performer: overallData[0],
+                    metric: undefined,
                     value: overallData[0] ? `${formatScore(overallData[0].totalScore)} / 100` : "—",
                   },
                   {
                     icon: Users,
                     label: lang === "ml" ? "ഹാജർ നിരക്ക്" : "Attendance Leader",
+                    performer: overallStudent(overallHighlights?.bestAttendance?.studentId),
+                    metric: "attendance" as const,
                     value: overallHighlights?.bestAttendance ? `${overallHighlights.bestAttendance.rate}%` : "—",
                   },
                   {
                     icon: GraduationCap,
                     label: lang === "ml" ? "പരീക്ഷാ ശരാശരി" : "Academic Topper",
+                    performer: overallStudent(overallHighlights?.bestExam?.studentId),
+                    metric: "exam" as const,
                     value: overallHighlights?.bestExam ? `${overallHighlights.bestExam.averagePercentage}%` : "—",
                   },
                 ].map((s) => (
                   <div
                     key={s.label}
-                    className="bg-white/15 rounded-xl p-3 text-center"
+                    className="relative bg-white/15 rounded-xl p-3 text-center"
                   >
+                    {s.performer && details.overlay(s.performer, s.metric, s.label)}
                     <s.icon className="w-4 h-4 mx-auto mb-1 text-primary-foreground/80" />
                     <p className="text-lg font-black">{s.value}</p>
                     <p className="text-[10px] text-primary-foreground/80">{s.label}</p>
@@ -661,11 +688,15 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                   {
                     icon: Star,
                     label: lang === "ml" ? "മികച്ച സ്കോർ" : "Best Score",
+                    performer: displayData[0],
+                    metric: "score" as const,
                     value: displayData[0] ? formatScore(displayData[0].score) : "—",
                   },
                   {
                     icon: BookOpen,
                     label: lang === "ml" ? "ഖുർആൻ" : "Quran Pages",
+                    performer: ibadahLeader(displayData, "totalQuranPages"),
+                    metric: "pages" as const,
                     value: displayData.length > 0
                       ? Math.max(...displayData.map((d) => d.totalQuranPages))
                       : 0,
@@ -673,6 +704,8 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                   {
                     icon: Flame,
                     label: lang === "ml" ? "മികച്ച സ്ട്രീക്ക്" : "Best Streak",
+                    performer: ibadahLeader(displayData, "streak"),
+                    metric: "streak" as const,
                     value: displayData.length > 0
                       ? `${Math.max(...displayData.map((d) => d.streak))}d`
                       : "0d",
@@ -680,8 +713,9 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                 ].map((s) => (
                   <div
                     key={s.label}
-                    className="bg-white/15 rounded-xl p-3 text-center"
+                    className="relative bg-white/15 rounded-xl p-3 text-center"
                   >
+                    {s.performer && details.overlay(s.performer, s.metric, s.label)}
                     <s.icon className="w-4 h-4 mx-auto mb-1 text-primary-foreground/80" />
                     <p className="text-lg font-black">{s.value}</p>
                     <p className="text-[10px] text-primary-foreground/80">{s.label}</p>
@@ -874,7 +908,8 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
           {rankingCategory === "total" && overallHighlights && !loading && (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
               {overallHighlights.topPerformer && (
-                <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-3 shadow-xs">
+                <div className="relative bg-amber-50/80 border border-amber-200 rounded-2xl p-3 shadow-xs">
+                  {details.overlay(overallStudent(overallHighlights.topPerformer.studentId))}
                   <div className="flex items-center gap-1.5 text-amber-800 text-[11px] font-bold mb-1">
                     <Award className="w-3.5 h-3.5 text-amber-600" />
                     <span>Top Performer</span>
@@ -884,7 +919,8 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                 </div>
               )}
               {overallHighlights.bestAttendance && (
-                <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-3 shadow-xs">
+                <div className="relative bg-emerald-50/80 border border-emerald-200 rounded-2xl p-3 shadow-xs">
+                  {details.overlay(overallStudent(overallHighlights.bestAttendance.studentId), "attendance")}
                   <div className="flex items-center gap-1.5 text-emerald-800 text-[11px] font-bold mb-1">
                     <Users className="w-3.5 h-3.5 text-emerald-600" />
                     <span>Best Attendance</span>
@@ -894,7 +930,8 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                 </div>
               )}
               {overallHighlights.bestHomework && (
-                <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-3 shadow-xs">
+                <div className="relative bg-blue-50/80 border border-blue-200 rounded-2xl p-3 shadow-xs">
+                  {details.overlay(overallStudent(overallHighlights.bestHomework.studentId), "homework")}
                   <div className="flex items-center gap-1.5 text-blue-800 text-[11px] font-bold mb-1">
                     <ClipboardList className="w-3.5 h-3.5 text-blue-600" />
                     <span>Homework Champ</span>
@@ -904,7 +941,8 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                 </div>
               )}
               {overallHighlights.bestExam && (
-                <div className="bg-purple-50/80 border border-purple-200 rounded-2xl p-3 shadow-xs">
+                <div className="relative bg-purple-50/80 border border-purple-200 rounded-2xl p-3 shadow-xs">
+                  {details.overlay(overallStudent(overallHighlights.bestExam.studentId), "exam")}
                   <div className="flex items-center gap-1.5 text-purple-800 text-[11px] font-bold mb-1">
                     <GraduationCap className="w-3.5 h-3.5 text-purple-600" />
                     <span>Academic Topper</span>
@@ -914,7 +952,8 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                 </div>
               )}
               {overallHighlights.bestIbadah && (
-                <div className="bg-teal-50/80 border border-teal-200 rounded-2xl p-3 shadow-xs">
+                <div className="relative bg-teal-50/80 border border-teal-200 rounded-2xl p-3 shadow-xs">
+                  {details.overlay(overallStudent(overallHighlights.bestIbadah.studentId), "ibadah")}
                   <div className="flex items-center gap-1.5 text-teal-800 text-[11px] font-bold mb-1">
                     <Flame className="w-3.5 h-3.5 text-teal-600" />
                     <span>Best Ibadah</span>
@@ -946,10 +985,11 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: 0.1 + i * 0.03 }}
                       className={cn(
-                        "bg-white rounded-3xl border p-4 sm:p-5 shadow-xs transition-all space-y-3",
+                        "relative bg-white rounded-3xl border p-4 sm:p-5 shadow-xs transition-all space-y-3",
                         isMyChild ? "ring-2 ring-emerald-400 bg-emerald-50/30 border-emerald-200" : "border-gray-100 hover:border-gray-200",
                       )}
                     >
+                      {details.overlay(performer)}
                       {/* Top row: Rank, Name, Adno, Total Score */}
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
@@ -997,7 +1037,8 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                       {/* 4 Pillars Breakdown Grid */}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
                         {/* Pillar 1: Attendance */}
-                        <div className="bg-emerald-50/70 border border-emerald-100 rounded-xl p-2.5">
+                        <div className="relative z-1 bg-emerald-50/70 border border-emerald-100 rounded-xl p-2.5">
+                          {details.overlay(performer, "attendance")}
                           <div className="flex items-center justify-between font-bold text-emerald-800 text-[11px] mb-1">
                             <span className="flex items-center gap-1"><Users className="w-3 h-3 text-emerald-600" /> Attendance</span>
                             <span>{performer.attendance.score}/{performer.attendance.maxScore}</span>
@@ -1007,7 +1048,8 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                         </div>
 
                         {/* Pillar 2: Homework */}
-                        <div className="bg-blue-50/70 border border-blue-100 rounded-xl p-2.5">
+                        <div className="relative z-1 bg-blue-50/70 border border-blue-100 rounded-xl p-2.5">
+                          {details.overlay(performer, "homework")}
                           <div className="flex items-center justify-between font-bold text-blue-800 text-[11px] mb-1">
                             <span className="flex items-center gap-1"><ClipboardList className="w-3 h-3 text-blue-600" /> Homework</span>
                             <span>{performer.homework.score}/{performer.homework.maxScore}</span>
@@ -1017,7 +1059,8 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                         </div>
 
                         {/* Pillar 3: Exam Marks */}
-                        <div className="bg-purple-50/70 border border-purple-100 rounded-xl p-2.5">
+                        <div className="relative z-1 bg-purple-50/70 border border-purple-100 rounded-xl p-2.5">
+                          {details.overlay(performer, "exam")}
                           <div className="flex items-center justify-between font-bold text-purple-800 text-[11px] mb-1">
                             <span className="flex items-center gap-1"><GraduationCap className="w-3 h-3 text-purple-600" /> Exam Marks</span>
                             <span>{performer.exam.score}/{performer.exam.maxScore}</span>
@@ -1027,7 +1070,8 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                         </div>
 
                         {/* Pillar 4: Ibadah */}
-                        <div className="bg-teal-50/70 border border-teal-100 rounded-xl p-2.5">
+                        <div className="relative z-1 bg-teal-50/70 border border-teal-100 rounded-xl p-2.5">
+                          {details.overlay(performer, "ibadah")}
                           <div className="flex items-center justify-between font-bold text-teal-800 text-[11px] mb-1">
                             <span className="flex items-center gap-1"><Flame className="w-3 h-3 text-teal-600" /> Ibadah</span>
                             <span>{performer.ibadah.score}/{performer.ibadah.maxScore}</span>
@@ -1067,12 +1111,13 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.15 + i * 0.05 }}
                     className={cn(
-                      "bg-white rounded-2xl border p-4 shadow-xs transition-all",
+                      "relative bg-white rounded-2xl border p-4 shadow-xs transition-all",
                       isMyChild
                         ? "ring-2 ring-primary/40 bg-primary/5 border-primary/20"
                         : "border-gray-100",
                     )}
                   >
+                    {details.overlay(performer)}
                     <div className="flex items-center gap-4">
                       <div className="text-3xl shrink-0 w-10 text-center">
                         {isParent ? (
@@ -1094,12 +1139,14 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                         </div>
                         <p className="text-xs text-gray-500">{performer.adno}</p>
                         <div className="flex flex-wrap gap-2 mt-2">
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 bg-primary/5 text-primary rounded-full">
+                          <span className="relative z-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 bg-primary/5 text-primary rounded-full">
+                            {details.overlay(performer, "prayers")}
                             <Star className="w-3 h-3" />
                             {performer.totalPrayers}{" "}
                             {lang === "ml" ? "നമസ്കാരം" : "prayers"}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-full">
+                          <span className="relative z-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-full">
+                            {details.overlay(performer, "pages")}
                             <BookOpen className="w-3 h-3" />
                             {performer.totalQuranPages}{" "}
                             {lang === "ml" ? "പേജ്" : "pages"}
@@ -1111,19 +1158,22 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                             return (
                               <span
                                 key={key}
-                                className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-full"
+                                className="relative z-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-full"
                               >
+                                {details.overlay(performer, `custom:${key}`, label)}
                                 <Sparkles className="w-3 h-3" />
                                 {val} {label}
                               </span>
                             );
                           })}
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-full">
+                          <span className="relative z-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-full">
+                            {details.overlay(performer, "streak")}
                             <Flame className="w-3 h-3" />
                             {performer.streak}d{" "}
                             {lang === "ml" ? "സ്ട്രീക്ക്" : "streak"}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-full">
+                          <span className="relative z-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 bg-gray-100 text-gray-700 rounded-full">
+                            {details.overlay(performer, "consistency")}
                             {performer.consistency}%{" "}
                             {lang === "ml" ? "സ്ഥിരത" : "consistency"}
                           </span>
@@ -1278,7 +1328,7 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                               <div
                                 key={performer.studentId}
                                 className={cn(
-                                  "p-3.5 sm:p-4 rounded-2xl border transition-all space-y-2.5",
+                                  "relative p-3.5 sm:p-4 rounded-2xl border transition-all space-y-2.5",
                                   performer.rank === 1
                                     ? "bg-amber-50/50 border-amber-200/80 shadow-xs"
                                     : performer.rank === 2
@@ -1288,6 +1338,7 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                                     : "bg-white border-gray-100 hover:border-gray-200",
                                 )}
                               >
+                                {details.overlay(performer)}
                                 <div className="flex items-center justify-between gap-3">
                                   <div className="flex items-center gap-3 min-w-0">
                                     <div
@@ -1320,19 +1371,23 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
 
                                 {/* 4 pillars micro-badges */}
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1 text-[11px]">
-                                  <div className="bg-emerald-50 text-emerald-800 rounded-lg px-2 py-1 flex items-center justify-between">
+                                  <div className="relative z-1 bg-emerald-50 text-emerald-800 rounded-lg px-2 py-1 flex items-center justify-between">
+                                    {details.overlay(performer, "attendance")}
                                     <span className="font-semibold">Attendance</span>
                                     <span className="font-bold">{performer.attendance.score}/{performer.attendance.maxScore}</span>
                                   </div>
-                                  <div className="bg-blue-50 text-blue-800 rounded-lg px-2 py-1 flex items-center justify-between">
+                                  <div className="relative z-1 bg-blue-50 text-blue-800 rounded-lg px-2 py-1 flex items-center justify-between">
+                                    {details.overlay(performer, "homework")}
                                     <span className="font-semibold">Homework</span>
                                     <span className="font-bold">{performer.homework.score}/{performer.homework.maxScore}</span>
                                   </div>
-                                  <div className="bg-purple-50 text-purple-800 rounded-lg px-2 py-1 flex items-center justify-between">
+                                  <div className="relative z-1 bg-purple-50 text-purple-800 rounded-lg px-2 py-1 flex items-center justify-between">
+                                    {details.overlay(performer, "exam")}
                                     <span className="font-semibold">Exams</span>
                                     <span className="font-bold">{performer.exam.score}/{performer.exam.maxScore}</span>
                                   </div>
-                                  <div className="bg-teal-50 text-teal-800 rounded-lg px-2 py-1 flex items-center justify-between">
+                                  <div className="relative z-1 bg-teal-50 text-teal-800 rounded-lg px-2 py-1 flex items-center justify-between">
+                                    {details.overlay(performer, "ibadah")}
                                     <span className="font-semibold">Ibadah</span>
                                     <span className="font-bold">{performer.ibadah.score}/{performer.ibadah.maxScore}</span>
                                   </div>
@@ -1444,7 +1499,7 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                                 <div
                                   key={performer.studentId}
                                   className={cn(
-                                    "flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all",
+                                    "relative flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all",
                                     rank === 1
                                       ? "bg-amber-50/50 border-amber-200/80 shadow-xs"
                                       : rank === 2
@@ -1454,6 +1509,7 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                                       : "bg-white border-gray-100 hover:border-gray-200",
                                   )}
                                 >
+                                  {details.overlay(performer)}
                                   <div className="flex items-center gap-3 min-w-0 flex-1">
                                     {/* Rank Badge */}
                                     <div
@@ -1486,24 +1542,28 @@ export default function BestPerformancePage({ variant }: { variant?: "teacher" }
                                       <div className="flex flex-wrap items-center gap-2 mt-1">
                                         {performer.score > 0 ? (
                                           <>
-                                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-md">
+                                            <span className="relative z-1 inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-md">
+                                              {details.overlay(performer, "prayers")}
                                               <Star className="w-2.5 h-2.5" />
                                               {performer.totalPrayers} {lang === "ml" ? "നമസ്കാരം" : "prayers"}
                                             </span>
                                             {performer.totalQuranPages > 0 && (
-                                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 bg-amber-50 text-amber-700 rounded-md">
+                                              <span className="relative z-1 inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 bg-amber-50 text-amber-700 rounded-md">
+                                                {details.overlay(performer, "pages")}
                                                 <BookOpen className="w-2.5 h-2.5" />
                                                 {performer.totalQuranPages} {lang === "ml" ? "പേജ്" : "pages"}
                                               </span>
                                             )}
                                             {performer.streak > 0 && (
-                                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 bg-orange-50 text-orange-700 rounded-md">
+                                              <span className="relative z-1 inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 bg-orange-50 text-orange-700 rounded-md">
+                                                {details.overlay(performer, "streak")}
                                                 <Flame className="w-2.5 h-2.5" />
                                                 {performer.streak}d streak
                                               </span>
                                             )}
                                             {performer.consistency > 0 && (
-                                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 bg-blue-50 text-blue-700 rounded-md">
+                                              <span className="relative z-1 inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 bg-blue-50 text-blue-700 rounded-md">
+                                                {details.overlay(performer, "consistency")}
                                                 {performer.consistency}% consistency
                                               </span>
                                             )}

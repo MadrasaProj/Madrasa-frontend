@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Icon } from "@iconify/react";
 import { BookOpen, CalendarDays, Flame, GraduationCap, Heart, Target } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { useBestPerformanceDetails } from "@/components/BestPerformanceDetails";
 import { BestPerformanceMetric } from "@/components/BestPerformanceMetric";
 import { ScrollableRangeNavigator, commonRangePreset, formatRangeDate } from "@/components/ScrollableRangeNavigator";
 import { PerformanceHistoryCharts } from "@/components/parent/PerformanceHistoryCharts";
@@ -23,7 +24,7 @@ function totalMaxScore(performer: OverallBestPerformer) {
 }
 
 function ScoreHero({
-  name, className, photoUrl, gender, rank, score, percentage, scoreLabel, heading, illustrated = false, children,
+  name, className, photoUrl, gender, rank, score, percentage, scoreLabel, scoreDetails, heading, illustrated = false, children,
 }: {
   name: string;
   className?: string;
@@ -33,6 +34,7 @@ function ScoreHero({
   score: number;
   percentage: number;
   scoreLabel: string;
+  scoreDetails: React.ReactNode;
   heading: string;
   illustrated?: boolean;
   children: React.ReactNode;
@@ -59,11 +61,14 @@ function ScoreHero({
           <span className="shrink-0 rounded-full bg-white/80 px-3 py-1.5 text-xs font-medium text-primary-800">{rank}</span>
         </div>
         <div className="flex flex-col items-center pt-7">
-          <div className="flex size-40 items-center justify-center rounded-full bg-white/70 p-2" role="img" aria-label={`${scoreLabel}: ${score}`}>
-            <div className="flex size-full items-center justify-center rounded-full" style={{ background: `conic-gradient(var(--primary) ${progress}%, #e5e7eb 0)` }}>
-              <div className="flex size-30 flex-col items-center justify-center rounded-full bg-white">
-                <span className="text-3xl font-bold leading-none tabular-nums text-gray-950">{formatCompactNumber(score)}</span>
-                <span className="mt-1 text-xs font-medium text-gray-500">{scoreLabel}</span>
+          <div className="relative rounded-full">
+            {scoreDetails}
+            <div className="flex size-40 items-center justify-center rounded-full bg-white/70 p-2" role="img" aria-label={`${scoreLabel}: ${score}`}>
+              <div className="flex size-full items-center justify-center rounded-full" style={{ background: `conic-gradient(var(--primary) ${progress}%, #e5e7eb 0)` }}>
+                <div className="flex size-30 flex-col items-center justify-center rounded-full bg-white">
+                  <span className="text-3xl font-bold leading-none tabular-nums text-gray-950">{formatCompactNumber(score)}</span>
+                  <span className="mt-1 text-xs font-medium text-gray-500">{scoreLabel}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -103,6 +108,7 @@ export default function ParentBestPerformancePage() {
   const isLoading = isOverall ? loadingOverall : loadingIbadah;
   const error = isOverall ? errorOverall : errorIbadah;
   const overallData = overallResponse?.performers ?? [];
+  const details = useBestPerformanceDetails(lang, ibadahResponse?.customItems);
   const ibadahData = ibadahResponse?.performers ?? [];
   const childOverall = overallData.find((performer) => performer.studentId === activeId);
   const childIbadah = ibadahData.find((performer) => performer.studentId === activeId);
@@ -135,6 +141,7 @@ export default function ParentBestPerformancePage() {
 
   return (
     <DashboardLayout>
+      {details.popover}
       <PageHeader hideSwitcherChevron title={isOverall
         ? (lang === "ml" ? "ആകെ മികച്ച വിദ്യാർത്ഥി റാങ്കിംഗ്" : "Overall Best Student Ranking")
         : t("parentPages", "bestIbadahPerf", lang)}
@@ -173,18 +180,20 @@ export default function ParentBestPerformancePage() {
                     className={childOverall.className}
                     rank={`${t("parentPages", "rankLabel", lang)} ${childOverall.rank}/${overallData.length}`}
                     score={childOverall.totalScore}
+                    scoreDetails={details.overlay(childOverall)}
                     percentage={childOverall.totalPercentage}
                     scoreLabel={t("parentPages", "scoreLabel", lang)}
                     heading={lang === "ml" ? "കുട്ടിയുടെ പ്രകടനം" : "Your child's performance"}
                     illustrated
                   >
                     {[
-                      { label: lang === "ml" ? "ഹാജർ" : "Attendance", score: childOverall.attendance.score, maxScore: childOverall.attendance.maxScore, detail: `${childOverall.attendance.rate}% · ${childOverall.attendance.presentDays}/${childOverall.attendance.totalWorkingDaytillToday ?? childOverall.attendance.totalDays}`, icon: CalendarDays, tone: "bg-linear-120 via-white from-white to-primary-50 text-primary-700" },
-                      { label: lang === "ml" ? "ഹോംവർക്ക്" : "Homework", score: childOverall.homework.score, maxScore: childOverall.homework.maxScore, detail: `${childOverall.homework.rate}% · ${childOverall.homework.completed}/${childOverall.homework.assigned}`, icon: BookOpen, tone: "bg-linear-120 via-white from-white to-sky-50/40 text-sky-700" },
-                      { label: lang === "ml" ? "പരീക്ഷ" : "Exams", score: childOverall.exam.score, maxScore: childOverall.exam.maxScore, detail: `${childOverall.exam.averagePercentage}% · ${childOverall.exam.examsCount}`, icon: GraduationCap, tone: "bg-linear-120 via-white from-white to-amber-50 text-amber-700" },
-                      { label: lang === "ml" ? "ഇബാദത്ത്" : "Ibadah", score: childOverall.ibadah.score, maxScore: childOverall.ibadah.maxScore, detail: `${childOverall.ibadah.percentage}% · ${childOverall.ibadah.totalPrayers} ${t("parentPages", "prayersLabel", lang)}`, icon: Heart, tone: "bg-linear-120 via-white from-white to-violet-50/40 text-violet-700" },
+                      { key: "attendance" as const, label: lang === "ml" ? "ഹാജർ" : "Attendance", score: childOverall.attendance.score, maxScore: childOverall.attendance.maxScore, detail: `${childOverall.attendance.rate}% · ${childOverall.attendance.presentDays}/${childOverall.attendance.totalWorkingDaytillToday ?? childOverall.attendance.totalDays}`, icon: CalendarDays, tone: "bg-linear-120 via-white from-white to-primary-50 text-primary-700" },
+                      { key: "homework" as const, label: lang === "ml" ? "ഹോംവർക്ക്" : "Homework", score: childOverall.homework.score, maxScore: childOverall.homework.maxScore, detail: `${childOverall.homework.rate}% · ${childOverall.homework.completed}/${childOverall.homework.assigned}`, icon: BookOpen, tone: "bg-linear-120 via-white from-white to-sky-50/40 text-sky-700" },
+                      { key: "exam" as const, label: lang === "ml" ? "പരീക്ഷ" : "Exams", score: childOverall.exam.score, maxScore: childOverall.exam.maxScore, detail: `${childOverall.exam.averagePercentage}% · ${childOverall.exam.examsCount}`, icon: GraduationCap, tone: "bg-linear-120 via-white from-white to-amber-50 text-amber-700" },
+                      { key: "ibadah" as const, label: lang === "ml" ? "ഇബാദത്ത്" : "Ibadah", score: childOverall.ibadah.score, maxScore: childOverall.ibadah.maxScore, detail: `${childOverall.ibadah.percentage}% · ${childOverall.ibadah.totalPrayers} ${t("parentPages", "prayersLabel", lang)}`, icon: Heart, tone: "bg-linear-120 via-white from-white to-violet-50/40 text-violet-700" },
                     ].filter((pillar) => pillar.maxScore > 0).map((pillar) => (
-                      <div key={pillar.label} className={cn("min-w-0 p-4 sm:p-5", pillar.tone)}>
+                      <div key={pillar.label} className={cn("relative min-w-0 p-4 sm:p-5", pillar.tone)}>
+                        {details.overlay(childOverall, pillar.key, pillar.label)}
                         <div className="flex items-center gap-1.5 text-xs font-medium"><pillar.icon className="size-4 shrink-0" aria-hidden="true" />{pillar.label}</div>
                         <p className="mt-3 text-2xl font-bold leading-none tabular-nums text-gray-950 sm:text-3xl">{pillar.score}<span className="ml-0.5 text-xs font-normal text-gray-500">/{pillar.maxScore}</span></p>
                         <p className="mt-2 break-words text-xs leading-relaxed text-gray-600">{pillar.detail}</p>
@@ -202,20 +211,31 @@ export default function ParentBestPerformancePage() {
                     gender={activeStudent?.gender}
                     rank={`${t("parentPages", "rankLabel", lang)} ${ibadahData.findIndex((performer) => performer.studentId === activeId) + 1}/${ibadahData.length}`}
                     score={childIbadah.score}
+                    scoreDetails={details.overlay(childIbadah, "score")}
                     percentage={childIbadah.scorePercentage}
                     scoreLabel={t("parentPages", "scoreLabel", lang)}
                     heading={lang === "ml" ? "കുട്ടിയുടെ ഇബാദത്ത് പ്രകടനം" : "Your child's Ibadah performance"}
                     illustrated
                   >
                     {[
-                      { label: t("parentPages", "prayersLabel", lang), value: childIbadah.totalPrayers, icon: Heart, tone: "from-white via-white bg-linear-120 to-primary-50/40 text-primary-700" },
-                      { label: t("parentPages", "pagesLabel", lang), value: childIbadah.totalQuranPages, icon: BookOpen, tone: "from-white via-white bg-linear-120 to-sky-50/40 text-sky-700" },
-                      { label: t("parentPages", "streakLabel", lang), value: `${childIbadah.streak}d`, icon: Flame, tone: "from-white via-white bg-linear-120 to-amber-50/40 text-amber-700" },
-                      { label: t("parentPages", "consistencyLabel", lang), value: `${childIbadah.consistency}%`, icon: Target, tone: "from-white via-white bg-linear-120 to-violet-50/40 text-violet-700" },
-                    ].map((stat) => <div key={stat.label} className={cn("min-w-0 p-4 sm:p-5", stat.tone)}><div className="flex items-center gap-1.5 text-xs font-medium"><stat.icon className="size-4 shrink-0" aria-hidden="true" />{stat.label}</div><p className="mt-3 text-2xl font-bold leading-none tabular-nums text-gray-950 sm:text-3xl">{stat.value}</p></div>)}
+                      { key: "prayers" as const, label: t("parentPages", "prayersLabel", lang), value: childIbadah.totalPrayers, icon: Heart, tone: "from-white via-white bg-linear-120 to-primary-50/40 text-primary-700" },
+                      { key: "pages" as const, label: t("parentPages", "pagesLabel", lang), value: childIbadah.totalQuranPages, icon: BookOpen, tone: "from-white via-white bg-linear-120 to-sky-50/40 text-sky-700" },
+                      { key: "streak" as const, label: t("parentPages", "streakLabel", lang), value: `${childIbadah.streak}d`, icon: Flame, tone: "from-white via-white bg-linear-120 to-amber-50/40 text-amber-700" },
+                      { key: "consistency" as const, label: t("parentPages", "consistencyLabel", lang), value: `${childIbadah.consistency}%`, icon: Target, tone: "from-white via-white bg-linear-120 to-violet-50/40 text-violet-700" },
+                    ].map((stat) => (
+                      <div key={stat.label} className={cn("relative min-w-0 p-4 sm:p-5", stat.tone)}>
+                        {details.overlay(childIbadah, stat.key, stat.label)}
+                        <div className="flex items-center gap-1.5 text-xs font-medium"><stat.icon className="size-4 shrink-0" aria-hidden="true" />{stat.label}</div><p className="mt-3 text-2xl font-bold leading-none tabular-nums text-gray-950 sm:text-3xl">{stat.value}</p>
+                      </div>
+                    ))}
                     {Object.entries(childIbadah.customCounts ?? {}).map(([key, value]) => {
                       const item = ibadahResponse?.customItems?.find((customItem) => customItem.key === key);
-                      return <div key={key} className="min-w-0 bg-linear-120 from-white via-white to-fuchsia-50/40 p-4 text-fuchsia-700 sm:p-5"><div className="flex items-center gap-1.5 text-xs font-medium"><Icon icon={item?.icon || "lucide:hash"} className="size-4 shrink-0" aria-hidden="true" />{item?.label ?? key}</div><p className="mt-3 text-2xl font-bold leading-none tabular-nums text-gray-950 sm:text-3xl">{value}</p></div>;
+                      return (
+                        <div key={key} className="relative min-w-0 bg-linear-120 from-white via-white to-fuchsia-50/40 p-4 text-fuchsia-700 sm:p-5">
+                          {details.overlay(childIbadah, `custom:${key}`, item?.label ?? key)}
+                          <div className="flex items-center gap-1.5 text-xs font-medium"><Icon icon={item?.icon || "lucide:hash"} className="size-4 shrink-0" aria-hidden="true" />{item?.label ?? key}</div><p className="mt-3 text-2xl font-bold leading-none tabular-nums text-gray-950 sm:text-3xl">{value}</p>
+                        </div>
+                      );
                     })}
                   </ScoreHero>
                 </div>
@@ -230,29 +250,31 @@ export default function ParentBestPerformancePage() {
               <div className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-100 bg-white">
                   {performerCount === 0 ? <p className="p-2 text-center text-sm text-gray-500">{lang === "ml" ? "ഈ കാലയളവിലെ വിവരങ്ങൾ ലഭ്യമല്ല" : "No performance records found for this period"}</p>
                     : isOverall ? overallData.map((performer) => (
-                      <div key={performer.studentId} className={cn("bg-white flex items-center gap-4 p-2 px-4  sm:px-6", ids.includes(performer.studentId) && "")}>
+                      <div key={performer.studentId} className={cn("relative bg-white flex items-center gap-4 p-2 px-4  sm:px-6", ids.includes(performer.studentId) && "")}>
+                        {details.overlay(performer)}
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-gray-950">{performer.name}{ids.includes(performer.studentId) && <span className="ml-2 text-xs font-medium text-primary-700">{t("parentPages", "myChildBestPerf", lang)}</span>}</p>
                           <p className="mt-1 text-xs text-gray-500">{performer.className} · {performer.adno}</p>
                           <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] leading-relaxed text-gray-500 sm:text-xs">
-                            {performer.attendance.maxScore > 0 && <BestPerformanceMetric icon={CalendarDays} iconClassName="text-primary-700" label={lang === "ml" ? "ഹാജർ" : "Attendance"} value={`${performer.attendance.score}/${performer.attendance.maxScore}`} />}
-                            {performer.homework.maxScore > 0 && <BestPerformanceMetric icon={BookOpen} iconClassName="text-sky-700" label={lang === "ml" ? "ഹോംവർക്ക്" : "Homework"} value={`${performer.homework.score}/${performer.homework.maxScore}`} />}
-                            {performer.exam.maxScore > 0 && <BestPerformanceMetric icon={GraduationCap} iconClassName="text-amber-700" label={lang === "ml" ? "പരീക്ഷ" : "Exams"} value={`${performer.exam.score}/${performer.exam.maxScore}`} />}
-                            {performer.ibadah.maxScore > 0 && <BestPerformanceMetric icon={Heart} iconClassName="text-violet-700" label={lang === "ml" ? "ഇബാദത്ത്" : "Ibadah"} value={`${performer.ibadah.score}/${performer.ibadah.maxScore}`} />}
+                            {performer.attendance.maxScore > 0 && <BestPerformanceMetric trigger={details.trigger(performer, "attendance")} icon={CalendarDays} iconClassName="text-primary-700" label={lang === "ml" ? "ഹാജർ" : "Attendance"} value={`${performer.attendance.score}/${performer.attendance.maxScore}`} />}
+                            {performer.homework.maxScore > 0 && <BestPerformanceMetric trigger={details.trigger(performer, "homework")} icon={BookOpen} iconClassName="text-sky-700" label={lang === "ml" ? "ഹോംവർക്ക്" : "Homework"} value={`${performer.homework.score}/${performer.homework.maxScore}`} />}
+                            {performer.exam.maxScore > 0 && <BestPerformanceMetric trigger={details.trigger(performer, "exam")} icon={GraduationCap} iconClassName="text-amber-700" label={lang === "ml" ? "പരീക്ഷ" : "Exams"} value={`${performer.exam.score}/${performer.exam.maxScore}`} />}
+                            {performer.ibadah.maxScore > 0 && <BestPerformanceMetric trigger={details.trigger(performer, "ibadah")} icon={Heart} iconClassName="text-violet-700" label={lang === "ml" ? "ഇബാദത്ത്" : "Ibadah"} value={`${performer.ibadah.score}/${performer.ibadah.maxScore}`} />}
                           </p>
                         </div>
                         <strong className="shrink-0 text-lg font-semibold tabular-nums text-gray-950">{performer.totalScore}<span className="text-xs font-normal text-gray-400">/{totalMaxScore(performer)}</span></strong>
                       </div>
                     )) : ibadahData.map((performer) => (
-                      <div key={performer.studentId} className={cn("bg-white flex items-center gap-4 p-2  px-4 sm:px-6", ids.includes(performer.studentId) && "")}>
+                      <div key={performer.studentId} className={cn("relative bg-white flex items-center gap-4 p-2  px-4 sm:px-6", ids.includes(performer.studentId) && "")}>
+                         {details.overlay(performer)}
                          <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-gray-950">{performer.name}{ids.includes(performer.studentId) && <span className="ml-2 text-xs font-medium text-primary-700">{t("parentPages", "myChildBestPerf", lang)}</span>}</p>
                           <p className="mt-1 text-xs text-gray-500">{performer.adno}</p>
                           <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] leading-relaxed text-gray-500 sm:text-xs">
-                            <BestPerformanceMetric icon={Heart} iconClassName="text-primary-700" label={t("parentPages", "prayersLabel", lang)} value={performer.totalPrayers} />
-                            <BestPerformanceMetric icon={BookOpen} iconClassName="text-sky-700" label={t("parentPages", "pagesLabel", lang)} value={performer.totalQuranPages} />
-                            <BestPerformanceMetric icon={Flame} iconClassName="text-amber-700" label={t("parentPages", "streakLabel", lang)} value={`${performer.streak}d`} />
-                            <BestPerformanceMetric icon={Target} iconClassName="text-violet-700" label={t("parentPages", "consistencyLabel", lang)} value={`${performer.consistency}%`} />
+                            <BestPerformanceMetric trigger={details.trigger(performer, "prayers")} icon={Heart} iconClassName="text-primary-700" label={t("parentPages", "prayersLabel", lang)} value={performer.totalPrayers} />
+                            <BestPerformanceMetric trigger={details.trigger(performer, "pages")} icon={BookOpen} iconClassName="text-sky-700" label={t("parentPages", "pagesLabel", lang)} value={performer.totalQuranPages} />
+                            <BestPerformanceMetric trigger={details.trigger(performer, "streak")} icon={Flame} iconClassName="text-amber-700" label={t("parentPages", "streakLabel", lang)} value={`${performer.streak}d`} />
+                            <BestPerformanceMetric trigger={details.trigger(performer, "consistency")} icon={Target} iconClassName="text-violet-700" label={t("parentPages", "consistencyLabel", lang)} value={`${performer.consistency}%`} />
                           </p>
                          </div>
                         <strong className="shrink-0 text-lg font-semibold tabular-nums text-gray-950">{performer.score}</strong>

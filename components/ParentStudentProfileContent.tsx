@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { ResponsivePopover } from "@/components/ui/responsivePopover";
 import { Textarea } from "@/components/ui/textarea";
 import { DrawerSelector } from "@/components/DrawerSelector";
+import { StudentAvatar } from "@/components/teacher/StudentAvatar";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   useStudentProfileV2,
   useUpdateStudent,
@@ -46,11 +48,14 @@ export function ParentStudentProfileContent({
 
   const [showEdit, setShowEdit] = useState(false);
   const [editForm, setEditForm] = useState({
+    dateOfBirth: "",
+    address: "",
     bloodGroup: "",
     emergencyContactName: "",
     emergencyContactPhone: "",
     medicalNotes: "",
   });
+  const [editTab, setEditTab] = useState("details");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const { crop: cropAvatar, modal: avatarCropperModal } = useAvatarCropper();
@@ -86,19 +91,25 @@ export function ParentStudentProfileContent({
   const openEdit = () => {
     if (!student) return;
     setEditForm({
+      dateOfBirth: student.dateOfBirth?.slice(0, 10) ?? "",
+      address: student.address ?? "",
       bloodGroup: student.bloodGroup ?? "",
       emergencyContactName: student.emergencyContactName ?? "",
       emergencyContactPhone: student.emergencyContactPhone ?? "",
       medicalNotes: student.medicalNotes ?? "",
     });
+    setEditTab("details");
     setShowEdit(true);
   };
 
   const handleSave = async () => {
     if (!student) return;
-    const payload: Record<string, any> = {};
+    const payload: Record<string, any> = {
+      dateOfBirth: editForm.dateOfBirth || undefined,
+      address: editForm.address,
+    };
     for (const [key, value] of Object.entries(editForm)) {
-      if (value) payload[key] = value;
+      if (key !== "dateOfBirth" && key !== "address" && value) payload[key] = value;
     }
     try {
       await updateMutation.mutateAsync({ studentId: student.id, data: payload });
@@ -164,15 +175,7 @@ export function ParentStudentProfileContent({
         animate={{ opacity: 1, y: 0 }}
         className="flex flex-col items-center px-4 pb-5 pt-5 text-center md:pt-7"
       >
-        <div className="size-20 shrink-0 overflow-hidden rounded-full bg-linear-120 from-primary-200 to-primary-850 md:size-24">
-          {student.photoUrl ? (
-            <img src={student.photoUrl} alt={student.name} className="h-full w-full object-cover" />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-4xl font-semibold text-white md:text-5xl">
-              {student.name.charAt(0)}
-            </div>
-          )}
-        </div>
+        <StudentAvatar name={student.name} gender={student.gender ?? undefined} photoUrl={student.photoUrl} size="lg" className="size-20 md:size-24" />
         <h2 className="mt-3 max-w-full break-words text-xl font-bold leading-tight md:text-2xl">
           {studentName}
         </h2>
@@ -319,6 +322,7 @@ export function ParentStudentProfileContent({
       <ResponsivePopover
         open={showEdit}
         onOpenChange={setShowEdit}
+        desktopView="right-drawer"
         title={t("parentPages", "editStudent", lang)}
         description={student.name}
         
@@ -336,21 +340,18 @@ export function ParentStudentProfileContent({
           </div>
         }
       >
-        <div className="space-y-6 pb-4">
+        <Tabs value={editTab} onValueChange={setEditTab} className="pb-4">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="details">Student details</TabsTrigger>
+            <TabsTrigger value="health">Health & emergency</TabsTrigger>
+          </TabsList>
+          <TabsContent value="details" className="space-y-6 pt-4">
           <section>
             <p className="mb-3 text-xs font-bold uppercase tracking-wide text-gray-700">
               {t("parentPages", "photoSection", lang)}
             </p>
             <div className="flex items-center gap-4">
-              {avatarPreview ? (
-                <img src={avatarPreview} alt="Preview" className="h-20 w-20 rounded-xl object-cover" />
-              ) : student.photoUrl ? (
-                <img src={student.photoUrl} alt={student.name} className="h-20 w-20 rounded-xl object-cover" />
-              ) : (
-                <div className="flex h-20 w-20 items-center justify-center rounded-xl bg-gray-100 text-gray-400">
-                  <User className="h-8 w-8" />
-                </div>
-              )}
+              <StudentAvatar name={student.name} gender={student.gender ?? undefined} photoUrl={avatarPreview ?? student.photoUrl} size="lg" className="size-20 rounded-xl" />
               <Input
                 ref={photoInputRef}
                 type="file"
@@ -382,7 +383,20 @@ export function ParentStudentProfileContent({
             </div>
           </section>
 
-          <section className="border-t border-gray-100 pt-5">
+          <section className="space-y-4 border-t border-gray-100 pt-5">
+            <div>
+              <label htmlFor="student-date-of-birth" className={labelCls}>{t("parentPages", "dateOfBirthLabel", lang)}</label>
+              <Input id="student-date-of-birth" type="date" size="lg" value={editForm.dateOfBirth} onChange={(e) => setEditForm((form) => ({ ...form, dateOfBirth: e.target.value }))} />
+            </div>
+            <div>
+              <label htmlFor="student-address" className={labelCls}>{t("parentPages", "addressLabel", lang)}</label>
+              <Textarea id="student-address" value={editForm.address} onChange={(e) => setEditForm((form) => ({ ...form, address: e.target.value }))} placeholder="Street address" />
+            </div>
+          </section>
+          </TabsContent>
+
+          <TabsContent value="health" className="space-y-6 pt-4">
+          <section>
             <p className="mb-3 text-xs font-bold uppercase tracking-wide text-amber-700">
               {t("parentPages", "healthEmergency", lang)}
             </p>
@@ -441,7 +455,8 @@ export function ParentStudentProfileContent({
               </div>
             </div>
           </section>
-        </div>
+          </TabsContent>
+        </Tabs>
       </ResponsivePopover>
     </div>
     {avatarCropperModal}

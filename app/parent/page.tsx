@@ -2,6 +2,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { PageHeaderSwitchers } from "@/components/ui/PageHeader";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { BestPerformerCard } from "@/components/parent/BestPerformerCard";
+import { DailyStartupScreens } from "@/components/parent/DailyStartupScreens";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useAuthStore } from "@/store/auth";
@@ -392,6 +393,16 @@ export default function ParentDashboard() {
           </ul>
         </section>
       </div>
+      <DailyStartupScreens
+        studentId={activeId}
+        studentName={activeStudent?.name}
+        studentClass={activeStudent?.className}
+        studentAvatar={activeStudent?.photoUrl ?? activeStudent?.photo}
+        attendanceRecords={attendance?.records}
+        ibadahLogs={ibadah?.logs}
+        homeworkItems={hwItems}
+        isLoading={loadingAttendance || loadingIbadah || loadingHomework}
+      />
     </DashboardLayout>
   );
 }

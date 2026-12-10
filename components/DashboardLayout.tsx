@@ -18,6 +18,7 @@ import { DrawerSelector } from "@/components/DrawerSelector";
 import { StudentAvatar } from "@/components/teacher/StudentAvatar";
 import { DashboardLayoutSkeleton } from "@/components/ui/Skeleton";
 import { usePwaInstall } from "@/lib/pwa";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
 // ── Super Admin Viewing Banner ─────────────────────────────────────────────────
 
@@ -569,9 +570,15 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-    <div className="min-h-[100svh] bg-primary-50/50 overflow-x-clip min-w-0 max-w-full">
+    <SidebarProvider
+      style={{
+        "--sidebar-width": "18rem",
+        "--sidebar-width-mobile": "18rem",
+      } as React.CSSProperties}
+      className="min-h-[100svh]  "
+    >
       <Sidebar isOpen={isMobileSidebarOpen} onClose={() => setIsMobileSidebarOpen(false)} />
-      <div className="lg:pl-64 flex flex-col min-h-[100svh] min-w-0 max-w-full overflow-x-hidden">
+      <SidebarInset className="min-h-[100svh] min-w-0 max-w-full overflow-x-hidden bg-gray-100">
         <SuperAdminViewingBanner />
 
         {/* ── Desktop top bar ────────────────────────────────── */}
@@ -603,12 +610,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           </div>
         </header> */}
 
-        <main className="w-full max-w-7xl 2xl:max-w-[1720px] mx-auto *:p-3 sm:*:p-4 lg:*:p-6 pb-28 lg:pb-8 flex-1 transition-all min-w-0 max-w-full overflow-x-hidden">{children}</main>
-      </div>
-    </div>
+        <div className="w-full max-w-7xl 2xl:max-w-[1720px] mx-auto *:p-3 sm:*:p-4 lg:*:p-6 pb-28 lg:pb-8 flex-1 transition-all min-w-0 max-w-full overflow-x-hidden">{children}</div>
+      </SidebarInset>
       <BottomNav onOpenMenu={() => setIsMobileSidebarOpen(true)} />
-
-
+    </SidebarProvider>
     </>
   );
 }

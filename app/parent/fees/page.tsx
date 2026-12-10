@@ -723,13 +723,13 @@ export default function ParentFeesPage() {
                           <span className="block truncate text-sm font-semibold text-gray-950">{feeType.name}</span>
                           <span className="mt-1 block text-xs text-gray-600">
                             {feeType.kind === "ONE_TIME" ? t("parentPages", "frequencyOneTime", lang) : frequency ?? t("teacherPages", "feeTypeRecurring", lang)}
-                            {" · "}{feeType.isDonation ? t("teacherPages", "feeTypeDonation", lang) : formatAmount(Number(feeType.amount))}
+                            {" · "}{feeType.isDonation ? t("teacherPages", "feeTypeDonation", lang) : formatAmount(Number(feeType.overrideAmount ?? feeType.amount))}
                           </span>
                         </span>
                         <span className={cn("shrink-0 my-auto ml-auto text-right text-xs font-semibold tabular-nums", STATUS_META[status].text)}>
 
                           {status !== "WAIVED" && (
-                            <span className="block">{formatAmount(status === "PAID" ? totals.paid : payments.length === 0 ? Number(feeType.amount) : Math.max(0, totals.due - totals.paid))}</span>
+                            <span className="block">{formatAmount(status === "PAID" ? totals.paid : payments.length === 0 ? Number(feeType.overrideAmount ?? feeType.amount) : Math.max(0, totals.due - totals.paid))}</span>
                           )}
                           <span className="block">{t("parentPages", STATUS_META[status].labelKey as any, lang)}</span>
                         </span>
@@ -771,7 +771,7 @@ export default function ParentFeesPage() {
       >
         {selectedFeeType && (() => {
           const totals = selectedTypePayments.length === 0 && selectedFeeType.kind === "ONE_TIME"
-            ? { due: Number(selectedFeeType.amount), paid: 0 }
+            ? { due: Number(selectedFeeType.overrideAmount ?? selectedFeeType.amount), paid: 0 }
             : feeTotals(selectedTypePayments);
           const status = feeStatus(selectedTypePayments);
           const groups = new Map<string, { label: string; payments: ParentPayment[] }>();
@@ -795,7 +795,7 @@ export default function ParentFeesPage() {
                 </div>
                 <p className="mt-1 text-xs text-gray-600">
                   {selectedFeeType.kind === "ONE_TIME" ? t("parentPages", "frequencyOneTime", lang) : getFrequencyLabel(selectedFeeType.frequency, selectedFeeType.kind, lang)}
-                  {" · "}{selectedFeeType.isDonation ? t("teacherPages", "feeTypeDonation", lang) : formatAmount(Number(selectedFeeType.amount))}
+                  {" · "}{selectedFeeType.isDonation ? t("teacherPages", "feeTypeDonation", lang) : formatAmount(Number(selectedFeeType.overrideAmount ?? selectedFeeType.amount))}
                 </p>
                 <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-gray-200/70 pt-3 text-sm">
                   <div><dt className="text-xs text-gray-500">{t("teacherPages", "feeTotalAmount", lang)}</dt><dd className="mt-1 font-semibold tabular-nums">{formatAmount(totals.due)}</dd></div>

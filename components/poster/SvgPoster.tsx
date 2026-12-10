@@ -12,6 +12,11 @@ const inlineSvgMarkup = (markup: string, prefix: string) =>
       (_match, name: string, index: string) => `${prefix}-${name}${index}`,
     );
 
+const bestPerformanceFullRankMarkup = inlineSvgMarkup(
+  bestPerformanceFullRankSvg,
+  "bp-full",
+);
+
 type SvgTemplateLoader = () => Promise<{ default: string }>;
 
 function useSvgTemplate(loader: SvgTemplateLoader, prefix: string) {
