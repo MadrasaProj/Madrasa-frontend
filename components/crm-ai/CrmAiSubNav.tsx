@@ -72,7 +72,7 @@ export function CrmAiSubNav({ className }: CrmAiSubNavProps) {
   return (
     <div className={cn("space-y-2 mb-4 sm:mb-5 select-none", className)}>
       {/* Beta Header Ribbon */}
-      <div className="bg-gradient-to-r from-emerald-800 via-teal-800 to-emerald-900 text-white rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-sm border border-emerald-700/50">
+      {/* <div className="bg-gradient-to-r from-emerald-800 via-teal-800 to-emerald-900 text-white rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-sm border border-emerald-700/50">
         <div className="flex items-center gap-2.5">
           <div className="p-1.5 bg-white/15 rounded-xl">
             <Sparkles className="w-4 h-4 text-emerald-300" />
@@ -101,7 +101,7 @@ export function CrmAiSubNav({ className }: CrmAiSubNavProps) {
             <span>Switch to Classic CRM</span>
           </Link>
         </div>
-      </div>
+      </div> */}
 
       {/* Module Navigation Tabs */}
       <nav
@@ -117,7 +117,8 @@ export function CrmAiSubNav({ className }: CrmAiSubNavProps) {
             const Icon = item.icon;
             const isActive =
               currentPath === item.href ||
-              (item.href !== "/admin/crm-ai/leads" && currentPath.startsWith(item.href));
+              (item.href !== "/admin/crm-ai/leads" &&
+                currentPath.startsWith(item.href));
 
             return (
               <Link
@@ -128,7 +129,7 @@ export function CrmAiSubNav({ className }: CrmAiSubNavProps) {
                   "group relative flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold tracking-tight transition-all duration-200 shrink-0 select-none",
                   isActive
                     ? "bg-emerald-600 text-white shadow-sm shadow-emerald-600/25 ring-1 ring-emerald-500/20"
-                    : "text-gray-600 hover:text-emerald-800 hover:bg-emerald-50/70"
+                    : "text-gray-600 hover:text-emerald-800 hover:bg-emerald-50/70",
                 )}
               >
                 <Icon
@@ -136,11 +137,15 @@ export function CrmAiSubNav({ className }: CrmAiSubNavProps) {
                     "w-4 h-4 transition-transform duration-200 shrink-0",
                     isActive
                       ? "text-white"
-                      : "text-gray-400 group-hover:text-emerald-700 group-hover:scale-110"
+                      : "text-gray-400 group-hover:text-emerald-700 group-hover:scale-110",
                   )}
                 />
-                <span className="hidden md:inline whitespace-nowrap">{item.label}</span>
-                <span className="md:hidden whitespace-nowrap">{item.shortLabel}</span>
+                <span className="hidden md:inline whitespace-nowrap">
+                  {item.label}
+                </span>
+                <span className="md:hidden whitespace-nowrap">
+                  {item.shortLabel}
+                </span>
 
                 {item.badge && (
                   <span
@@ -148,7 +153,7 @@ export function CrmAiSubNav({ className }: CrmAiSubNavProps) {
                       "text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full ml-0.5 leading-none",
                       isActive
                         ? "bg-white/20 text-white"
-                        : "bg-emerald-100 text-emerald-800"
+                        : "bg-emerald-100 text-emerald-800",
                     )}
                   >
                     {item.badge}
