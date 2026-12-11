@@ -280,12 +280,22 @@ export function bulkImportLeads(
 }
 
 export interface BulkLeadActionPayload {
-  leadIds: string[];
+  leadIds?: string[];
+  uniqueIdRange?: { from: string; to: string; prefix?: string };
   action: "ASSIGN" | "STATUS" | "FOLLOW_UP" | "DELETE";
   contributors?: Array<{ userId: string; percentage?: number; role?: string; notes?: string }>;
   status?: string;
   followUpDate?: string | null;
   remarks?: string;
+}
+
+export function getUniqueIdRangeCount(
+  params: { from: string; to: string; prefix?: string },
+  token: string,
+) {
+  const qs = new URLSearchParams({ from: params.from, to: params.to });
+  if (params.prefix?.trim()) qs.set("prefix", params.prefix.trim());
+  return getJson<{ count: number }>(`/crm/leads/unique-id-range-count?${qs.toString()}`, token);
 }
 
 export function bulkLeadAction(payload: BulkLeadActionPayload, token: string) {

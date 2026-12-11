@@ -535,7 +535,7 @@ export function LeadWhatsAppHub({
         return;
       }
 
-      executeWithDuplicateCheck("Voice Note", "Voice Note", async (confirmDuplicate) => {
+      void (async () => {
         setSending(true);
         try {
           const ext = mimeType.includes("webm") ? "webm" : "ogg";
@@ -549,7 +549,7 @@ export function LeadWhatsAppHub({
             recordedLive: true,
             preferredUserId: selectedSenderId || undefined,
             quotedMessageId: replyTo?.id,
-            confirmDuplicate,
+            confirmDuplicate: true,
           });
           setReplyTo(null);
           loadMessages(true);
@@ -563,7 +563,7 @@ export function LeadWhatsAppHub({
           setRecordingSeconds(0);
           audioChunksRef.current = [];
         }
-      }, "audio");
+      })();
     };
 
     recorder.stop();
@@ -583,69 +583,60 @@ export function LeadWhatsAppHub({
   const handleSendAttachedFile = async () => {
     if (!token || !attachedFile || sending) return;
     const file = attachedFile;
-    const duplicateKey = inputText.trim() || file.name;
-    executeWithDuplicateCheck(`Attachment "${file.name}"`, duplicateKey, async (confirmDuplicate) => {
-      setSending(true);
-      waPresence.stopPresence();
-      setUploadingMedia(true);
-      try {
-        const uploaded = await uploadWhatsAppMedia(token, file);
-        await sendWhatsAppMessage(token, {
-          leadId: lead.id,
-          text: inputText.trim() || uploaded.originalName,
-          mediaUrl: uploaded.url,
-          mediaType: uploaded.mediaType,
-          fileName: uploaded.originalName,
-          caption: inputText.trim() || uploaded.originalName,
-          preferredUserId: selectedSenderId || undefined,
-          quotedMessageId: replyTo?.id,
-          confirmDuplicate,
-        });
-        setAttachedFile(null);
-        setInputText("");
-        setReplyTo(null);
-        loadMessages(true);
-        setFeedbackMsg(`Attachment "${uploaded.originalName}" queued for WhatsApp delivery.`);
-        setTimeout(() => setFeedbackMsg(null), 3500);
-      } catch (err: any) {
-        showFeedbackError(err, "Failed to send attachment");
-      } finally {
-        setSending(false);
-        setUploadingMedia(false);
-      }
-    });
+    setSending(true);
+    waPresence.stopPresence();
+    setUploadingMedia(true);
+    try {
+      const uploaded = await uploadWhatsAppMedia(token, file);
+      await sendWhatsAppMessage(token, {
+        leadId: lead.id,
+        text: inputText.trim() || uploaded.originalName,
+        mediaUrl: uploaded.url,
+        mediaType: uploaded.mediaType,
+        fileName: uploaded.originalName,
+        caption: inputText.trim() || uploaded.originalName,
+        preferredUserId: selectedSenderId || undefined,
+        quotedMessageId: replyTo?.id,
+        confirmDuplicate: true,
+      });
+      setAttachedFile(null);
+      setInputText("");
+      setReplyTo(null);
+      loadMessages(true);
+      setFeedbackMsg(`Attachment "${uploaded.originalName}" queued for WhatsApp delivery.`);
+      setTimeout(() => setFeedbackMsg(null), 3500);
+    } catch (err: any) {
+      showFeedbackError(err, "Failed to send attachment");
+    } finally {
+      setSending(false);
+      setUploadingMedia(false);
+    }
   };
 
-  const handleSendText = async (confirmDuplicate = false) => {
+  const handleSendText = async () => {
     if (!token || !inputText.trim() || sending) return;
     const textToSend = inputText.trim();
 
-    executeWithDuplicateCheck("text message", textToSend, async (confirmDuplicate) => {
-      setSending(true);
-      waPresence.stopPresence();
-      try {
-        await sendWhatsAppMessage(token, {
-          leadId: lead.id,
-          text: textToSend,
-          preferredUserId: selectedSenderId || undefined,
-          quotedMessageId: replyTo?.id,
-          confirmDuplicate,
-        });
-        setInputText("");
-        setReplyTo(null);
-        loadMessages(true);
-        setFeedbackMsg("Message queued. It will send in order.");
-        setTimeout(() => setFeedbackMsg(null), 3000);
-      } catch (err: any) {
-        if (!confirmDuplicate && err?.code === "409") {
-          setDuplicateWarning({ isOpen: true, title: "text message", action: () => { void handleSendText(true); } });
-          return;
-        }
-        showFeedbackError(err, "Failed to send message. Please ensure a WhatsApp session is connected.");
-      } finally {
-        setSending(false);
-      }
-    }, undefined, confirmDuplicate);
+    setSending(true);
+    waPresence.stopPresence();
+    try {
+      await sendWhatsAppMessage(token, {
+        leadId: lead.id,
+        text: textToSend,
+        preferredUserId: selectedSenderId || undefined,
+        quotedMessageId: replyTo?.id,
+        confirmDuplicate: true,
+      });
+      setInputText("");
+      setReplyTo(null);
+      loadMessages(true);
+      setFeedbackMsg("Message queued. It will send in order.");
+      setTimeout(() => setFeedbackMsg(null), 3000);
+    } catch (err: any) {
+      showFeedbackError(err, "Failed to send message. Please ensure a WhatsApp session is connected.");
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleRetryFailedMessage = async (messageId: string) => {
@@ -691,29 +682,27 @@ export function LeadWhatsAppHub({
     }>;
   }, confirmDuplicate = false) => {
     if (!token) return;
-    executeWithDuplicateCheck(`Bundle: "${bundle.title}"`, bundle.title, async (confirmDuplicate) => {
-      setSending(true);
-      waPresence.stopPresence();
-      try {
-        await sendWhatsAppBundle(token, {
-          leadId: lead.id,
-          bundleTitle: bundle.title,
-          confirmDuplicate,
-          items: bundle.items,
-        });
-        loadMessages(true);
-        setFeedbackMsg(`Bundle "${bundle.title}" queued. Messages will send one at a time with safety delays.`);
-        setTimeout(() => setFeedbackMsg(null), 4000);
-      } catch (err: any) {
-        if (!confirmDuplicate && err?.code === "409") {
-          setDuplicateWarning({ isOpen: true, title: `Bundle: "${bundle.title}"`, action: () => { void handleSendStatusBundle(bundle, true); } });
-          return;
-        }
-        showFeedbackError(err, "Failed to send bundle");
-      } finally {
-        setSending(false);
+    setSending(true);
+    waPresence.stopPresence();
+    try {
+      await sendWhatsAppBundle(token, {
+        leadId: lead.id,
+        bundleTitle: bundle.title,
+        confirmDuplicate,
+        items: bundle.items,
+      });
+      loadMessages(true);
+      setFeedbackMsg(`Bundle "${bundle.title}" queued. Messages will send one at a time with safety delays.`);
+      setTimeout(() => setFeedbackMsg(null), 4000);
+    } catch (err: any) {
+      if (!confirmDuplicate && err?.code === "409") {
+        setDuplicateWarning({ isOpen: true, title: `Bundle: "${bundle.title}"`, action: () => { void handleSendStatusBundle(bundle, true); } });
+        return;
       }
-    }, undefined, confirmDuplicate);
+      showFeedbackError(err, "Failed to send bundle");
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleApplyAiStatus = async (insightId: string) => {
@@ -1043,6 +1032,7 @@ export function LeadWhatsAppHub({
                               <WhatsAppVoiceNote
                                 src={getWhatsAppMediaUrl(msg.mediaUrl)}
                                 outbound={isOutbound}
+                                played={msg.status === "PLAYED" || Boolean(msg.whatsappPlayedReceiptAt)}
                                 label={msg.audioMode === "file" ? "Audio file" : "Voice message"}
                                 durationSeconds={msg.mediaDurationSeconds}
                                 onPlay={() => requestPlayedReceipt(msg)}
@@ -1145,7 +1135,7 @@ export function LeadWhatsAppHub({
                                 msg.status === "PENDING" ? <Clock className="w-3 h-3 text-amber-600" /> :
                                 msg.status === "SENDING" ? <RefreshCw className="w-3 h-3 animate-spin text-emerald-700" /> :
                                 msg.status === "DELIVERED" || msg.status === "READ" || msg.status === "PLAYED"
-                                  ? <CheckCheck className={`w-3.5 h-3.5 ${msg.status === "READ" || msg.status === "PLAYED" ? "text-[#53bdeb]" : "text-[#667781]"}`} />
+                                  ? <CheckCheck className={`w-3.5 h-3.5 ${msg.status === "READ" || msg.status === "PLAYED" ? "text-[#0284c7]" : "text-[#667781]"}`} />
                                   : <Check className="w-3.5 h-3.5 text-[#667781]" />}
                               {["UNKNOWN", "FAILED", "SENDING", "PENDING"].includes(msg.status) && (
                                 <span>{msg.status === "UNKNOWN" ? "Check WhatsApp" : msg.status === "FAILED" ? "Not sent" : msg.status === "SENDING" ? (msg.messageType === "audio" && msg.audioMode !== "file" ? "Recording…" : "Sending…") : `Queued · ${new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}</span>

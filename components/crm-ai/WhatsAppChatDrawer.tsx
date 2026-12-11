@@ -139,7 +139,8 @@ export function WhatsAppChatDrawer({
   const waPresence = useWhatsAppPresence(token, leadId, selectedSenderId, isOpen);
   const remotePresence = useRemoteWhatsAppPresence(token, leadId, currentUser?.id, isOpen);
   const defaultSenderForLeadRef = useRef<string>("");
-  const [filterUserId, setFilterUserId] = useState<string>("ALL");
+  const defaultFilterForLeadRef = useRef<string>("");
+  const [filterUserId, setFilterUserId] = useState<string>(() => currentUser?.id || "");
 
   // Presets & Templates
   const [templates, setTemplates] = useState<WhatsAppTemplateItem[]>([]);
@@ -249,12 +250,17 @@ export function WhatsAppChatDrawer({
     };
     const handleNewMessage = (message: Partial<WhatsAppMessageItem> & { leadId?: string; direction?: string }) => {
       if (message?.leadId !== leadId) return;
-      if (message.direction === "INBOUND") onRefreshLead?.();
+      if (message.direction === "INBOUND") {
+        onRefreshLead?.();
+        if (message.id && isOpen) {
+          void markLeadWhatsAppMessagesRead(token, leadId, [message.id]).catch(() => undefined);
+        }
+      }
       const needsSignedMedia = Boolean(
         (message.mediaUrl?.startsWith("/api/v2/crm/whatsapp/media/") && !message.mediaUrl.includes("signature="))
         || (message.videoThumbnailUrl?.startsWith("/api/v2/crm/whatsapp/media/") && !message.videoThumbnailUrl.includes("signature=")),
       );
-      if (message.id && message.timestamp && !needsSignedMedia && filterUserId === "ALL") {
+      if (message.id && message.timestamp && !needsSignedMedia && (filterUserId === "ALL" || message.userId === filterUserId)) {
         const scroll = messagesScrollRef.current;
         if (scroll && scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 96) {
           stickToBottomRef.current = true;
@@ -330,7 +336,16 @@ export function WhatsAppChatDrawer({
     const defaultSession = connected.find((session) => session.userId === preferredAssignee)
       || connected.find((session) => session.userId === currentUser?.id)
       || connected[0];
-    if (defaultSession) setSelectedSenderId(defaultSession.userId);
+    if (defaultSession) {
+      setSelectedSenderId(defaultSession.userId);
+      if (defaultFilterForLeadRef.current !== leadId) {
+        setFilterUserId(defaultSession.userId);
+        defaultFilterForLeadRef.current = leadId;
+      }
+    } else if (defaultFilterForLeadRef.current !== leadId) {
+      setFilterUserId(currentUser?.id || "ALL");
+      defaultFilterForLeadRef.current = leadId;
+    }
     defaultSenderForLeadRef.current = leadId;
   }, [isOpen, leadId, leadDetail, teamSessions, currentUser?.id]);
 
@@ -564,18 +579,6 @@ export function WhatsAppChatDrawer({
 
   // ── Messaging & Pre-recorded Media ─────────────────────────────
 
-  const isRecentlySent = (payload: { text: string; mediaUrl?: string; mediaType?: string; caption?: string }) => {
-    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-    const text = payload.text.trim().toLowerCase();
-    const caption = payload.caption?.trim().toLowerCase();
-    return messages.some((message) => {
-      if (message.direction !== "OUTBOUND" || new Date(message.timestamp).getTime() < cutoff) return false;
-      return (!!text && message.content.trim().toLowerCase() === text)
-        || (!!payload.mediaUrl && message.mediaUrl === payload.mediaUrl)
-        || (!!payload.mediaType && message.messageType === payload.mediaType && !!caption && message.caption?.trim().toLowerCase() === caption);
-    });
-  };
-
   const handleSendMessage = async (
     customPayload?: { text: string; mediaUrl?: string; mediaType?: string; audioMode?: "voice" | "file"; caption?: string },
     confirmDuplicate = false,
@@ -583,11 +586,6 @@ export function WhatsAppChatDrawer({
     if (!token) return;
     const textToSend = customPayload?.text || inputMessage.trim();
     if (!textToSend && !customPayload?.mediaUrl) return;
-    const outgoing = { ...customPayload, text: textToSend };
-    if (!confirmDuplicate && isRecentlySent(outgoing)) {
-      setDuplicateWarning({ title: customPayload?.mediaType === "audio" ? "voice note" : "message", onConfirm: () => { void handleSendMessage(customPayload, true); } });
-      return;
-    }
 
     setSending(true);
     waPresence.stopPresence();
@@ -792,11 +790,7 @@ export function WhatsAppChatDrawer({
         return;
       }
 
-      if (isRecentlySent({ text: "", mediaType: "audio", caption: "Voice Note" })) {
-        setDuplicateWarning({ title: "voice note", onConfirm: () => { void deliverVoice(audioBlob, mimeType, true); } });
-      } else {
-        void deliverVoice(audioBlob, mimeType);
-      }
+      void deliverVoice(audioBlob, mimeType);
     };
 
     recorder.stop();
@@ -815,14 +809,6 @@ export function WhatsAppChatDrawer({
 
   const handleSendAttachedFile = async (confirmDuplicate = false) => {
     if (!token || !attachedFile || sending) return;
-    const duplicateText = inputMessage.trim() || attachedFile.name;
-    const duplicateMediaType = attachedFile.type.startsWith("audio/") ? "audio"
-      : attachedFile.type.startsWith("image/") ? "image"
-      : attachedFile.type.startsWith("video/") ? "video" : "document";
-    if (!confirmDuplicate && isRecentlySent({ text: duplicateText, mediaType: duplicateMediaType, caption: duplicateText })) {
-      setDuplicateWarning({ title: "attachment", onConfirm: () => { void handleSendAttachedFile(true); } });
-      return;
-    }
     setSending(true);
     waPresence.stopPresence();
     setUploadingMedia(true);
@@ -900,6 +886,7 @@ export function WhatsAppChatDrawer({
         caption: interpolate(variant.caption) || undefined,
         fileName: variant.fileName || undefined,
         audioMode: variant.audioMode === "file" ? "file" as const : "voice" as const,
+        ...(typeof group.replyToStepIndex === "number" ? { replyToStepIndex: group.replyToStepIndex } : {}),
       }];
     });
     if (!items.length) return;
@@ -907,6 +894,7 @@ export function WhatsAppChatDrawer({
       await sendWhatsAppBundle(token, {
         leadId,
         preferredUserId: selectedSenderId || undefined,
+        templateId: template.id,
         bundleTitle: template.title,
         confirmDuplicate,
         items,
@@ -1200,6 +1188,7 @@ export function WhatsAppChatDrawer({
                               <WhatsAppVoiceNote
                                 src={getWhatsAppMediaUrl(msg.mediaUrl)}
                                 outbound={isOutbound}
+                                played={msg.status === "PLAYED" || Boolean(msg.whatsappPlayedReceiptAt)}
                                 label={msg.audioMode === "file" ? "Audio file" : "Voice message"}
                                 durationSeconds={msg.mediaDurationSeconds}
                                 onPlay={() => requestPlayedReceipt(msg)}
@@ -1279,7 +1268,7 @@ export function WhatsAppChatDrawer({
                         <span>{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                         {isOutbound && (
                           <span
-                            className={`ml-0.5 inline-flex items-center gap-1 text-[10px] font-medium ${msg.status === "READ" || msg.status === "PLAYED" ? "text-[#53bdeb]" : msg.status === "FAILED" ? "text-rose-700" : msg.status === "SENDING" ? "text-emerald-700" : msg.status === "PENDING" || msg.status === "UNKNOWN" ? "text-amber-700" : "text-[#667781]"}`}
+                            className={`ml-0.5 inline-flex items-center gap-1 text-[10px] font-medium ${msg.status === "READ" || msg.status === "PLAYED" ? "text-[#0284c7]" : msg.status === "FAILED" ? "text-rose-700" : msg.status === "SENDING" ? "text-emerald-700" : msg.status === "PENDING" || msg.status === "UNKNOWN" ? "text-amber-700" : "text-[#667781]"}`}
                             title={
                               msg.status === "FAILED" ? "Not sent" :
                               msg.status === "UNKNOWN" ? "Delivery is unconfirmed. Check WhatsApp before retrying." :

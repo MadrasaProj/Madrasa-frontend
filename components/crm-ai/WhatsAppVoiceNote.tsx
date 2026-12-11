@@ -5,6 +5,7 @@ import { Mic, Pause, Play } from "lucide-react";
 interface WhatsAppVoiceNoteProps {
   src: string;
   outbound: boolean;
+  played?: boolean;
   onPlay?: () => void;
   className?: string;
   label?: string;
@@ -17,7 +18,7 @@ function formatTime(seconds: number) {
   return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
 }
 
-export function WhatsAppVoiceNote({ src, outbound, onPlay, className = "", label = "Voice message", durationSeconds }: WhatsAppVoiceNoteProps) {
+export function WhatsAppVoiceNote({ src, outbound, played = false, onPlay, className = "", label = "Voice message", durationSeconds }: WhatsAppVoiceNoteProps) {
   const initialDuration = durationSeconds && Number.isFinite(durationSeconds) && durationSeconds > 0 ? durationSeconds : 0;
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -83,7 +84,7 @@ export function WhatsAppVoiceNote({ src, outbound, onPlay, className = "", label
         type="button"
         onClick={() => void toggle()}
         aria-label={playing ? "Pause voice note" : "Play voice note"}
-        className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${outbound ? "bg-emerald-700 text-white" : "bg-emerald-600 text-white"}`}
+        className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-white ${played ? "bg-[#0284c7]" : outbound ? "bg-emerald-700" : "bg-emerald-600"}`}
       >
         {playing ? <Pause className="h-4 w-4 fill-current" /> : <Play className="ml-0.5 h-4 w-4 fill-current" />}
       </button>
@@ -92,13 +93,13 @@ export function WhatsAppVoiceNote({ src, outbound, onPlay, className = "", label
           {bars.map((height, index) => (
             <span
               key={index}
-              className={`min-w-[2px] flex-1 rounded-full ${index / bars.length <= progress ? "bg-emerald-700" : outbound ? "bg-black/35" : "bg-emerald-900/35"}`}
+              className={`min-w-[2px] flex-1 rounded-full ${index / bars.length <= progress ? (played ? "bg-[#0284c7]" : "bg-emerald-700") : played ? "bg-[#0284c7]/35" : outbound ? "bg-black/35" : "bg-emerald-900/35"}`}
               style={{ height }}
             />
           ))}
         </button>
         <div className={`flex items-center justify-between text-[10px] ${outbound ? "text-black/60" : "text-gray-600"}`}>
-          <span className="inline-flex items-center gap-1"><Mic className="h-3 w-3" />{playing ? formatTime(currentTime) : label}</span>
+          <span className={`inline-flex items-center gap-1 ${played ? "text-[#0284c7] font-semibold" : ""}`}><Mic className={`h-3 w-3 ${played ? "text-[#0284c7]" : ""}`} />{playing ? formatTime(currentTime) : label}</span>
           <span>{formatTime(duration)}</span>
         </div>
       </div>

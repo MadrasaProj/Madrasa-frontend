@@ -18,6 +18,7 @@ import {
   WhatsAppTemplateMessageGroup,
   WhatsAppTemplateMessageVariant,
   WhatsAppSequenceItem,
+  WhatsAppAutoReplyRule,
   getWhatsAppTemplates,
   createWhatsAppTemplate,
   updateWhatsAppTemplate,
@@ -31,6 +32,10 @@ import {
   previewWhatsAppTemplate,
   uploadWhatsAppMedia,
   getWhatsAppMediaUrl,
+  getWhatsAppAutoReplies,
+  createWhatsAppAutoReply,
+  updateWhatsAppAutoReply,
+  deleteWhatsAppAutoReply,
 } from "@/lib/crm-whatsapp-api";
 import { listLeads, type LeadListItem } from "@/lib/crm-api";
 import { useAuthStore } from "@/store/auth";
@@ -39,7 +44,7 @@ interface WhatsAppPresetsModalProps {
   isOpen: boolean;
   onClose: () => void;
   leadIdForPreview?: string;
-  initialTab?: "templates" | "sequences";
+  initialTab?: "templates" | "sequences" | "auto-replies";
 }
 
 export function WhatsAppPresetsModal({
@@ -51,9 +56,20 @@ export function WhatsAppPresetsModal({
   const token = useAuthStore((s) => s.accessToken);
   const currentUser = useAuthStore((s) => s.user);
   const canManageSequences = ["SUPER_ADMIN", "SALES_MANAGER"].includes(currentUser?.actorType || "");
-  const [activeTab, setActiveTab] = useState<"templates" | "sequences">("templates");
+  const [activeTab, setActiveTab] = useState<"templates" | "sequences" | "auto-replies">("templates");
   const [templates, setTemplates] = useState<WhatsAppTemplateItem[]>([]);
   const [sequences, setSequences] = useState<WhatsAppSequenceItem[]>([]);
+  const [autoReplyRules, setAutoReplyRules] = useState<WhatsAppAutoReplyRule[]>([]);
+  const [showCreateAutoReply, setShowCreateAutoReply] = useState(false);
+  const [arName, setArName] = useState("");
+  const [arMatchType, setArMatchType] = useState<"EXACT" | "LIKE">("LIKE");
+  const [arPattern, setArPattern] = useState("");
+  const [arTemplateId, setArTemplateId] = useState("");
+  const [arActionMode, setArActionMode] = useState<"REPLY_ONLY" | "CREATE_LEAD_AND_REPLY">("REPLY_ONLY");
+  const [arLeadPrefix, setArLeadPrefix] = useState("kzd");
+  const [arCooldownHours, setArCooldownHours] = useState(24);
+  const [arSaving, setArSaving] = useState(false);
+  const [arError, setArError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -93,7 +109,7 @@ export function WhatsAppPresetsModal({
         uploaded.push({ type: res.mediaType as WhatsAppTemplateMessageVariant["type"], mediaUrl: res.url, fileName: res.originalName, caption: "", ...(res.mediaType === "audio" ? { audioMode: "voice" as const } : {}) });
       }
       setNewItems((current) => {
-        const next = current.map((group) => ({ variants: [...group.variants] }));
+        const next = current.map((group) => ({ ...group, variants: [...group.variants] }));
         const initialGroup = uploadGroupIndex === null ? undefined : next[uploadGroupIndex];
         const initialType = initialGroup?.variants[0]?.type;
         const matching = new Map<string, WhatsAppTemplateMessageVariant[]>();
@@ -143,6 +159,13 @@ export function WhatsAppPresetsModal({
       if (activeTab === "templates") {
         const data = await getWhatsAppTemplates(token);
         setTemplates(data);
+      } else if (activeTab === "auto-replies") {
+        const [rulesData, templateData] = await Promise.all([
+          getWhatsAppAutoReplies(token),
+          getWhatsAppTemplates(token),
+        ]);
+        setAutoReplyRules(rulesData);
+        setTemplates(templateData);
       } else {
         const [seqData, templateData, leadData] = await Promise.all([
           getWhatsAppSequences(token),
@@ -156,7 +179,9 @@ export function WhatsAppPresetsModal({
     } catch {
       setLoadError(activeTab === "templates"
         ? "Templates couldn't load. Check your connection and try again."
-        : "Sequences couldn't load. Check your connection and try again.");
+        : activeTab === "auto-replies"
+          ? "Auto-reply rules couldn't load. Check your connection and try again."
+          : "Sequences couldn't load. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -379,6 +404,16 @@ export function WhatsAppPresetsModal({
             >
               Drip Sequences
             </button>
+            <button
+              onClick={() => { setActiveTab("auto-replies"); resetTemplateForm(); }}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                activeTab === "auto-replies"
+                  ? "bg-white text-emerald-700 shadow-xs border border-gray-200"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              Auto-Replies
+            </button>
           </div>
 
           {activeTab === "templates" && (
@@ -393,6 +428,14 @@ export function WhatsAppPresetsModal({
           {activeTab === "sequences" && canManageSequences && (
             <button onClick={() => { if (showCreateSequence) { setShowCreateSequence(false); setEditingSequenceId(null); } else { setEditingSequenceId(null); setShowCreateSequence(true); } setSequenceError(null); }} className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5">
               <Plus className="w-3.5 h-3.5" />{showCreateSequence ? "Cancel" : "New Sequence"}
+            </button>
+          )}
+          {activeTab === "auto-replies" && canManageSequences && (
+            <button
+              onClick={() => { setShowCreateAutoReply((v) => !v); setArError(null); }}
+              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5"
+            >
+              <Plus className="w-3.5 h-3.5" />{showCreateAutoReply ? "Cancel" : "New Rule"}
             </button>
           )}
         </div>
@@ -443,18 +486,55 @@ export function WhatsAppPresetsModal({
                 {newItems.map((group, groupIndex) => {
                   const groupType = group.variants[0]?.type;
                   return <div key={groupIndex} className="p-3 bg-white border border-gray-200 rounded-xl space-y-2">
-                    <div className="flex justify-between items-center"><strong className="text-xs">Message {groupIndex + 1}{group.variants.length > 1 ? ` · ${group.variants.length} variants` : ""}</strong><button type="button" aria-label={`Remove message ${groupIndex + 1}`} onClick={() => setNewItems((items) => items.filter((_, index) => index !== groupIndex))} className="text-rose-700"><Trash2 className="w-4 h-4" /></button></div>
+                    <div className="flex justify-between items-center gap-2 flex-wrap">
+                      <strong className="text-xs">Message {groupIndex + 1}{group.variants.length > 1 ? ` · ${group.variants.length} variants` : ""}</strong>
+                      <div className="flex items-center gap-2">
+                        {groupIndex > 0 && (
+                          <select
+                            aria-label={`Reply target for message ${groupIndex + 1}`}
+                            value={typeof group.replyToStepIndex === "number" ? String(group.replyToStepIndex) : ""}
+                            onChange={(e) => {
+                              const nextTarget = e.target.value === "" ? undefined : Number(e.target.value);
+                              setNewItems((items) => items.map((item, index) => (index === groupIndex ? { ...item, replyToStepIndex: nextTarget } : item)));
+                            }}
+                            className="text-[11px] px-2 py-1 rounded-lg border border-gray-200 bg-gray-50 text-gray-700"
+                          >
+                            <option value="">No reply / mention</option>
+                            {newItems.slice(0, groupIndex).map((_, prevIdx) => (
+                              <option key={prevIdx} value={String(prevIdx)}>
+                                Reply to Message {prevIdx + 1}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <button
+                          type="button"
+                          aria-label={`Remove message ${groupIndex + 1}`}
+                          onClick={() => setNewItems((items) => items
+                            .filter((_, index) => index !== groupIndex)
+                            .map((item) => {
+                              if (typeof item.replyToStepIndex !== "number") return item;
+                              if (item.replyToStepIndex === groupIndex) return { ...item, replyToStepIndex: undefined };
+                              if (item.replyToStepIndex > groupIndex) return { ...item, replyToStepIndex: item.replyToStepIndex - 1 };
+                              return item;
+                            }))}
+                          className="text-rose-700"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
                     {group.variants.map((variant, variantIndex) => <div key={variantIndex} className="p-2 rounded-lg bg-gray-50 border border-gray-100 space-y-2">
-                      <div className="flex justify-between items-center"><span className="text-[10px] font-semibold text-gray-500">{group.variants.length > 1 ? `Random choice ${variantIndex + 1}` : variant.type === "text" ? "Text message" : `${variant.type} attachment`}</span>{group.variants.length > 1 && <button type="button" aria-label="Remove variant" onClick={() => setNewItems((items) => items.map((item, index) => index === groupIndex ? { variants: item.variants.filter((_, vi) => vi !== variantIndex) } : item))} className="text-rose-700"><X className="w-3.5 h-3.5" /></button>}</div>
-                      {variant.type === "text" ? <><textarea rows={3} required placeholder="Write text or insert lead variables" value={variant.content || ""} onChange={(e) => setNewItems((items) => items.map((item, index) => index === groupIndex ? { variants: item.variants.map((v, vi) => vi === variantIndex ? { ...v, content: e.target.value } : v) } : item))} className="w-full text-xs p-2.5 rounded-lg border bg-white" />
-                        <div className="flex gap-1 flex-wrap">{["leadName", "contactName", "district", "agentName"].map((v) => <button key={v} type="button" onClick={() => setNewItems((items) => items.map((item, index) => index === groupIndex ? { variants: item.variants.map((entry, vi) => vi === variantIndex ? { ...entry, content: `${entry.content || ""} {{${v}}}` } : entry) } : item))} className="text-[10px] bg-emerald-100 px-1.5 py-0.5 rounded">{`{{${v}}}`}</button>)}</div></>
+                      <div className="flex justify-between items-center"><span className="text-[10px] font-semibold text-gray-500">{group.variants.length > 1 ? `Random choice ${variantIndex + 1}` : variant.type === "text" ? "Text message" : `${variant.type} attachment`}</span>{group.variants.length > 1 && <button type="button" aria-label="Remove variant" onClick={() => setNewItems((items) => items.map((item, index) => index === groupIndex ? { ...item, variants: item.variants.filter((_, vi) => vi !== variantIndex) } : item))} className="text-rose-700"><X className="w-3.5 h-3.5" /></button>}</div>
+                      {variant.type === "text" ? <><textarea rows={3} required placeholder="Write text or insert lead variables" value={variant.content || ""} onChange={(e) => setNewItems((items) => items.map((item, index) => index === groupIndex ? { ...item, variants: item.variants.map((v, vi) => vi === variantIndex ? { ...v, content: e.target.value } : v) } : item))} className="w-full text-xs p-2.5 rounded-lg border bg-white" />
+                        <div className="flex gap-1 flex-wrap">{["leadName", "contactName", "district", "agentName"].map((v) => <button key={v} type="button" onClick={() => setNewItems((items) => items.map((item, index) => index === groupIndex ? { ...item, variants: item.variants.map((entry, vi) => vi === variantIndex ? { ...entry, content: `${entry.content || ""} {{${v}}}` } : entry) } : item))} className="text-[10px] bg-emerald-100 px-1.5 py-0.5 rounded">{`{{${v}}}`}</button>)}</div></>
                         : <>
                           {variant.mediaUrl ? <a href={getWhatsAppMediaUrl(variant.mediaUrl)} target="_blank" rel="noreferrer" className="block truncate text-xs text-sky-700 underline">{variant.fileName || variant.mediaUrl.split("/").pop()}</a> : <p className="text-[11px] text-amber-700">Choose file to add this media message.</p>}
-                          {["image", "video", "document"].includes(variant.type) && <input type="text" value={variant.caption || ""} onChange={(e) => setNewItems((items) => items.map((item, index) => index === groupIndex ? { variants: item.variants.map((v, vi) => vi === variantIndex ? { ...v, caption: e.target.value } : v) } : item))} placeholder="Optional WhatsApp caption" maxLength={500} className="w-full text-xs p-2 rounded-lg border" />}
-                          {variant.type === "audio" && <select value={variant.audioMode || "voice"} onChange={(e) => setNewItems((items) => items.map((item, index) => index === groupIndex ? { variants: item.variants.map((v, vi) => vi === variantIndex ? { ...v, audioMode: e.target.value as "voice" | "file" } : v) } : item))} className="text-xs px-2 py-1.5 rounded-lg border bg-white"><option value="voice">WhatsApp voice note</option><option value="file">Audio file</option></select>}
+                          {["image", "video", "document"].includes(variant.type) && <input type="text" value={variant.caption || ""} onChange={(e) => setNewItems((items) => items.map((item, index) => index === groupIndex ? { ...item, variants: item.variants.map((v, vi) => vi === variantIndex ? { ...v, caption: e.target.value } : v) } : item))} placeholder="Optional WhatsApp caption" maxLength={500} className="w-full text-xs p-2 rounded-lg border" />}
+                          {variant.type === "audio" && <select value={variant.audioMode || "voice"} onChange={(e) => setNewItems((items) => items.map((item, index) => index === groupIndex ? { ...item, variants: item.variants.map((v, vi) => vi === variantIndex ? { ...v, audioMode: e.target.value as "voice" | "file" } : v) } : item))} className="text-xs px-2 py-1.5 rounded-lg border bg-white"><option value="voice">WhatsApp voice note</option><option value="file">Audio file</option></select>}
                         </>}
                     </div>)}
-                    {groupType === "text" && <button type="button" onClick={() => setNewItems((items) => items.map((item, index) => index === groupIndex ? { variants: [...item.variants, { type: "text", content: "" }] } : item))} className="text-[10px] font-bold text-emerald-800">+ Add text variation</button>}
+                    {groupType === "text" && <button type="button" onClick={() => setNewItems((items) => items.map((item, index) => index === groupIndex ? { ...item, variants: [...item.variants, { type: "text", content: "" }] } : item))} className="text-[10px] font-bold text-emerald-800">+ Add text variation</button>}
                     {(groupType && groupType !== "text" || !groupType) && <button type="button" disabled={uploadingMedia} onClick={() => { setUploadGroupIndex(groupIndex); fileInputRef.current?.click(); }} className="text-[10px] font-bold text-emerald-800 flex items-center gap-1 disabled:opacity-50"><Upload className="w-3 h-3" />{uploadingMedia ? "Uploading files…" : group.variants.length ? "Add file variations" : "Upload file(s)"}</button>}
                   </div>;
                 })}
@@ -551,7 +631,7 @@ export function WhatsAppPresetsModal({
                     <p className="text-[10px] text-gray-500">{tpl.items?.length || 1} ordered message{(tpl.items?.length || 1) === 1 ? "" : "s"} · {tpl.items?.reduce((sum, group) => sum + group.variants.length, 0) || 1} selectable variant{tpl.items?.reduce((sum, group) => sum + group.variants.length, 0) === 1 ? "" : "s"}</p>
                     <div className="space-y-1.5">
                       {(tpl.items || [{ variants: [{ type: tpl.mediaUrl && tpl.mediaType ? tpl.mediaType as WhatsAppTemplateMessageVariant["type"] : "text", content: tpl.body, mediaUrl: tpl.mediaUrl, audioMode: tpl.audioMode }] }]).map((group, index) => <div key={index} className="p-2 rounded-lg bg-gray-50 border border-gray-100 space-y-1">
-                        <span className="text-[9px] font-bold uppercase text-gray-500">Message {index + 1}{group.variants.length > 1 ? ` · random ${group.variants.length}` : ""}</span>
+                        <span className="text-[9px] font-bold uppercase text-gray-500">Message {index + 1}{group.variants.length > 1 ? ` · random ${group.variants.length}` : ""}{typeof group.replyToStepIndex === "number" ? ` · replies to #${group.replyToStepIndex + 1}` : ""}</span>
                         {group.variants.map((variant, variantIndex) => <div key={variantIndex} className="text-[10px] text-gray-700">
                           {variant.type === "text" ? <p className="whitespace-pre-wrap line-clamp-3">{variant.content}</p> : <div className="flex items-center gap-2"><span className="capitalize">{variant.type}{variant.caption ? ` · ${variant.caption}` : ""}</span>{variant.mediaUrl && variant.type === "audio" && <audio controls preload="none" src={getWhatsAppMediaUrl(variant.mediaUrl)} className="h-8 max-w-48" />}{variant.mediaUrl && variant.type === "image" && <img src={getWhatsAppMediaUrl(variant.mediaUrl)} alt={`${tpl.title} attachment`} loading="lazy" className="max-h-20 max-w-28 rounded object-contain" />}{variant.mediaUrl && variant.type !== "audio" && variant.type !== "image" && <a href={getWhatsAppMediaUrl(variant.mediaUrl)} target="_blank" rel="noreferrer" className="text-sky-700 underline">Open file</a>}{variant.audioMode === "file" && <span>Audio file</span>}</div>}
                         </div>)}
@@ -561,7 +641,7 @@ export function WhatsAppPresetsModal({
                 ))
               )}
             </div>
-          ) : (
+          ) : activeTab === "sequences" ? (
             <div className="space-y-3">
               {sequences.length === 0 && !loading && !loadError ? (
                 <div className="py-10 text-center text-gray-400 text-xs">
@@ -625,6 +705,160 @@ export function WhatsAppPresetsModal({
                     </div>}
                   </div>
                 ))
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {showCreateAutoReply && canManageSequences && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!token || !arName.trim() || !arPattern.trim() || !arTemplateId) {
+                      setArError("Fill rule name, match text, and reply preset.");
+                      return;
+                    }
+                    if (arActionMode === "CREATE_LEAD_AND_REPLY" && !/^[A-Za-z]+$/.test(arLeadPrefix.trim())) {
+                      setArError("Lead prefix must contain alphabetic letters only (e.g. kzd, ss, s).");
+                      return;
+                    }
+                    setArSaving(true);
+                    setArError(null);
+                    try {
+                      await createWhatsAppAutoReply(token, {
+                        name: arName.trim(),
+                        matchType: arMatchType,
+                        pattern: arPattern.trim(),
+                        templateId: arTemplateId,
+                        actionMode: arActionMode,
+                        ...(arActionMode === "CREATE_LEAD_AND_REPLY" ? { leadPrefix: arLeadPrefix.trim() } : {}),
+                        cooldownHours: arCooldownHours,
+                        isActive: true,
+                      });
+                      setArName("");
+                      setArPattern("");
+                      setShowCreateAutoReply(false);
+                      await loadData();
+                    } catch (err: any) {
+                      setArError(err?.message || "Could not save auto-reply rule.");
+                    } finally {
+                      setArSaving(false);
+                    }
+                  }}
+                  className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-700 mb-1">Rule Name *</label>
+                      <input type="text" required value={arName} onChange={(e) => setArName(e.target.value)} placeholder="e.g. New Inquiry Auto-Reply" className="w-full p-2 rounded-lg border bg-white text-xs" />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-700 mb-1">Match Mode *</label>
+                      <select value={arMatchType} onChange={(e) => setArMatchType(e.target.value as "EXACT" | "LIKE")} className="w-full p-2 rounded-lg border bg-white text-xs">
+                        <option value="LIKE">Like / Contains (supports % wildcard)</option>
+                        <option value="EXACT">Exact Match (case-insensitive)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-700 mb-1">Trigger Text / Pattern *</label>
+                      <input type="text" required value={arPattern} onChange={(e) => setArPattern(e.target.value)} placeholder="e.g. fees or %admission%" className="w-full p-2 rounded-lg border bg-white text-xs" />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-700 mb-1">Preset to Send *</label>
+                      <select required value={arTemplateId} onChange={(e) => setArTemplateId(e.target.value)} className="w-full p-2 rounded-lg border bg-white text-xs">
+                        <option value="">Choose a template preset</option>
+                        {templates.map((tpl) => <option key={tpl.id} value={tpl.id}>{tpl.title}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                    <label className="sm:col-span-2 flex items-center gap-2 p-2.5 rounded-lg border bg-white text-xs font-semibold text-gray-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={arActionMode === "CREATE_LEAD_AND_REPLY"}
+                        onChange={(e) => setArActionMode(e.target.checked ? "CREATE_LEAD_AND_REPLY" : "REPLY_ONLY")}
+                        className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <span>Create &amp; assign new lead if number/name is not saved</span>
+                    </label>
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-700 mb-1">Cooldown (hours)</label>
+                      <input type="number" min={0} max={720} value={arCooldownHours} onChange={(e) => setArCooldownHours(Number(e.target.value) || 0)} className="w-full p-2 rounded-lg border bg-white text-xs" />
+                    </div>
+                  </div>
+                  {arActionMode === "CREATE_LEAD_AND_REPLY" && (
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-700 mb-1">New Lead ID Prefix *</label>
+                      <input type="text" required value={arLeadPrefix} onChange={(e) => setArLeadPrefix(e.target.value)} placeholder="e.g. kzd, ss, s" className="w-full p-2 rounded-lg border bg-white text-xs" />
+                    </div>
+                  )}
+                  {arError && <p role="alert" className="text-xs text-rose-700">{arError}</p>}
+                  <div className="flex justify-end">
+                    <button type="submit" disabled={arSaving} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50">
+                      {arSaving ? "Saving…" : "Save Auto-Reply Rule"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {autoReplyRules.length === 0 && !loading && !loadError ? (
+                <div className="py-10 text-center text-gray-400 text-xs">
+                  No auto-reply rules configured yet. Matches apply to all incoming chats (excluding already-sent contacts).
+                </div>
+              ) : (
+                autoReplyRules.map((rule) => {
+                  const presetTitle = templates.find((t) => t.id === rule.templateId)?.title || "Template";
+                  return (
+                    <div key={rule.id} className="p-3.5 rounded-2xl border border-gray-200 bg-white flex items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="text-xs font-bold text-gray-900">{rule.name}</h4>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${rule.isActive ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600"}`}>
+                            {rule.isActive ? "Active" : "Paused"}
+                          </span>
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                            {rule.matchType}: &ldquo;{rule.pattern}&rdquo;
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-gray-600">
+                          Preset: <strong>{presetTitle}</strong> · Mode:{" "}
+                          {rule.actionMode === "CREATE_LEAD_AND_REPLY"
+                            ? <>Create lead with prefix <strong>{rule.leadPrefix}</strong> + auto-ID &amp; reply</>
+                            : "Reply only (do not save in DB)"}
+                          {" · "}Cooldown: {rule.cooldownHours}h
+                        </p>
+                      </div>
+                      {canManageSequences && (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!token) return;
+                              await updateWhatsAppAutoReply(token, rule.id, { isActive: !rule.isActive });
+                              await loadData();
+                            }}
+                            className="px-2.5 py-1 rounded-lg border border-gray-200 text-[11px] font-semibold text-gray-700 hover:bg-gray-50"
+                          >
+                            {rule.isActive ? "Pause" : "Activate"}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Delete rule ${rule.name}`}
+                            onClick={async () => {
+                              if (!token) return;
+                              await deleteWhatsAppAutoReply(token, rule.id);
+                              await loadData();
+                            }}
+                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
               )}
             </div>
           )}

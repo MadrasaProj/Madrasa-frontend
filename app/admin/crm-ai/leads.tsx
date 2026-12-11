@@ -54,12 +54,15 @@ import {
   LeadBulkModal,
   type BulkModalType,
 } from "@/components/crm/LeadBulkModal";
+import { LeadRangeBulkModal } from "@/components/crm/LeadRangeBulkModal";
+import { LeadRangeWhatsAppModal } from "@/components/crm/LeadRangeWhatsAppModal";
 import { WhatsAppBulkCampaignModal } from "@/components/crm-ai/WhatsAppBulkCampaignModal";
 import { createCrmImportConfig } from "@/components/crm/crm-import-config";
 import { ImportModal } from "@/components/ui/ImportModal";
 import {
   Plus,
   Upload,
+  Layers,
   Users,
   Sparkles,
   CalendarClock,
@@ -137,6 +140,8 @@ export default function CrmAiLeadsPage() {
   const [showCreateDrawer, setShowCreateDrawer] = useState(false);
   const [showEditDrawer, setShowEditDrawer] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [showRangeBulkModal, setShowRangeBulkModal] = useState(false);
+  const [showRangeWaModal, setShowRangeWaModal] = useState(false);
   const [showQuickAssignModal, setShowQuickAssignModal] = useState(false);
   const [showWhatsAppBulkModal, setShowWhatsAppBulkModal] = useState(false);
   const [quickAssignUserId, setQuickAssignUserId] = useState("");
@@ -1218,6 +1223,22 @@ export default function CrmAiLeadsPage() {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={() => setShowRangeBulkModal(true)}
+              className="h-8 px-2.5 rounded-lg bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 font-semibold text-xs flex items-center gap-1 transition-all active:scale-95 shadow-2xs"
+            >
+              <Layers className="w-3.5 h-3.5 text-indigo-600" />
+              <span>ID Range</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowRangeWaModal(true)}
+              className="h-8 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-semibold text-xs flex items-center gap-1 transition-all active:scale-95 shadow-2xs"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+              <span>WA Range</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setShowImportModal(true)}
               className="h-8 px-2.5 rounded-lg bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 font-semibold text-xs flex items-center gap-1 transition-all active:scale-95 shadow-2xs"
             >
@@ -1767,6 +1788,32 @@ export default function CrmAiLeadsPage() {
           onChangeRemarks={setBulkRemarks}
           onConfirm={handleExecuteBulkAction}
           isLoading={bulkActionLoading}
+        />
+
+        <LeadRangeBulkModal
+          isOpen={showRangeBulkModal}
+          onClose={() => setShowRangeBulkModal(false)}
+          token={accessToken}
+          assigneeOptions={assigneeOptions}
+          effectiveUserId={effectiveUserId}
+          canDelete={canDelete}
+          onSuccess={(message) => {
+            toast(message);
+            void loadData(true);
+            if (selectedLeadId) void loadLeadDetail(selectedLeadId);
+          }}
+          onError={(message) => toast(message, true)}
+        />
+
+        <LeadRangeWhatsAppModal
+          isOpen={showRangeWaModal}
+          onClose={() => setShowRangeWaModal(false)}
+          token={accessToken}
+          onSuccess={(message) => {
+            toast(message);
+            void loadData(true);
+          }}
+          onError={(message) => toast(message, true)}
         />
 
         <ImportModal

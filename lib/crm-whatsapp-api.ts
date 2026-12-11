@@ -148,6 +148,7 @@ export interface WhatsAppTemplateMessageVariant {
 }
 
 export interface WhatsAppTemplateMessageGroup {
+  replyToStepIndex?: number | null;
   variants: WhatsAppTemplateMessageVariant[];
 }
 
@@ -405,6 +406,7 @@ export function sendWhatsAppBundle(
     recipientPhone?: string;
     preferredUserId?: string;
     sendAt?: string;
+    templateId?: string;
     bundleTitle: string;
     confirmDuplicate?: boolean;
     items: Array<{
@@ -415,6 +417,7 @@ export function sendWhatsAppBundle(
       fileName?: string;
       audioMode?: "voice" | "file";
       variants?: string[];
+      replyToStepIndex?: number;
     }>;
   }
 ): Promise<{ success: boolean; message: string; firstMessage: WhatsAppMessageItem; messageIds?: string[] }> {
@@ -561,4 +564,98 @@ export function autoLinkWhatsAppContacts(token: string): Promise<{
   details: Array<{ leadName: string; contactName: string; phone: string }>;
 }> {
   return mutateJson("POST", "/crm/whatsapp/auto-link-contacts", {}, token);
+}
+
+export interface WhatsAppAutoReplyRule {
+  id: string;
+  name: string;
+  matchType: "EXACT" | "LIKE";
+  pattern: string;
+  templateId: string;
+  actionMode: "REPLY_ONLY" | "CREATE_LEAD_AND_REPLY";
+  leadPrefix?: string | null;
+  assignToUserId?: string | null;
+  cooldownHours: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function getWhatsAppAutoReplies(token: string): Promise<WhatsAppAutoReplyRule[]> {
+  return getJson<WhatsAppAutoReplyRule[]>("/crm/whatsapp/auto-replies", token);
+}
+
+export function createWhatsAppAutoReply(
+  token: string,
+  payload: {
+    name: string;
+    matchType: "EXACT" | "LIKE";
+    pattern: string;
+    templateId: string;
+    actionMode: "REPLY_ONLY" | "CREATE_LEAD_AND_REPLY";
+    leadPrefix?: string;
+    assignToUserId?: string;
+    cooldownHours?: number;
+    isActive?: boolean;
+  },
+): Promise<WhatsAppAutoReplyRule> {
+  return mutateJson("POST", "/crm/whatsapp/auto-replies", payload, token);
+}
+
+export function updateWhatsAppAutoReply(
+  token: string,
+  id: string,
+  payload: Partial<{
+    name: string;
+    matchType: "EXACT" | "LIKE";
+    pattern: string;
+    templateId: string;
+    actionMode: "REPLY_ONLY" | "CREATE_LEAD_AND_REPLY";
+    leadPrefix: string | null;
+    assignToUserId: string | null;
+    cooldownHours: number;
+    isActive: boolean;
+  }>,
+): Promise<WhatsAppAutoReplyRule> {
+  return mutateJson("PATCH", `/crm/whatsapp/auto-replies/${encodeURIComponent(id)}`, payload, token);
+}
+
+export function deleteWhatsAppAutoReply(token: string, id: string): Promise<{ success: boolean }> {
+  return mutateJson("DELETE", `/crm/whatsapp/auto-replies/${encodeURIComponent(id)}`, undefined, token);
+}
+
+export interface RangeBulkWhatsAppPreview {
+  templateTitle: string;
+  totalInRange: number;
+  eligibleCount: number;
+  skipped: {
+    notNew: number;
+    alreadySent: number;
+    noPhone: number;
+    noAssignedWhatsApp: number;
+    capReached: number;
+  };
+  batches: Array<{ batchNumber: number; delayMinutes: number; leadCount: number }>;
+  sampleLeads: Array<{ id: string; name: string; uniqueId: string | null; assignedUserName: string }>;
+}
+
+export function previewRangeBulkWhatsApp(
+  token: string,
+  payload: { from: string; to: string; prefix?: string; templateId: string },
+): Promise<RangeBulkWhatsAppPreview> {
+  return mutateJson("POST", "/crm/whatsapp/range-bulk-preview", payload, token);
+}
+
+export function executeRangeBulkWhatsApp(
+  token: string,
+  payload: { from: string; to: string; prefix?: string; templateId: string },
+): Promise<{
+  success: boolean;
+  queuedCount: number;
+  totalInRange: number;
+  skipped: RangeBulkWhatsAppPreview["skipped"];
+  failedLeads: Array<{ leadName: string; reason: string }>;
+  message: string;
+}> {
+  return mutateJson("POST", "/crm/whatsapp/range-bulk-send", payload, token);
 }
