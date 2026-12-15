@@ -360,10 +360,10 @@ export function WhatsAppConnectModal({
                   </div>
                   <div>
                     <h4 className="font-bold text-gray-900 text-base">
-                      {loading ? "Starting WhatsApp Pairing..." : "Generating QR Code..."}
+                      {loading ? "Starting WhatsApp Pairing..." : "Connecting to WhatsApp..."}
                     </h4>
                     <p className="text-xs text-gray-500 mt-1 max-w-xs mx-auto">
-                      Connecting to WhatsApp Web servers. Your QR code will appear here in a few seconds.
+                      Syncing with WhatsApp Web servers. Your QR code or live connection will appear here shortly.
                     </p>
                   </div>
                   <div className="flex items-center justify-center gap-2 pt-2">
