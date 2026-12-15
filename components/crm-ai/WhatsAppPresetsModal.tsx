@@ -36,6 +36,7 @@ import {
   createWhatsAppAutoReply,
   updateWhatsAppAutoReply,
   deleteWhatsAppAutoReply,
+  catchUpUnrepliedAutoReplies,
 } from "@/lib/crm-whatsapp-api";
 import { listLeads, type LeadListItem } from "@/lib/crm-api";
 import { useAuthStore } from "@/store/auth";
@@ -431,12 +432,34 @@ export function WhatsAppPresetsModal({
             </button>
           )}
           {activeTab === "auto-replies" && canManageSequences && (
-            <button
-              onClick={() => { setShowCreateAutoReply((v) => !v); setArError(null); }}
-              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" />{showCreateAutoReply ? "Cancel" : "New Rule"}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={arSaving}
+                onClick={async () => {
+                  if (!token) return;
+                  setArSaving(true);
+                  setArError(null);
+                  try {
+                    const res = await catchUpUnrepliedAutoReplies(token, 24);
+                    setArError(`Catch-up complete: scanned ${res.scanned}, queued ${res.queued}, already replied ${res.skippedAlreadyReplied}.`);
+                  } catch (err: any) {
+                    setArError(err?.message || "Catch-up failed.");
+                  } finally {
+                    setArSaving(false);
+                  }
+                }}
+                className="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-xl text-xs font-bold disabled:opacity-50"
+              >
+                Catch-up Unreplied (24h)
+              </button>
+              <button
+                onClick={() => { setShowCreateAutoReply((v) => !v); setArError(null); }}
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />{showCreateAutoReply ? "Cancel" : "New Rule"}
+              </button>
+            </div>
           )}
         </div>
 
@@ -709,6 +732,11 @@ export function WhatsAppPresetsModal({
             </div>
           ) : (
             <div className="space-y-3">
+              {!showCreateAutoReply && arError && (
+                <p role="status" className="text-xs px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium">
+                  {arError}
+                </p>
+              )}
               {showCreateAutoReply && canManageSequences && (
                 <form
                   onSubmit={async (e) => {

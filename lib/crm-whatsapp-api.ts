@@ -624,6 +624,13 @@ export function deleteWhatsAppAutoReply(token: string, id: string): Promise<{ su
   return mutateJson("DELETE", `/crm/whatsapp/auto-replies/${encodeURIComponent(id)}`, undefined, token);
 }
 
+export function catchUpUnrepliedAutoReplies(
+  token: string,
+  sinceHours = 24,
+): Promise<{ scanned: number; queued: number; skippedAlreadyReplied: number }> {
+  return mutateJson("POST", "/crm/whatsapp/auto-replies/catch-up", { sinceHours }, token);
+}
+
 export interface RangeBulkWhatsAppPreview {
   templateTitle: string;
   totalInRange: number;
