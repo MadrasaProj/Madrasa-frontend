@@ -1112,18 +1112,7 @@ export default function TeacherBestPerformancePage({
                     }
                     durationLabel={durationLabel}
                     durationSubLabel={dateRange}
-                    toppers={posterStudents.map((student) => ({
-                      rank: student.rank,
-                      name: student.name,
-                      photoUrl:
-                        student.photoUrl ??
-                        (student.studentId
-                          ? photoById.get(student.studentId)
-                          : null),
-                      gender: student.studentId
-                        ? genderById.get(student.studentId)
-                        : null,
-                    }))}
+                    toppers={posterStudents}
                   />
                 ) : (
                   <PerformanceSvgPoster

@@ -528,8 +528,6 @@ export function PerformanceSvgPoster({
 export interface BestPerformanceFullRankTopper {
   rank: number;
   name: string;
-  photoUrl?: string | null;
-  gender?: string | null;
 }
 
 export interface BestPerformanceFullRankSvgPosterProps {
@@ -542,11 +540,7 @@ export interface BestPerformanceFullRankSvgPosterProps {
   className?: string;
 }
 
-const FULL_RANK_SLOTS = [
-  { groupId: "positions", imageId: "no_bg_image__2_.png" },
-  { groupId: "positions-2", imageId: "no_bg_image__1_.png" },
-  { groupId: "positions-3", imageId: "no_bg_image.png" },
-] as const;
+const FULL_RANK_SLOTS = ["positions", "positions-2", "positions-3"] as const;
 
 function splitNameIntoTwoLines(
   name: string,
@@ -605,15 +599,14 @@ export function BestPerformanceFullRankSvgPoster({
       `$1${durationElement}`,
     );
 
-  FULL_RANK_SLOTS.forEach(({ groupId, imageId }, index) => {
+  FULL_RANK_SLOTS.forEach((groupId, index) => {
     const topper = toppers[index];
-    const escapedImageId = imageId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const imageTagRegex = new RegExp(`<image id="${escapedImageId}"[^>]*/>`);
 
     if (!topper) {
-      markup = markup
-        .replace(`<g id="${groupId}"`, `<g id="${groupId}" display="none"`)
-        .replace(imageTagRegex, "");
+      markup = markup.replace(
+        `<g id="${groupId}"`,
+        `<g id="${groupId}" display="none"`,
+      );
       return;
     }
 
@@ -624,22 +617,6 @@ export function BestPerformanceFullRankSvgPoster({
         ? `<tspan x="0" y="-12" font-size="26">${escapeSvgText(lines[0])}</tspan><tspan x="0" y="20" font-size="26">${escapeSvgText(lines[1])}</tspan>`
         : `<tspan x="0" y="0" font-size="26">${escapeSvgText(lines[0])}</tspan>`;
     markup = markup.replace(/<tspan x="0" y="0">HADI<\/tspan>/, tspans);
-
-    if (topper.photoUrl) {
-      markup = markup.replace(imageTagRegex, (tag) =>
-        tag
-          .replace(
-            /xlink:href="[^"]*"/,
-            `xlink:href="${escapeSvgText(topper.photoUrl!)}"`,
-          )
-          .replace(
-            /preserveAspectRatio="none"/,
-            'preserveAspectRatio="xMidYMid slice"',
-          ),
-      );
-    } else if (topper.gender?.toUpperCase() === "FEMALE") {
-      markup = markup.replace(imageTagRegex, "");
-    }
   });
 
   return (
