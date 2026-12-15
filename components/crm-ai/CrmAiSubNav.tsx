@@ -140,10 +140,36 @@ export function CrmAiSubNav({ className }: CrmAiSubNavProps) {
         .catch(() => undefined);
     };
 
+    const handleQr = (event: { userId?: string; qrCode?: string }) => {
+      if (!active) return;
+      if (event.userId && currentUser?.id && event.userId === currentUser.id) {
+        setSessionStatus((prev) => ({
+          status: "QR_READY",
+          phoneNumber: prev?.phoneNumber ?? null,
+          pushName: prev?.pushName ?? null,
+          qrCode: event.qrCode ?? prev?.qrCode ?? null,
+          lastConnectedAt: prev?.lastConnectedAt ?? null,
+        }));
+      }
+    };
+
+    const handleSocketConnect = () => {
+      if (!active) return;
+      void getWhatsAppSessionStatus(token)
+        .then((res) => {
+          if (active) setSessionStatus(res);
+        })
+        .catch(() => undefined);
+    };
+
     socket.on("whatsapp.session", handleSession);
+    socket.on("whatsapp.qr", handleQr);
+    socket.on("connect", handleSocketConnect);
     return () => {
       active = false;
       socket.off("whatsapp.session", handleSession);
+      socket.off("whatsapp.qr", handleQr);
+      socket.off("connect", handleSocketConnect);
     };
   }, [token, currentUser?.id]);
 

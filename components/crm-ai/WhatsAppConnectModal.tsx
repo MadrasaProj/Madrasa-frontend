@@ -353,6 +353,38 @@ export function WhatsAppConnectModal({
                     </button>
                   </div>
                 </div>
+              ) : statusData?.status === "CONNECTING" || loading ? (
+                <div className="space-y-4 py-6 w-full">
+                  <div className="w-16 h-16 bg-amber-50 text-amber-600 rounded-2xl mx-auto flex items-center justify-center">
+                    <RefreshCw className="w-8 h-8 animate-spin" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-gray-900 text-base">
+                      {loading ? "Starting WhatsApp Pairing..." : "Generating QR Code..."}
+                    </h4>
+                    <p className="text-xs text-gray-500 mt-1 max-w-xs mx-auto">
+                      Connecting to WhatsApp Web servers. Your QR code will appear here in a few seconds.
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-center gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={handleStartConnect}
+                      disabled={loading}
+                      className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs font-bold transition-colors disabled:opacity-50"
+                    >
+                      Retry Connection
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDisconnect}
+                      disabled={disconnecting}
+                      className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-semibold transition-colors border border-rose-200 disabled:opacity-50"
+                    >
+                      {disconnecting ? "Stopping..." : "Stop Connecting"}
+                    </button>
+                  </div>
+                </div>
               ) : (
                 <div className="space-y-4 py-4 w-full">
                   <div className="w-16 h-16 bg-gray-100 text-gray-500 rounded-2xl mx-auto flex items-center justify-center">
@@ -382,19 +414,8 @@ export function WhatsAppConnectModal({
                     ) : (
                       <QrCode className="w-4 h-4" />
                     )}
-                    <span>{statusData?.status === "CONNECTING" ? "Refresh Connection" : "Generate QR & Connect"}</span>
+                    <span>Generate QR &amp; Connect</span>
                   </button>
-
-                  {statusData?.status === "CONNECTING" && (
-                    <button
-                      type="button"
-                      onClick={handleDisconnect}
-                      disabled={disconnecting}
-                      className="w-full py-2 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-semibold transition-colors border border-rose-200"
-                    >
-                      {disconnecting ? "Stopping..." : "Stop Connecting"}
-                    </button>
-                  )}
                 </div>
               )}
             </div>
