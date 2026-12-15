@@ -58,14 +58,14 @@ export function WhatsAppInitiateChatModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
       <div className="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[85vh]">
         {/* Header */}
-        <div className="p-5 border-b border-gray-100 flex items-center justify-between bg-emerald-600 text-white">
+        <div className="p-5 border-b border-gray-100 flex items-center justify-between bg-primary-600 text-white">
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-white/15 rounded-xl">
               <MessageSquare className="w-5 h-5 text-white" />
             </div>
             <div>
               <h3 className="font-bold text-base leading-tight">Start a New WhatsApp Chat</h3>
-              <p className="text-xs text-emerald-100">Select any existing CRM lead to initiate or continue chat</p>
+              <p className="text-xs text-primary-100">Select any existing CRM lead to initiate or continue chat</p>
             </div>
           </div>
           <button
@@ -85,7 +85,7 @@ export function WhatsAppInitiateChatModal({
               placeholder="Search by madrasa name, place, district or phone..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full text-xs pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:ring-2 focus:ring-emerald-500 transition-all focus:outline-none font-medium"
+              className="w-full text-xs pl-9 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:ring-2 focus:ring-primary-500 transition-all focus:outline-none font-medium"
               autoFocus
             />
           </div>
@@ -95,7 +95,7 @@ export function WhatsAppInitiateChatModal({
         <div className="p-4 overflow-y-auto space-y-2 flex-1">
           {loading ? (
             <div className="py-16 text-center text-gray-400 space-y-2">
-              <RefreshCw className="w-5 h-5 animate-spin mx-auto text-emerald-600" />
+              <RefreshCw className="w-5 h-5 animate-spin mx-auto text-primary-600" />
               <p className="text-xs">Searching CRM leads...</p>
             </div>
           ) : loadError ? (
@@ -120,11 +120,11 @@ export function WhatsAppInitiateChatModal({
                     onSelectLead(lead);
                     onClose();
                   }}
-                  className="p-3.5 bg-white border border-gray-200/90 hover:border-emerald-500 hover:bg-emerald-50/40 rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3 shadow-2xs group"
+                  className="p-3.5 bg-white border border-gray-200/90 hover:border-primary-500 hover:bg-primary-50/40 rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3 shadow-2xs group"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="font-bold text-xs sm:text-sm text-gray-900 group-hover:text-emerald-700 transition-colors truncate">
+                      <h4 className="font-bold text-xs sm:text-sm text-gray-900 group-hover:text-primary-700 transition-colors truncate">
                         {lead.madrasaName || lead.name}
                       </h4>
                       <p className="text-[10px] text-gray-500 truncate font-mono">{lead.madrasaName ? `Code ${lead.name} · ID ${lead.uniqueId || "missing"}` : `ID ${lead.uniqueId || "missing"}`}</p>
@@ -140,15 +140,15 @@ export function WhatsAppInitiateChatModal({
                       </span>
 
                       {phone && (
-                        <span className="flex items-center gap-1 font-semibold text-emerald-700">
-                          <Phone className="w-3 h-3 text-emerald-600" />
+                        <span className="flex items-center gap-1 font-semibold text-primary-700">
+                          <Phone className="w-3 h-3 text-primary-600" />
                           <span>{primaryContact?.name ? `${primaryContact.name}: ` : ""}{phone}</span>
                         </span>
                       )}
                     </div>
                   </div>
 
-                  <button className="px-3 py-1.5 bg-emerald-600 group-hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors shrink-0 flex items-center gap-1 shadow-2xs">
+                  <button className="px-3 py-1.5 bg-primary-600 group-hover:bg-primary-700 text-white rounded-xl text-xs font-bold transition-colors shrink-0 flex items-center gap-1 shadow-2xs">
                     <span>Chat</span>
                   </button>
                 </div>

@@ -10,6 +10,8 @@ import {
 import { useAuthStore } from "@/store/auth";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { CrmSubNav } from "@/components/crm/CrmSubNav";
+import { DashboardAttentionWidgets } from "@/components/admin/DashboardAttentionWidgets";
+import { DashboardPartnerTrends } from "@/components/admin/DashboardPartnerTrends";
 import { useNavigate } from "react-router-dom";
 import {
   Users,
@@ -252,6 +254,9 @@ export default function OperationsDashboard() {
         </section>
 
         {/* ── OPERATIONAL FOCUS & SMART AI RADAR ── */}
+        <DashboardPartnerTrends />
+        <DashboardAttentionWidgets />
+
         <div className="bg-white rounded-3xl border border-gray-200/80 p-5 sm:p-6 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
             <div className="flex items-center gap-3">

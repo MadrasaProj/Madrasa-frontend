@@ -576,43 +576,77 @@ export const deleteEducationSystemYearlyExam = deleteEducationSystemExamTerm;
 
 // ── Usage Health & Adoption Intelligence ─────────────────────────────────────
 
+export type UsagePeriodPreset = "today" | "yesterday" | "7d" | "14d" | "30d" | "60d" | "90d" | "custom";
+
+export interface UsageTrendInfo {
+  direction: "UP" | "DOWN" | "STABLE";
+  deltaPct: number;
+  alertLevel: "CRITICAL_DROP" | "WARNING_DROP" | "NONE";
+  message: string;
+}
+
 export interface UsageHealthMetrics {
   attendance: {
     score: number;
-    total30d: number;
-    total7d: number;
+    avgClassesPerDay: number;
+    totalClasses: number;
+    avgStudentsMarkedPerDay: number;
     lastDate: string | null;
+    trend: UsageTrendInfo;
     status: "HIGH" | "MED" | "LOW";
   };
   ibadah: {
     score: number;
-    total30d: number;
-    total7d: number;
+    avgStudentsPerDay: number;
+    uniqueStudentsInPeriod: number;
+    totalStudents: number;
     lastDate: string | null;
+    trend: UsageTrendInfo;
     status: "HIGH" | "MED" | "LOW";
   };
   homework: {
     score: number;
-    total30d: number;
+    classesWithHomework: number;
+    totalClasses: number;
+    totalAssignments: number;
+    trend: UsageTrendInfo;
     status: "HIGH" | "MED" | "LOW";
   };
-  portalLogin: {
+  classTests: {
     score: number;
-    total30d: number;
-    total7d: number;
-    lastLoginAt?: string | null;
-    daysSinceLastLogin?: number | null;
-    isLoginEnabled: boolean;
-    status: "FREQUENT" | "RECENT" | "OCCASIONAL" | "INACTIVE" | "DISABLED";
+    classesWithTests: number;
+    totalClasses: number;
+    totalTestsRunning: number;
+    trend: UsageTrendInfo;
+    status: "HIGH" | "MED" | "LOW";
   };
-  vitality: {
+  logins: {
     score: number;
-    lastLoginDaysAgo: number | null;
+    avgDailyUniqueLogins: number;
+    uniqueUsersInPeriod: number;
+    totalPossible: number;
+    breakdown: {
+      teachers: number;
+      totalTeachers: number;
+      parents: number;
+      totalParents: number;
+      admins: number;
+    };
+    lastLoginAt: string | null;
+    isLoginEnabled: boolean;
+    trend: UsageTrendInfo;
+    status: "FREQUENT" | "RECENT" | "INACTIVE" | "DISABLED";
+  };
+  diary?: {
+    classesWithDiary: number;
+    totalEntries: number;
   };
 }
 
 export interface UsageHealthScoring {
   overallScore: number;
+  prevOverallScore: number;
+  trend: UsageTrendInfo;
   healthTier: "HEALTHY" | "MODERATE" | "AT_RISK" | "DORMANT";
   recommendation: string;
   priorityAction: string;
@@ -636,7 +670,11 @@ export interface UsageHealthClientItem {
     students: number;
     classes: number;
     teachers: number;
+    parents: number;
+    possibleLogins: number;
   };
+  workingDays: number;
+  allHolidaysInPeriod: boolean;
   metrics: UsageHealthMetrics;
   scoring: UsageHealthScoring;
 }
@@ -647,17 +685,41 @@ export interface UsageHealthSummary {
   avgIbadahScore: number;
   avgAttendanceScore: number;
   avgHomeworkScore: number;
+  avgClassTestScore: number;
+  avgLoginScore: number;
+  trends?: {
+    overall: UsageTrendInfo;
+    attendance: UsageTrendInfo;
+    ibadah: UsageTrendInfo;
+    homework: UsageTrendInfo;
+    classTests: UsageTrendInfo;
+    logins: UsageTrendInfo;
+  };
+  totalAvgIbadahStudents: number;
+  totalStudentsInScope: number;
+  totalAvgAttClasses: number;
+  totalClassesInScope: number;
+  totalHwClasses: number;
+  totalTestClasses: number;
+  totalAvgDailyLogins: number;
+  totalPossibleLogins: number;
   healthyCount: number;
   moderateCount: number;
   atRiskCount: number;
   dormantCount: number;
+  droppingCount: number;
   totalUnassignedCount: number;
   totalMadrasasCount: number;
-  activePortalsCount?: number;
-  totalPortalLogins30d?: number;
 }
 
 export interface UsageHealthResponse {
+  period: {
+    preset: UsagePeriodPreset;
+    from: string;
+    to: string;
+    days: number;
+    comparisonLabel?: string;
+  };
   data: UsageHealthClientItem[];
   pagination: {
     page: number;
@@ -676,6 +738,10 @@ export interface UsageHealthQueryParams {
   tier?: string;
   sortBy?: string;
   sortOrder?: "asc" | "desc";
+  period?: UsagePeriodPreset;
+  from?: string;
+  to?: string;
+  refresh?: boolean;
 }
 
 export function getUsageHealth(params: UsageHealthQueryParams, token: string) {
@@ -687,8 +753,222 @@ export function getUsageHealth(params: UsageHealthQueryParams, token: string) {
   if (params.tier) query.set("tier", params.tier);
   if (params.sortBy) query.set("sortBy", params.sortBy);
   if (params.sortOrder) query.set("sortOrder", params.sortOrder);
+  if (params.period) query.set("period", params.period);
+  if (params.from) query.set("from", params.from);
+  if (params.to) query.set("to", params.to);
+  if (params.refresh) query.set("refresh", "true");
 
   const qs = query.toString();
   return getJson<UsageHealthResponse>(`/super-admin/usage-health${qs ? `?${qs}` : ""}`, token);
+}
+
+// ── Per-Madrasa Global & Class-wise Analytics ─────────────────────────────────
+
+export interface MadrasaGlobalDayPoint {
+  date: string;
+  label: string;
+  isHoliday: boolean;
+  overallScore: number;
+  attendancePct: number;
+  attendanceClasses: number;
+  totalClasses: number;
+  ibadahPct: number;
+  ibadahStudents: number;
+  totalStudents: number;
+  homeworkPct: number;
+  homeworkClasses: number;
+  classTestPct: number;
+  testClasses: number;
+  loginPct: number;
+  uniqueLogins: number;
+  totalPossibleLogins: number;
+}
+
+export interface MadrasaClassDayPoint {
+  date: string;
+  label: string;
+  isHoliday: boolean;
+  overallScore: number;
+  attendancePct: number;
+  attendanceStudents: number;
+  ibadahPct: number;
+  ibadahStudents: number;
+  homeworkPct: number;
+  homeworkCount: number;
+  classTestPct: number;
+  classTestCount: number;
+}
+
+export interface MadrasaClassAnalyticsItem {
+  id: string;
+  name: string;
+  studentCount: number;
+  classTeacherName: string | null;
+  summary: {
+    overallScore: number;
+    attendancePct: number;
+    ibadahPct: number;
+    homeworkDaysPct: number;
+    classTestDaysPct: number;
+    totalHomeworkCount: number;
+    hasRunningClassTest: boolean;
+  };
+  trends: {
+    overall: UsageTrendInfo;
+    attendance: UsageTrendInfo;
+    ibadah: UsageTrendInfo;
+    homework: UsageTrendInfo;
+    classTests: UsageTrendInfo;
+  };
+  dailySeries: MadrasaClassDayPoint[];
+}
+
+export interface MadrasaDropAlert {
+  scope: "GLOBAL" | "CLASS";
+  targetName: string;
+  criterion: string;
+  deltaPct: number;
+  alertLevel: "CRITICAL_DROP" | "WARNING_DROP";
+  message: string;
+}
+
+export interface MadrasaAnalyticsResponse {
+  client: {
+    id: string;
+    name: string;
+    slug: string;
+    city?: string;
+    state?: string;
+    status: string;
+    isLoginEnabled: boolean;
+    assignee?: { id: string; name: string; role: string } | null;
+    counts: {
+      students: number;
+      classes: number;
+      teachers: number;
+      parents: number;
+      possibleLogins: number;
+    };
+  };
+  period: {
+    preset: UsagePeriodPreset;
+    from: string;
+    to: string;
+    days: number;
+    workingDays: number;
+  };
+  global: {
+    summary: {
+      overallScore: number;
+      attendancePct: number;
+      ibadahPct: number;
+      homeworkPct: number;
+      classTestPct: number;
+      loginPct: number;
+    };
+    trends: {
+      overall: UsageTrendInfo;
+      attendance: UsageTrendInfo;
+      ibadah: UsageTrendInfo;
+      homework: UsageTrendInfo;
+      classTests: UsageTrendInfo;
+      logins: UsageTrendInfo;
+    };
+    dailySeries: MadrasaGlobalDayPoint[];
+  };
+  classes: MadrasaClassAnalyticsItem[];
+  dropAlerts: MadrasaDropAlert[];
+}
+
+export function getMadrasaUsageAnalytics(
+  clientId: string,
+  params: { period?: UsagePeriodPreset; from?: string; to?: string; refresh?: boolean },
+  token: string,
+) {
+  const query = new URLSearchParams();
+  if (params.period) query.set("period", params.period);
+  if (params.from) query.set("from", params.from);
+  if (params.to) query.set("to", params.to);
+  if (params.refresh) query.set("refresh", "true");
+  const qs = query.toString();
+  return getJson<MadrasaAnalyticsResponse>(
+    `/super-admin/usage-health/${clientId}/analytics${qs ? `?${qs}` : ""}`,
+    token,
+  );
+}
+
+// ── Dashboard Least Performing Assigned Madrasas (3d) ────────────────────────
+
+export interface LeastPerformingMadrasaItem {
+  id: string;
+  name: string;
+  slug: string;
+  city?: string | null;
+  status: string;
+  overallScore: number;
+  trend: UsageTrendInfo;
+  attendance: { score: number; avgClassesPerDay: number; totalClasses: number };
+  ibadah: { score: number; avgStudentsPerDay: number; totalStudents: number };
+  logins: { uniqueUsersInPeriod: number; totalPossible: number };
+  reasons: string[];
+}
+
+export function getLeastPerformingAssignedMadrasas(token: string) {
+  return getJson<{ data: LeastPerformingMadrasaItem[]; totalAssigned: number; periodDays: number }>(
+    "/super-admin/dashboard/least-performing",
+    token,
+  );
+}
+
+// ── Dashboard Trends: Single Multi-Line Chart Grouped by Partners ───────────
+
+export type PerformanceTabKey =
+  | "overall"
+  | "attendance"
+  | "ibadah"
+  | "logins"
+  | "homework"
+  | "classTests";
+
+export interface PartnerLineMeta {
+  assigneeId: string;
+  name: string;
+  role: string | null;
+  isMe: boolean;
+  madrasaCount: number;
+  averages: Record<PerformanceTabKey, number>;
+}
+
+export interface PartnerSeriesPoint {
+  date: string;
+  label: string;
+  overall: Record<string, number>;
+  attendance: Record<string, number>;
+  ibadah: Record<string, number>;
+  logins: Record<string, number>;
+  homework: Record<string, number>;
+  classTests: Record<string, number>;
+}
+
+export interface DashboardPartnerTrendsResponse {
+  period: {
+    preset: UsagePeriodPreset;
+    from: string;
+    to: string;
+    days: number;
+  };
+  partners: PartnerLineMeta[];
+  series: PartnerSeriesPoint[];
+}
+
+export function getDashboardPartnerTrends(
+  token: string,
+  period: UsagePeriodPreset = "7d",
+  refresh = false,
+) {
+  return getJson<DashboardPartnerTrendsResponse>(
+    `/super-admin/dashboard/partner-trends?period=${period}${refresh ? "&refresh=true" : ""}`,
+    token,
+  );
 }
 

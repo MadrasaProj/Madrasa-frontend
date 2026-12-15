@@ -775,7 +775,7 @@ export function LeadWhatsAppHub({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-emerald-200/90 shadow-2xs overflow-hidden transition-all my-4">
+    <div className="bg-white rounded-2xl border border-primary-200/90 shadow-2xs overflow-hidden transition-all my-4">
 
       {/* Duplicate Warning Confirmation Dialog */}
       {duplicateWarning?.isOpen && (
@@ -814,26 +814,26 @@ export function LeadWhatsAppHub({
       )}
 
       {/* Header Bar */}
-      <div className="p-3.5 sm:p-4 bg-gradient-to-r from-emerald-800 to-teal-900 text-white flex items-center justify-between flex-wrap gap-2">
+      <div className="p-3.5 sm:p-4 bg-gradient-to-r from-primary-800 to-primary-900 text-white flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2.5">
           <div className="p-2 bg-white/10 rounded-xl">
-            <MessageSquare className="w-4 h-4 text-emerald-300" />
+            <MessageSquare className="w-4 h-4 text-primary-300" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-sm leading-tight text-white">
                 WhatsApp Communication Hub & AI
               </h3>
-              <span className="text-[10px] bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 px-2 py-0.5 rounded-full font-bold">
+              <span className="text-[10px] bg-primary-500/30 text-primary-200 border border-primary-400/30 px-2 py-0.5 rounded-full font-bold">
                 {messages.length} Messages
               </span>
             </div>
             {(() => {
               const presenceLabel = formatContactPresenceLabel(remotePresence);
               return (
-                <p className="text-[11px] text-emerald-100 flex items-center gap-1.5 mt-0.5">
+                <p className="text-[11px] text-primary-100 flex items-center gap-1.5 mt-0.5">
                   {presenceLabel ? (
-                    <span className={presenceLabel.active ? "text-emerald-300 font-semibold" : "text-emerald-100/80"}>{presenceLabel.text}</span>
+                    <span className={presenceLabel.active ? "text-primary-300 font-semibold" : "text-primary-100/80"}>{presenceLabel.text}</span>
                   ) : (
                     <>
                       <span>Primary Sender: <strong>{assignedAgentName}</strong></span>
@@ -854,7 +854,7 @@ export function LeadWhatsAppHub({
             className="flex items-center gap-1.5 text-[11px] bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-xl text-white font-semibold transition-all border border-white/20 active:scale-95"
             title="Manage WhatsApp Senders & Live Connection"
           >
-            <Smartphone className="w-3.5 h-3.5 text-emerald-200" />
+            <Smartphone className="w-3.5 h-3.5 text-primary-200" />
             <span>
               {teamSessions.filter((s) => s.status === "CONNECTED").length > 0
                 ? `${teamSessions.filter((s) => s.status === "CONNECTED").length} Account(s)`
@@ -863,14 +863,14 @@ export function LeadWhatsAppHub({
             <span
               className={`w-2 h-2 rounded-full ${
                 teamSessions.some((s) => s.status === "CONNECTED")
-                  ? "bg-emerald-400 ring-2 ring-emerald-300/40"
+                  ? "bg-primary-400 ring-2 ring-primary-300/40"
                   : "bg-rose-400"
               }`}
             />
           </button>
 
-          <div className="hidden sm:flex items-center gap-1 text-[11px] bg-white/10 px-2.5 py-1 rounded-lg text-emerald-100">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
+          <div className="hidden sm:flex items-center gap-1 text-[11px] bg-white/10 px-2.5 py-1 rounded-lg text-primary-100">
+            <ShieldCheck className="w-3.5 h-3.5 text-primary-300" />
             <span>Anti-Spam Active</span>
           </div>
 
@@ -889,8 +889,8 @@ export function LeadWhatsAppHub({
           
           {/* Feedback Toast */}
           {feedbackMsg && (
-            <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <div className="p-2.5 bg-primary-50 border border-primary-200 rounded-xl text-primary-800 text-xs font-semibold flex items-center gap-2 animate-in fade-in">
+              <CheckCircle2 className="w-4 h-4 text-primary-600 shrink-0" />
               <span>{feedbackMsg}</span>
             </div>
           )}
@@ -918,10 +918,10 @@ export function LeadWhatsAppHub({
                   type="button"
                   disabled={syncingHistory}
                   onClick={handleSyncChatHistory}
-                  className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 bg-emerald-100/70 hover:bg-emerald-200 px-2.5 py-1 rounded-lg border border-emerald-300 transition-all active:scale-95 disabled:opacity-50"
+                  className="flex items-center gap-1.5 text-[11px] font-bold text-primary-800 bg-primary-100/70 hover:bg-primary-200 px-2.5 py-1 rounded-lg border border-primary-300 transition-all active:scale-95 disabled:opacity-50"
                   title="Request WhatsApp phone to stream earlier chat history for this contact"
                 >
-                  <RefreshCw className={`w-3 h-3 ${syncingHistory ? "animate-spin text-emerald-700" : ""}`} />
+                  <RefreshCw className={`w-3 h-3 ${syncingHistory ? "animate-spin text-primary-700" : ""}`} />
                   <span>{syncingHistory ? "Syncing..." : "Sync Past Chat from WhatsApp"}</span>
                 </button>
               )}
@@ -943,7 +943,7 @@ export function LeadWhatsAppHub({
               )}
               {loading ? (
                 <div className="py-12 text-center text-gray-400 space-y-2">
-                  <RefreshCw className="w-5 h-5 animate-spin mx-auto text-emerald-600" />
+                  <RefreshCw className="w-5 h-5 animate-spin mx-auto text-primary-600" />
                   <p className="text-xs">Loading message history...</p>
                 </div>
               ) : messages.length === 0 ? (
@@ -962,7 +962,7 @@ export function LeadWhatsAppHub({
                       type="button"
                       disabled={syncingHistory}
                       onClick={handleSyncChatHistory}
-                      className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-white border border-emerald-300 px-3 py-1.5 rounded-xl shadow-2xs hover:bg-emerald-50 transition-all"
+                      className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-primary-700 bg-white border border-primary-300 px-3 py-1.5 rounded-xl shadow-2xs hover:bg-primary-50 transition-all"
                     >
                       <RefreshCw className={`w-3 h-3 ${syncingHistory ? "animate-spin" : ""}`} />
                       <span>Check for Existing WhatsApp Chat History</span>
@@ -995,7 +995,7 @@ export function LeadWhatsAppHub({
                     >
                       {isOutbound && (
                         <div className="text-[10px] text-gray-500 font-medium mb-0.5 flex items-center gap-1 mr-1">
-                          <User className="w-3 h-3 text-emerald-600" />
+                          <User className="w-3 h-3 text-primary-600" />
                           <span>Sent by {msg.user?.name || "Staff"}</span>
                         </div>
                       )}
@@ -1008,13 +1008,13 @@ export function LeadWhatsAppHub({
                         }`}
                       >
                         {!isOutbound && msg.senderName && (
-                          <p className="text-[10px] font-bold text-emerald-700 tracking-wide uppercase">
+                          <p className="text-[10px] font-bold text-primary-700 tracking-wide uppercase">
                             {msg.senderName} ({msg.senderPhone})
                           </p>
                         )}
 
                         {msg.quotedMessage && (
-                          <div className="border-l-[3px] border-emerald-500 bg-black/5 rounded-md px-2 py-1 mb-1">
+                          <div className="border-l-[3px] border-primary-500 bg-black/5 rounded-md px-2 py-1 mb-1">
                             <p className="text-[10px] font-bold opacity-80">{msg.quotedMessage.direction === "OUTBOUND" ? "You" : msg.senderName || "Contact"}</p>
                             <p className="text-[11px] line-clamp-2 opacity-90">{msg.quotedMessage.content || msg.quotedMessage.caption || `[${msg.quotedMessage.messageType}]`}</p>
                           </div>
@@ -1022,9 +1022,9 @@ export function LeadWhatsAppHub({
 
                         {/* Media Rendering */}
                         {msg.deletedAt ? <p className="text-xs italic text-gray-500">You deleted this message</p> : isAudio ? (
-                          <div className={`p-2 rounded-xl space-y-1 ${isOutbound ? "bg-black/5 text-[#111b21]" : "bg-emerald-50 text-emerald-950 border border-emerald-100"}`}>
+                          <div className={`p-2 rounded-xl space-y-1 ${isOutbound ? "bg-black/5 text-[#111b21]" : "bg-primary-50 text-primary-950 border border-primary-100"}`}>
                             <div className="flex items-center gap-1.5 text-xs font-semibold">
-                              <Mic className="w-3.5 h-3.5 text-emerald-400" />
+                              <Mic className="w-3.5 h-3.5 text-primary-400" />
                               <span>{msg.audioMode === "file" ? "Audio file" : "WhatsApp voice note"}</span>
                             </div>
                             {msg.mediaUrl ? (
@@ -1112,7 +1112,7 @@ export function LeadWhatsAppHub({
                           <span>{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                           {isOutbound && (
                             <span
-                              className={`ml-0.5 inline-flex items-center gap-1 text-[10px] font-medium ${msg.status === "READ" || msg.status === "PLAYED" ? "text-[#53bdeb]" : msg.status === "FAILED" ? "text-rose-700" : msg.status === "SENDING" ? "text-emerald-700" : msg.status === "PENDING" || msg.status === "UNKNOWN" ? "text-amber-700" : "text-[#667781]"}`}
+                              className={`ml-0.5 inline-flex items-center gap-1 text-[10px] font-medium ${msg.status === "READ" || msg.status === "PLAYED" ? "text-[#53bdeb]" : msg.status === "FAILED" ? "text-rose-700" : msg.status === "SENDING" ? "text-primary-700" : msg.status === "PENDING" || msg.status === "UNKNOWN" ? "text-amber-700" : "text-[#667781]"}`}
                               title={
                                 msg.status === "FAILED" ? "Not sent" :
                                 msg.status === "UNKNOWN" ? "Delivery is unconfirmed. Check WhatsApp before retrying." :
@@ -1133,7 +1133,7 @@ export function LeadWhatsAppHub({
                               {msg.status === "UNKNOWN" ? <AlertTriangle className="w-3 h-3 text-amber-600" /> :
                                 msg.status === "FAILED" ? <AlertTriangle className="w-3 h-3 text-rose-600" /> :
                                 msg.status === "PENDING" ? <Clock className="w-3 h-3 text-amber-600" /> :
-                                msg.status === "SENDING" ? <RefreshCw className="w-3 h-3 animate-spin text-emerald-700" /> :
+                                msg.status === "SENDING" ? <RefreshCw className="w-3 h-3 animate-spin text-primary-700" /> :
                                 msg.status === "DELIVERED" || msg.status === "READ" || msg.status === "PLAYED"
                                   ? <CheckCheck className={`w-3.5 h-3.5 ${msg.status === "READ" || msg.status === "PLAYED" ? "text-[#0284c7]" : "text-[#667781]"}`} />
                                   : <Check className="w-3.5 h-3.5 text-[#667781]" />}
@@ -1154,7 +1154,7 @@ export function LeadWhatsAppHub({
                             setReplyTo(msg);
                             setSelectedSenderId(msg.userId);
                           }}
-                          className="px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                          className="px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-primary-700 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1"
                           title={!msg.whatsappMsgId || !["SENT", "DELIVERED", "READ", "PLAYED"].includes(msg.status) ? "Reply available after WhatsApp confirms the message" : "Reply to this message"}
                         >
                           <Reply className="w-3 h-3" /> Reply
@@ -1173,7 +1173,7 @@ export function LeadWhatsAppHub({
                             onClick={() => setOpenMenuMessageId((current) => (current === msg.id ? null : msg.id))}
                             aria-expanded={openMenuMessageId === msg.id}
                             aria-label="Message options"
-                            className="px-1.5 py-0.5 cursor-pointer hover:text-emerald-700 select-none rounded hover:bg-black/5"
+                            className="px-1.5 py-0.5 cursor-pointer hover:text-primary-700 select-none rounded hover:bg-black/5"
                           >
                             •••
                           </button>
@@ -1189,7 +1189,7 @@ export function LeadWhatsAppHub({
                               </div>
                               <div className="border-t border-gray-100 pt-1 flex flex-col items-start gap-1">
                                 {isOutbound && msg.userId === currentUser?.id && msg.whatsappMsgId && !msg.deletedAt && new Date(msg.timestamp).getTime() > Date.now() - 15 * 60_000 && msg.messageType === "text" && (
-                                  <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "EDIT")} className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-gray-700 hover:text-emerald-700">Edit</button>
+                                  <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "EDIT")} className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-gray-700 hover:text-primary-700">Edit</button>
                                 )}
                                 <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "DELETE_FOR_ME")} title="Hide this message from your CRM view only; WhatsApp message stays unchanged" className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-gray-700 hover:text-rose-700">Delete for me</button>
                                 {isOutbound && msg.userId === currentUser?.id && msg.whatsappMsgId && !msg.deletedAt && new Date(msg.timestamp).getTime() > Date.now() - 48 * 60 * 60_000 && (
@@ -1263,7 +1263,7 @@ export function LeadWhatsAppHub({
                   const canQueue = Boolean(t.items?.length || t.mediaUrl || templateText.trim());
                   const count = t.items?.length || (canQueue ? 1 : 0);
                   return (
-                  <div key={t.id} className="group flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 hover:bg-emerald-50 hover:border-emerald-200 transition-colors p-2 text-xs">
+                  <div key={t.id} className="group flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 hover:bg-primary-50 hover:border-primary-200 transition-colors p-2 text-xs">
                     <button
                       type="button"
                       disabled={sending || !targetPhone || !canQueue}
@@ -1274,14 +1274,14 @@ export function LeadWhatsAppHub({
                         <div className="flex items-center gap-1.5">
                           <span className="font-bold text-gray-900 truncate">{t.title}</span>
                           {count > 0 && (
-                            <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                            <span className="shrink-0 rounded-full bg-primary-100 px-1.5 py-0.5 text-[10px] font-semibold text-primary-800">
                               {count} {count === 1 ? "msg" : "msgs"}
                             </span>
                           )}
                         </div>
                         {templateText.trim() && <div className="text-[11px] text-gray-500 truncate mt-0.5">{templateText}</div>}
                       </div>
-                      <span className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white group-hover:bg-emerald-700">
+                      <span className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-[11px] font-semibold text-white group-hover:bg-primary-700">
                         <Send className="w-3 h-3" /> Send
                       </span>
                     </button>
@@ -1299,7 +1299,7 @@ export function LeadWhatsAppHub({
                           setShowTemplates(false);
                         }}
                         title="Insert text into composer"
-                        className="shrink-0 rounded-lg border border-gray-200 bg-white px-2 py-1 text-[10px] font-medium text-gray-600 hover:text-emerald-700 hover:border-emerald-300"
+                        className="shrink-0 rounded-lg border border-gray-200 bg-white px-2 py-1 text-[10px] font-medium text-gray-600 hover:text-primary-700 hover:border-primary-300"
                       >
                         Edit
                       </button>
@@ -1320,10 +1320,10 @@ export function LeadWhatsAppHub({
               />
 
             {remotePresence.filter((p) => p.state === "composing" || p.state === "recording").length > 0 && (
-              <div className="min-h-4 text-[11px] text-emerald-700 font-medium" role="status" aria-live="polite">
+              <div className="min-h-4 text-[11px] text-primary-700 font-medium" role="status" aria-live="polite">
                 {remotePresence.filter((p) => p.state === "composing" || p.state === "recording").slice(0, 2).map((presence) => (
                   <span key={presence.actorKey} className="inline-flex items-center gap-1.5 mr-3">
-                    <span className="flex gap-0.5" aria-hidden="true"><i className="w-1 h-1 rounded-full bg-emerald-600 animate-bounce" /><i className="w-1 h-1 rounded-full bg-emerald-600 animate-bounce [animation-delay:120ms]" /><i className="w-1 h-1 rounded-full bg-emerald-600 animate-bounce [animation-delay:240ms]" /></span>
+                    <span className="flex gap-0.5" aria-hidden="true"><i className="w-1 h-1 rounded-full bg-primary-600 animate-bounce" /><i className="w-1 h-1 rounded-full bg-primary-600 animate-bounce [animation-delay:120ms]" /><i className="w-1 h-1 rounded-full bg-primary-600 animate-bounce [animation-delay:240ms]" /></span>
                     {presence.userName} {presence.state === "recording" ? "is recording a voice note" : "is typing"}
                   </span>
                 ))}
@@ -1331,30 +1331,30 @@ export function LeadWhatsAppHub({
             )}
 
             {replyTo && (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-2" role="status">
-                <Reply className="w-4 h-4 text-emerald-700 shrink-0" />
+              <div className="flex items-center gap-2 rounded-xl border border-primary-200 bg-primary-50 px-2.5 py-2" role="status">
+                <Reply className="w-4 h-4 text-primary-700 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-bold text-emerald-800">Replying to {replyTo.direction === "OUTBOUND" ? replyTo.user?.name || "your message" : replyTo.senderName || "contact"}</p>
+                  <p className="text-[10px] font-bold text-primary-800">Replying to {replyTo.direction === "OUTBOUND" ? replyTo.user?.name || "your message" : replyTo.senderName || "contact"}</p>
                   <p className="text-[11px] text-gray-700 truncate">{replyTo.content || replyTo.caption || `[${replyTo.messageType}]`}</p>
                 </div>
-                <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply" className="p-1 rounded-md text-gray-500 hover:bg-emerald-100"><X className="w-3.5 h-3.5" /></button>
+                <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply" className="p-1 rounded-md text-gray-500 hover:bg-primary-100"><X className="w-3.5 h-3.5" /></button>
               </div>
             )}
 
               {/* Attachment Preview Bar */}
               {attachedFile && (
-                <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs animate-in fade-in">
+                <div className="p-2 bg-primary-50 border border-primary-200 rounded-xl flex items-center justify-between text-xs animate-in fade-in">
                   <div className="flex items-center gap-2 overflow-hidden">
-                    <Paperclip className="w-4 h-4 text-emerald-700 shrink-0" />
-                    <span className="font-bold text-emerald-900 truncate">{attachedFile.name}</span>
-                    <span className="text-[10px] text-emerald-600 shrink-0">
+                    <Paperclip className="w-4 h-4 text-primary-700 shrink-0" />
+                    <span className="font-bold text-primary-900 truncate">{attachedFile.name}</span>
+                    <span className="text-[10px] text-primary-600 shrink-0">
                       ({(attachedFile.size / 1024).toFixed(0)} KB)
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setAttachedFile(null)}
-                    className="p-1 rounded-lg hover:bg-emerald-100 text-emerald-700 transition-colors"
+                    className="p-1 rounded-lg hover:bg-primary-100 text-primary-700 transition-colors"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -1384,7 +1384,7 @@ export function LeadWhatsAppHub({
                     <button
                       type="button"
                       onClick={stopAndSendRecording}
-                      className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition-all shadow-2xs flex items-center gap-1"
+                      className="px-3 py-1 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-lg transition-all shadow-2xs flex items-center gap-1"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>Send Voice Note</span>
@@ -1398,7 +1398,7 @@ export function LeadWhatsAppHub({
                       <button
                         type="button"
                         onClick={() => setShowTemplates(!showTemplates)}
-                        className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-[11px] font-bold flex items-center gap-1 border border-emerald-200"
+                        className="px-2.5 py-1 bg-primary-50 hover:bg-primary-100 text-primary-800 rounded-lg text-[11px] font-bold flex items-center gap-1 border border-primary-200"
                       >
                         <FileText className="w-3.5 h-3.5" />
                         <span>Templates</span>
@@ -1448,7 +1448,7 @@ export function LeadWhatsAppHub({
                           : "Add phone number to this lead first"
                       }
                       disabled={!targetPhone}
-                      className="flex-1 text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-1 focus:ring-emerald-500 focus:outline-none resize-none leading-relaxed"
+                      className="flex-1 text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-1 focus:ring-primary-500 focus:outline-none resize-none leading-relaxed"
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
                           e.preventDefault();
@@ -1466,7 +1466,7 @@ export function LeadWhatsAppHub({
                       type="button"
                       disabled={!targetPhone || sending}
                       onClick={startRecording}
-                      className="p-2.5 bg-gray-100 hover:bg-emerald-50 text-gray-700 hover:text-emerald-700 rounded-xl border border-gray-300 hover:border-emerald-300 transition-colors shrink-0"
+                      className="p-2.5 bg-gray-100 hover:bg-primary-50 text-gray-700 hover:text-primary-700 rounded-xl border border-gray-300 hover:border-primary-300 transition-colors shrink-0"
                       title="Record Voice Note"
                     >
                       <Mic className="w-4 h-4" />
@@ -1480,7 +1480,7 @@ export function LeadWhatsAppHub({
                         if (attachedFile) handleSendAttachedFile();
                         else handleSendText();
                       }}
-                      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-all shadow-2xs flex flex-col items-center justify-center gap-1 shrink-0"
+                      className="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 active:bg-primary-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-all shadow-2xs flex flex-col items-center justify-center gap-1 shrink-0"
                     >
                       {sending ? (
                         <RefreshCw className="w-4 h-4 animate-spin" />

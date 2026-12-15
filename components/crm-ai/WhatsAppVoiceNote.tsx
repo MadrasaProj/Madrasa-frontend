@@ -84,7 +84,7 @@ export function WhatsAppVoiceNote({ src, outbound, played = false, onPlay, class
         type="button"
         onClick={() => void toggle()}
         aria-label={playing ? "Pause voice note" : "Play voice note"}
-        className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-white ${played ? "bg-[#0284c7]" : outbound ? "bg-emerald-700" : "bg-emerald-600"}`}
+        className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-white ${played ? "bg-[#0284c7]" : outbound ? "bg-primary-700" : "bg-primary-600"}`}
       >
         {playing ? <Pause className="h-4 w-4 fill-current" /> : <Play className="ml-0.5 h-4 w-4 fill-current" />}
       </button>
@@ -93,7 +93,7 @@ export function WhatsAppVoiceNote({ src, outbound, played = false, onPlay, class
           {bars.map((height, index) => (
             <span
               key={index}
-              className={`min-w-[2px] flex-1 rounded-full ${index / bars.length <= progress ? (played ? "bg-[#0284c7]" : "bg-emerald-700") : played ? "bg-[#0284c7]/35" : outbound ? "bg-black/35" : "bg-emerald-900/35"}`}
+              className={`min-w-[2px] flex-1 rounded-full ${index / bars.length <= progress ? (played ? "bg-[#0284c7]" : "bg-primary-700") : played ? "bg-[#0284c7]/35" : outbound ? "bg-black/35" : "bg-primary-900/35"}`}
               style={{ height }}
             />
           ))}

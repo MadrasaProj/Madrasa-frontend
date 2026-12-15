@@ -1754,7 +1754,7 @@ function AssignMadrasaModal({
 // ── Main Page ──────────────────────────────────────────────────────────────────
 
 export default function AdminMadrasasPage() {
-  const { accessToken, switchToClient } = useAuthStore();
+  const { accessToken, switchToClient, user } = useAuthStore();
   const navigate = useNavigate();
   const [clients, setClients] = useState<ClientListItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1771,6 +1771,7 @@ export default function AdminMadrasasPage() {
   // Search & Filter states
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [assigneeFilter, setAssigneeFilter] = useState<"me" | "all" | "unassigned">("me");
 
   // Pagination states
   const [page, setPage] = useState(1);
@@ -1816,16 +1817,20 @@ export default function AdminMadrasasPage() {
         (c.city && c.city.toLowerCase().includes(q)) ||
         (c.state && c.state.toLowerCase().includes(q));
       const matchStatus = statusFilter === "ALL" || c.status === statusFilter;
-      return matchSearch && matchStatus;
+      const matchAssignee =
+        assigneeFilter === "all" ||
+        (assigneeFilter === "me" && c.assigneeId === user?.id) ||
+        (assigneeFilter === "unassigned" && !c.assigneeId);
+      return matchSearch && matchStatus && matchAssignee;
     });
-  }, [clients, search, statusFilter]);
+  }, [clients, search, statusFilter, assigneeFilter, user?.id]);
 
   const totalFiltered = filteredClients.length;
   const totalPages = Math.ceil(totalFiltered / pageSize) || 1;
 
   useEffect(() => {
     setPage(1);
-  }, [search, statusFilter, pageSize]);
+  }, [search, statusFilter, assigneeFilter, pageSize]);
 
   // Paginated subset of clients
   const paginatedClients = useMemo(() => {
@@ -1886,29 +1891,55 @@ export default function AdminMadrasasPage() {
               </div>
             </div>
 
-            {/* Status Tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-              {[
-                { key: "ALL", label: "All", count: clients.length },
-                { key: "ACTIVE", label: "Active", count: clients.filter((c) => c.status === "ACTIVE").length },
-                { key: "TRIAL", label: "Trial", count: clients.filter((c) => c.status === "TRIAL").length },
-                { key: "SUSPENDED", label: "Suspended", count: clients.filter((c) => c.status === "SUSPENDED").length },
-                { key: "CANCELLED", label: "Cancelled", count: clients.filter((c) => c.status === "CANCELLED").length },
-              ].map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setStatusFilter(tab.key)}
-                  className={cn(
-                    "px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border shrink-0 cursor-pointer",
-                    statusFilter === tab.key
-                      ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
-                      : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
-                  )}
-                >
-                  {tab.label} <span className="opacity-75 text-[10px]">({tab.count})</span>
-                </button>
-              ))}
+            {/* Assignee & Status Tabs */}
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                {[
+                  { key: "ALL", label: "All", count: clients.length },
+                  { key: "ACTIVE", label: "Active", count: clients.filter((c) => c.status === "ACTIVE").length },
+                  { key: "TRIAL", label: "Trial", count: clients.filter((c) => c.status === "TRIAL").length },
+                  { key: "SUSPENDED", label: "Suspended", count: clients.filter((c) => c.status === "SUSPENDED").length },
+                  { key: "CANCELLED", label: "Cancelled", count: clients.filter((c) => c.status === "CANCELLED").length },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setStatusFilter(tab.key)}
+                    className={cn(
+                      "px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border shrink-0 cursor-pointer",
+                      statusFilter === tab.key
+                        ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                        : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
+                    )}
+                  >
+                    {tab.label} <span className="opacity-75 text-[10px]">({tab.count})</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1 bg-gray-100 p-0.5 rounded-xl text-xs font-semibold">
+                {(
+                  [
+                    { key: "me", label: "My Assigned" },
+                    { key: "all", label: "All Madrasas" },
+                    { key: "unassigned", label: "Unassigned" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setAssigneeFilter(opt.key)}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg transition-all cursor-pointer",
+                      assigneeFilter === opt.key
+                        ? "bg-white text-gray-900 shadow-2xs"
+                        : "text-gray-600 hover:text-gray-900"
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

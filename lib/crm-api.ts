@@ -564,3 +564,27 @@ export interface InternalUserItem {
 export function listInternalUsers(token: string) {
   return getJson<InternalUserItem[]>("/crm/internal-users", token);
 }
+
+export interface UrgentLeadItem {
+  id: string;
+  name: string;
+  place: string;
+  district: string;
+  status: string;
+  score: string;
+  studentCount: number;
+  nextFollowUpDate?: string | null;
+  urgencyScore: number;
+  urgencyReasons: string[];
+  contact: { name?: string | null; phone?: string | null; whatsapp?: string | null } | null;
+  assigneeName?: string | null;
+  lastNote?: string | null;
+  lastActivityAt?: string | null;
+}
+
+export function getUrgentLeads(token: string, scope: "me" | "all" = "me") {
+  return getJson<{ data: UrgentLeadItem[]; totalEvaluated: number }>(
+    `/crm/leads/urgent?scope=${scope}`,
+    token,
+  );
+}

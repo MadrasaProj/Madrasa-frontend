@@ -95,6 +95,9 @@ const AdminSuperUsersPage = lazy(() => import("../app/admin/super-users/page"));
 const AdminUsageHealthPage = lazy(
   () => import("../app/admin/usage-health/page"),
 );
+const AdminUsageHealthDetailPage = lazy(
+  () => import("../app/admin/usage-health/[clientId]/page"),
+);
 const AdminTeachersPage = lazy(() => import("../app/admin/teachers/page"));
 const AdminTeacherAttendancePage = lazy(
   () => import("../app/admin/teacher-attendance/page"),
@@ -104,13 +107,14 @@ const AdminClassTestsPage = lazy(
 );
 
 // ── CRM Platform Modules ──────────────────────────────────────────────────────
-const OperationsDashboard = lazy(() => import("../app/admin/crm/operations"));
-const CrmLeadsPage = lazy(() => import("../app/admin/crm/leads"));
-const SupportDashboard = lazy(() => import("../app/admin/crm/support"));
-const CommissionsDashboard = lazy(() => import("../app/admin/crm/commissions"));
-const RenewalsDashboard = lazy(() => import("../app/admin/crm/renewals"));
+// Temporarily disabled old CRM lazy imports (only Districts Catalog & CRM-AI Beta are active)
+// const OperationsDashboard = lazy(() => import("../app/admin/crm/operations"));
+// const CrmLeadsPage = lazy(() => import("../app/admin/crm/leads"));
+// const SupportDashboard = lazy(() => import("../app/admin/crm/support"));
+// const CommissionsDashboard = lazy(() => import("../app/admin/crm/commissions"));
+// const RenewalsDashboard = lazy(() => import("../app/admin/crm/renewals"));
 const DistrictsPage = lazy(() => import("../app/admin/crm/districts"));
-const ExpensesPage = lazy(() => import("../app/admin/crm/expenses"));
+// const ExpensesPage = lazy(() => import("../app/admin/crm/expenses"));
 
 // ── CRM-AI (Beta) Standalone Facility ──────────────────────────────────────────
 import CrmAiIndexPage from "../app/admin/crm-ai/page";
@@ -348,6 +352,10 @@ export default function App() {
             element={<AdminUsageHealthPage />}
           />
           <Route
+            path="/admin/usage-health/:clientId"
+            element={<AdminUsageHealthDetailPage />}
+          />
+          <Route
             path="/admin/madrasas/usage"
             element={<AdminUsageHealthPage />}
           />
@@ -360,6 +368,7 @@ export default function App() {
             path="/admin/global-class-subjects"
             element={<AdminGlobalClassSubjectsPage />}
           />
+          {/* Temporarily disabled old CRM routes (only Districts Catalog & CRM-AI Beta are active)
           <Route path="/admin/crm" element={<OperationsDashboard />} />
           <Route
             path="/admin/crm/operations"
@@ -372,8 +381,9 @@ export default function App() {
             element={<CommissionsDashboard />}
           />
           <Route path="/admin/crm/renewals" element={<RenewalsDashboard />} />
-          <Route path="/admin/crm/districts" element={<DistrictsPage />} />
           <Route path="/admin/crm/expenses" element={<ExpensesPage />} />
+          */}
+          <Route path="/admin/crm/districts" element={<DistrictsPage />} />
 
           {/* CRM-AI (Beta) Standalone Facility */}
           <Route path="/admin/crm-ai" element={<CrmAiIndexPage />} />

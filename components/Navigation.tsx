@@ -47,6 +47,9 @@ import {
   CalendarDays,
   CalendarRange,
   Sparkles,
+  MessageSquare,
+  Zap,
+  AlertCircle,
 } from "lucide-react";
 import { ResponsivePopover } from "@/components/ui/responsivePopover";
 import OnboardingDrawer from "@/components/twa/OnboardingDrawer";
@@ -127,6 +130,10 @@ type NavKey =
   | "expenses"
   | "crmOperations"
   | "crmAiBeta"
+  | "crmAiLeads"
+  | "crmAiWhatsapp"
+  | "crmAiAutomations"
+  | "crmAiUnanswered"
   | "crmSales"
   | "contentMedia"
   | "coreManagement"
@@ -313,14 +320,18 @@ const superAdminLinks: NavLink[] = [
     icon: BarChart3,
     key: "platformReports" as NavKey,
   },
-  { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
-  { href: "/admin/crm/operations", icon: Briefcase, key: "crmOperations" as NavKey },
-  { href: "/admin/crm/leads", icon: Target, key: "leads" as NavKey },
-  { href: "/admin/crm/support", icon: LifeBuoy, key: "support" as NavKey },
-  { href: "/admin/crm/commissions", icon: IndianRupee, key: "commissions" as NavKey },
-  { href: "/admin/crm/renewals", icon: RefreshCw, key: "renewals" as NavKey },
+  { href: "/admin/crm-ai/leads", icon: Target, key: "crmAiLeads" as NavKey },
+  { href: "/admin/crm-ai/whatsapp", icon: MessageSquare, key: "crmAiWhatsapp" as NavKey },
+  { href: "/admin/crm-ai/campaigns", icon: Zap, key: "crmAiAutomations" as NavKey },
+  { href: "/admin/crm-ai/unanswered", icon: AlertCircle, key: "crmAiUnanswered" as NavKey },
   { href: "/admin/crm/districts", icon: MapPin, key: "districts" as NavKey },
-  { href: "/admin/crm/expenses", icon: Receipt, key: "expenses" as NavKey },
+  // Temporarily hidden old CRM links:
+  // { href: "/admin/crm/operations", icon: Briefcase, key: "crmOperations" as NavKey },
+  // { href: "/admin/crm/leads", icon: Target, key: "leads" as NavKey },
+  // { href: "/admin/crm/support", icon: LifeBuoy, key: "support" as NavKey },
+  // { href: "/admin/crm/commissions", icon: IndianRupee, key: "commissions" as NavKey },
+  // { href: "/admin/crm/renewals", icon: RefreshCw, key: "renewals" as NavKey },
+  // { href: "/admin/crm/expenses", icon: Receipt, key: "expenses" as NavKey },
   { href: "/admin/social-frames", icon: Image, key: "socialFrames" as NavKey },
   { href: "/admin/posters", icon: FileText, key: "posters" as NavKey },
   { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
@@ -347,14 +358,18 @@ const getSuperAdminCategories = (role: string, actorType?: string) => {
       titleKey: "crmSales" as NavKey,
       icon: Target,
       links: [
-        { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
-        { href: "/admin/crm/operations", icon: Briefcase, key: "crmOperations" as NavKey },
-        { href: "/admin/crm/leads", icon: Target, key: "leads" as NavKey },
-        { href: "/admin/crm/support", icon: LifeBuoy, key: "support" as NavKey },
-        { href: "/admin/crm/commissions", icon: IndianRupee, key: "commissions" as NavKey },
-        { href: "/admin/crm/renewals", icon: RefreshCw, key: "renewals" as NavKey },
+        { href: "/admin/crm-ai/leads", icon: Target, key: "crmAiLeads" as NavKey },
+        { href: "/admin/crm-ai/whatsapp", icon: MessageSquare, key: "crmAiWhatsapp" as NavKey },
+        { href: "/admin/crm-ai/campaigns", icon: Zap, key: "crmAiAutomations" as NavKey },
+        { href: "/admin/crm-ai/unanswered", icon: AlertCircle, key: "crmAiUnanswered" as NavKey },
         { href: "/admin/crm/districts", icon: MapPin, key: "districts" as NavKey },
-        { href: "/admin/crm/expenses", icon: Receipt, key: "expenses" as NavKey },
+        // Temporarily hidden old CRM links:
+        // { href: "/admin/crm/operations", icon: Briefcase, key: "crmOperations" as NavKey },
+        // { href: "/admin/crm/leads", icon: Target, key: "leads" as NavKey },
+        // { href: "/admin/crm/support", icon: LifeBuoy, key: "support" as NavKey },
+        // { href: "/admin/crm/commissions", icon: IndianRupee, key: "commissions" as NavKey },
+        // { href: "/admin/crm/renewals", icon: RefreshCw, key: "renewals" as NavKey },
+        // { href: "/admin/crm/expenses", icon: Receipt, key: "expenses" as NavKey },
       ],
     },
     {
@@ -500,35 +515,25 @@ function getLinksByRole(
     if (actorType === "SALES_EXECUTIVE") {
       return [
         { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
-        { href: "/admin/crm/leads", icon: Building2, key: "leads" as NavKey },
-        { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
-        {
-          href: "/admin/crm/commissions",
-          icon: CreditCard,
-          key: "commissions" as NavKey,
-        },
+        { href: "/admin/crm-ai/leads", icon: Target, key: "crmAiLeads" as NavKey },
+        { href: "/admin/crm-ai/whatsapp", icon: MessageSquare, key: "crmAiWhatsapp" as NavKey },
+        { href: "/admin/crm-ai/campaigns", icon: Zap, key: "crmAiAutomations" as NavKey },
+        { href: "/admin/crm-ai/unanswered", icon: AlertCircle, key: "crmAiUnanswered" as NavKey },
+        { href: "/admin/crm/districts", icon: MapPin, key: "districts" as NavKey },
         { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
       ];
     }
     if (actorType === "SALES_MANAGER") {
       return [
         { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
-        { href: "/admin/crm/leads", icon: Building2, key: "leads" as NavKey },
-        { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
-        {
-          href: "/admin/crm/commissions",
-          icon: CreditCard,
-          key: "commissions" as NavKey,
-        },
+        { href: "/admin/crm-ai/leads", icon: Target, key: "crmAiLeads" as NavKey },
+        { href: "/admin/crm-ai/whatsapp", icon: MessageSquare, key: "crmAiWhatsapp" as NavKey },
+        { href: "/admin/crm-ai/campaigns", icon: Zap, key: "crmAiAutomations" as NavKey },
+        { href: "/admin/crm-ai/unanswered", icon: AlertCircle, key: "crmAiUnanswered" as NavKey },
         {
           href: "/admin/crm/districts",
           icon: MapPin,
           key: "districts" as NavKey,
-        },
-        {
-          href: "/admin/crm/expenses",
-          icon: Receipt,
-          key: "expenses" as NavKey,
         },
         { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
       ];
@@ -539,63 +544,42 @@ function getLinksByRole(
     ) {
       return [
         { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
-        {
-          href: "/admin/crm/expenses",
-          icon: Receipt,
-          key: "expenses" as NavKey,
-        },
+        { href: "/admin/crm-ai/leads", icon: Target, key: "crmAiLeads" as NavKey },
+        { href: "/admin/crm/districts", icon: MapPin, key: "districts" as NavKey },
         { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
       ];
     }
     if (actorType === "SUPPORT_EXECUTIVE") {
       return [
         { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
-        {
-          href: "/admin/crm/support",
-          icon: ShieldCheck,
-          key: "support" as NavKey,
-        },
+        { href: "/admin/crm-ai/leads", icon: Target, key: "crmAiLeads" as NavKey },
+        { href: "/admin/crm/districts", icon: MapPin, key: "districts" as NavKey },
         { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
       ];
     }
     if (actorType === "IMPLEMENTATION_SPECIALIST") {
       return [
         { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
-        { href: "/admin/crm/leads", icon: Building2, key: "leads" as NavKey },
+        { href: "/admin/crm-ai/leads", icon: Target, key: "crmAiLeads" as NavKey },
+        { href: "/admin/crm/districts", icon: MapPin, key: "districts" as NavKey },
         { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
       ];
     }
     if (actorType === "CUSTOMER_SUCCESS_MANAGER") {
       return [
         { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
-        { href: "/admin/crm/leads", icon: Building2, key: "leads" as NavKey },
-        { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
-        {
-          href: "/admin/crm/support",
-          icon: ShieldCheck,
-          key: "support" as NavKey,
-        },
-        {
-          href: "/admin/crm/renewals",
-          icon: ClipboardList,
-          key: "renewals" as NavKey,
-        },
+        { href: "/admin/crm-ai/leads", icon: Target, key: "crmAiLeads" as NavKey },
+        { href: "/admin/crm-ai/whatsapp", icon: MessageSquare, key: "crmAiWhatsapp" as NavKey },
+        { href: "/admin/crm-ai/campaigns", icon: Zap, key: "crmAiAutomations" as NavKey },
+        { href: "/admin/crm-ai/unanswered", icon: AlertCircle, key: "crmAiUnanswered" as NavKey },
+        { href: "/admin/crm/districts", icon: MapPin, key: "districts" as NavKey },
         { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
       ];
     }
     if (actorType === "FINANCE_EXECUTIVE") {
       return [
         { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
-        {
-          href: "/admin/crm/renewals",
-          icon: ClipboardList,
-          key: "renewals" as NavKey,
-        },
-        {
-          href: "/admin/crm/commissions",
-          icon: CreditCard,
-          key: "commissions" as NavKey,
-        },
+        { href: "/admin/crm/districts", icon: MapPin, key: "districts" as NavKey },
         { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
       ];
     }

@@ -180,16 +180,16 @@ export function WhatsAppBulkCampaignModal({
       <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-gray-100 overflow-hidden flex flex-col my-auto max-h-[92vh]">
         
         {/* Header */}
-        <div className="px-6 py-5 bg-gradient-to-r from-emerald-800 to-teal-800 text-white flex items-center justify-between">
+        <div className="px-6 py-5 bg-gradient-to-r from-primary-800 to-primary-800 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-white/15 rounded-2xl">
-              <Sparkles className="w-5 h-5 text-emerald-300" />
+              <Sparkles className="w-5 h-5 text-primary-300" />
             </div>
             <div>
               <h3 className="font-black text-base sm:text-lg tracking-tight">
                 Anti-Spam Bulk WhatsApp Automation
               </h3>
-              <p className="text-xs text-emerald-100/90">
+              <p className="text-xs text-primary-100/90">
                 Target eligible CRM leads with saved preset bundles and paced delivery
               </p>
             </div>
@@ -206,27 +206,27 @@ export function WhatsAppBulkCampaignModal({
         <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-5">
           {/* Active Campaign Progress Banner */}
           {activeCampaign && (
-            <div className="p-4 bg-emerald-50 border-2 border-emerald-500/60 rounded-2xl shadow-sm space-y-3">
+            <div className="p-4 bg-primary-50 border-2 border-primary-500/60 rounded-2xl shadow-sm space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="relative flex h-3 w-3">
                     {activeCampaign.status === "RUNNING" && (
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-400 opacity-75"></span>
                     )}
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-600"></span>
+                    <span className="relative inline-flex rounded-full h-3 w-3 bg-primary-600"></span>
                   </span>
-                  <span className="font-bold text-xs sm:text-sm text-emerald-950">
+                  <span className="font-bold text-xs sm:text-sm text-primary-950">
                     Campaign in Progress: {activeCampaign.title}
                   </span>
                 </div>
-                <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-emerald-200 text-emerald-900">
+                <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-primary-200 text-primary-900">
                   {activeCampaign.status}
                 </span>
               </div>
 
               {/* Progress Bar */}
               <div>
-                <div className="flex justify-between text-xs text-emerald-800 font-semibold mb-1">
+                <div className="flex justify-between text-xs text-primary-800 font-semibold mb-1">
                   <span>
                     Delivered: {activeCampaign.processedCount} / {activeCampaign.totalLeads} leads
                   </span>
@@ -237,9 +237,9 @@ export function WhatsAppBulkCampaignModal({
                     %
                   </span>
                 </div>
-                <div className="w-full bg-emerald-200/70 h-2.5 rounded-full overflow-hidden">
+                <div className="w-full bg-primary-200/70 h-2.5 rounded-full overflow-hidden">
                   <div
-                    className="bg-emerald-600 h-full rounded-full transition-all duration-500 ease-out"
+                    className="bg-primary-600 h-full rounded-full transition-all duration-500 ease-out"
                     style={{
                       width: `${Math.min(
                         100,
@@ -253,14 +253,14 @@ export function WhatsAppBulkCampaignModal({
               </div>
 
               {activeCampaign.currentLeadName && activeCampaign.status === "RUNNING" && (
-                <p className="text-[11px] text-emerald-700 animate-pulse">
+                <p className="text-[11px] text-primary-700 animate-pulse">
                     Queued message for: <strong>{activeCampaign.currentLeadName}</strong>...
                 </p>
               )}
 
               {activeCampaign.status === "COMPLETED" && (
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-900 bg-emerald-100 p-2.5 rounded-xl">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <div className="flex items-center gap-2 text-xs font-bold text-primary-900 bg-primary-100 p-2.5 rounded-xl">
+                  <CheckCircle2 className="w-4 h-4 text-primary-600" />
                   <span>Campaign queue finished. Review delivery statuses before scheduling follow-ups.</span>
                 </div>
               )}
@@ -278,7 +278,7 @@ export function WhatsAppBulkCampaignModal({
                 value={campaignTitle}
                 onChange={(e) => setCampaignTitle(e.target.value)}
                 placeholder="e.g. Malappuram Follow-Up Batch"
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none transition-all"
+                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-primary-500 focus:outline-none transition-all"
               />
             </div>
 
@@ -289,7 +289,7 @@ export function WhatsAppBulkCampaignModal({
               <select
                 value={targetStatus}
                 onChange={(e) => setTargetStatus(e.target.value)}
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none transition-all"
+                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-primary-500 focus:outline-none transition-all"
               >
                 <option value="">All Active Stages</option>
                 {LEAD_STATUSES.map((st) => (
@@ -307,7 +307,7 @@ export function WhatsAppBulkCampaignModal({
               <select
                 value={targetDistrict}
                 onChange={(e) => setTargetDistrict(e.target.value)}
-                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none transition-all"
+                className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-primary-500 focus:outline-none transition-all"
               >
                 <option value="">All Districts</option>
                 {districts.map((d) => (
@@ -330,7 +330,7 @@ export function WhatsAppBulkCampaignModal({
                   max={60}
                   value={minDelay}
                   onChange={(e) => setMinDelay(Number(e.target.value))}
-                  className="w-20 text-xs px-2.5 py-2 rounded-xl border border-gray-200 bg-gray-50 text-center focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  className="w-20 text-xs px-2.5 py-2 rounded-xl border border-gray-200 bg-gray-50 text-center focus:bg-white focus:ring-2 focus:ring-primary-500 focus:outline-none"
                 />
                 <span className="text-xs text-gray-400 font-bold">to</span>
                 <input
@@ -339,7 +339,7 @@ export function WhatsAppBulkCampaignModal({
                   max={120}
                   value={maxDelay}
                   onChange={(e) => setMaxDelay(Number(e.target.value))}
-                  className="w-20 text-xs px-2.5 py-2 rounded-xl border border-gray-200 bg-gray-50 text-center focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  className="w-20 text-xs px-2.5 py-2 rounded-xl border border-gray-200 bg-gray-50 text-center focus:bg-white focus:ring-2 focus:ring-primary-500 focus:outline-none"
                 />
                 <span className="text-[11px] text-gray-500">sec jitter</span>
               </div>
@@ -347,28 +347,28 @@ export function WhatsAppBulkCampaignModal({
           </div>
 
           {/* Server enforces this quiet period for every campaign. */}
-          <div className="p-3.5 bg-emerald-50/70 border border-emerald-200/80 rounded-2xl flex items-start gap-3">
-            <ShieldCheck className="mt-0.5 w-4 h-4 shrink-0 text-emerald-700" />
+          <div className="p-3.5 bg-primary-50/70 border border-primary-200/80 rounded-2xl flex items-start gap-3">
+            <ShieldCheck className="mt-0.5 w-4 h-4 shrink-0 text-primary-700" />
             <div className="text-xs">
-              <span className="font-bold text-emerald-950 block">
+              <span className="font-bold text-primary-950 block">
                 24-hour contact quiet period is always enforced
               </span>
-              <span className="text-emerald-800 text-[11px] leading-relaxed block mt-0.5">
+              <span className="text-primary-800 text-[11px] leading-relaxed block mt-0.5">
                 Recent WhatsApp replies stay eligible. Other recent CRM activity and outbound-only contacts stay excluded.
               </span>
             </div>
           </div>
 
-          <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
+          <div className="space-y-3 rounded-2xl border border-primary-200 bg-primary-50/50 p-4">
             <div>
-              <label className="text-xs font-bold text-gray-800 flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-emerald-600" />Choose saved preset bundles</label>
+              <label className="text-xs font-bold text-gray-800 flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-primary-600" />Choose saved preset bundles</label>
               <p className="mt-1 text-[11px] text-gray-600">By default, every selected preset joins one ordered bundle sent to each eligible lead. Delivery stays queued and paced per WhatsApp account.</p>
             </div>
-            <label className="mt-2 flex items-start gap-2 rounded-xl border border-emerald-100 bg-emerald-50/60 p-2.5 text-[11px] text-emerald-950"><input type="checkbox" checked={presetDeliveryMode === "ALL_SELECTED"} onChange={(e) => setPresetDeliveryMode(e.target.checked ? "ALL_SELECTED" : "ONE_SELECTED")} className="mt-0.5 accent-emerald-700" /><span><strong>Send all selected presets to every lead</strong><span className="block text-emerald-800">Turn off to rotate one selected preset per lead.</span></span></label>
+            <label className="mt-2 flex items-start gap-2 rounded-xl border border-primary-100 bg-primary-50/60 p-2.5 text-[11px] text-primary-950"><input type="checkbox" checked={presetDeliveryMode === "ALL_SELECTED"} onChange={(e) => setPresetDeliveryMode(e.target.checked ? "ALL_SELECTED" : "ONE_SELECTED")} className="mt-0.5 accent-primary-700" /><span><strong>Send all selected presets to every lead</strong><span className="block text-primary-800">Turn off to rotate one selected preset per lead.</span></span></label>
             <div className="max-h-52 space-y-2 overflow-y-auto">
               {templates.map((template) => (
                 <label key={template.id} className="flex cursor-pointer items-start gap-2 rounded-xl border border-gray-200 bg-white p-2.5">
-                  <input type="checkbox" checked={selectedTemplateIds.includes(template.id)} onChange={(event) => setSelectedTemplateIds((ids) => event.target.checked ? [...ids, template.id] : ids.filter((id) => id !== template.id))} className="mt-0.5 accent-emerald-700" />
+                  <input type="checkbox" checked={selectedTemplateIds.includes(template.id)} onChange={(event) => setSelectedTemplateIds((ids) => event.target.checked ? [...ids, template.id] : ids.filter((id) => id !== template.id))} className="mt-0.5 accent-primary-700" />
                   <span><span className="block text-xs font-bold text-gray-800">{template.title}</span><span className="mt-0.5 block text-[11px] text-gray-600">{template.items?.length || 1} ordered messages · {template.items?.reduce((count, group) => count + group.variants.length, 0) || 1} variants</span><span className="mt-0.5 block whitespace-pre-wrap text-[11px] text-gray-500 line-clamp-2">{template.body || template.category}</span></span>
                 </label>
               ))}
@@ -386,7 +386,7 @@ export function WhatsAppBulkCampaignModal({
               <button
                 type="button"
                 onClick={fetchPreview}
-                className="text-[11px] text-emerald-700 hover:text-emerald-800 font-semibold flex items-center gap-1"
+                className="text-[11px] text-primary-700 hover:text-primary-800 font-semibold flex items-center gap-1"
               >
                 <RotateCw className={`w-3 h-3 ${previewLoading ? "animate-spin" : ""}`} />
                 <span>Recalculate</span>
@@ -403,11 +403,11 @@ export function WhatsAppBulkCampaignModal({
                     {preview.totalFound}
                   </span>
                 </div>
-                <div className="bg-emerald-50 p-2.5 rounded-xl border border-emerald-200/70 shadow-2xs">
-                  <span className="text-[10px] text-emerald-800 uppercase font-bold block">
+                <div className="bg-primary-50 p-2.5 rounded-xl border border-primary-200/70 shadow-2xs">
+                  <span className="text-[10px] text-primary-800 uppercase font-bold block">
                     Qualified
                   </span>
-                  <span className="text-base font-black text-emerald-700">
+                  <span className="text-base font-black text-primary-700">
                     {preview.qualifiedCount}
                   </span>
                 </div>
@@ -465,7 +465,7 @@ export function WhatsAppBulkCampaignModal({
             className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all shadow-md flex items-center gap-2 ${
               isExecuting || !preview || preview.qualifiedCount === 0
                 ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                : "bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95"
+                : "bg-primary-600 hover:bg-primary-700 text-white active:scale-95"
             }`}
           >
             {isExecuting ? (

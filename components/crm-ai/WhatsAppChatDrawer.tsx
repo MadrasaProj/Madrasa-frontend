@@ -972,13 +972,13 @@ export function WhatsAppChatDrawer({
           {/* Header */}
           <div className="p-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-600/30 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-bold text-base shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-primary-600/30 border border-primary-500/40 flex items-center justify-center text-primary-400 font-bold text-base shrink-0">
                 {leadName.charAt(0)}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-bold text-sm text-white leading-tight truncate">{leadName}</h3>
-                  <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold">
+                  <span className="text-[10px] bg-primary-500/20 text-primary-300 border border-primary-500/30 px-2 py-0.5 rounded-full font-bold">
                     {leadStatus}
                   </span>
                 </div>
@@ -986,7 +986,7 @@ export function WhatsAppChatDrawer({
                   const presenceLabel = formatContactPresenceLabel(remotePresence);
                   if (presenceLabel) {
                     return (
-                      <p className={`text-xs mt-0.5 truncate font-medium ${presenceLabel.active ? "text-emerald-400" : "text-gray-400"}`}>
+                      <p className={`text-xs mt-0.5 truncate font-medium ${presenceLabel.active ? "text-primary-400" : "text-gray-400"}`}>
                         {presenceLabel.text}
                       </p>
                     );
@@ -1004,7 +1004,7 @@ export function WhatsAppChatDrawer({
               <button
                 onClick={() => setShowCrmPanel(!showCrmPanel)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 ${
-                  showCrmPanel ? "bg-emerald-600 text-white" : "bg-white/10 text-gray-300 hover:text-white"
+                  showCrmPanel ? "bg-primary-600 text-white" : "bg-white/10 text-gray-300 hover:text-white"
                 }`}
                 title="Toggle CRM Management Panel"
                 aria-label="Toggle CRM management panel"
@@ -1029,7 +1029,7 @@ export function WhatsAppChatDrawer({
               <select
                 value={filterUserId}
                 onChange={(e) => setFilterUserId(e.target.value)}
-                className="text-xs bg-white border border-gray-300 rounded-lg px-2 py-1 font-medium focus:ring-1 focus:ring-emerald-500"
+                className="text-xs bg-white border border-gray-300 rounded-lg px-2 py-1 font-medium focus:ring-1 focus:ring-primary-500"
               >
                 <option value="ALL">All Team Members (Unified Timeline)</option>
                 {teamSessions.map((s) => (
@@ -1045,7 +1045,7 @@ export function WhatsAppChatDrawer({
               <select
                 value={selectedSenderId}
                 onChange={(e) => setSelectedSenderId(e.target.value)}
-                className="text-xs bg-white border border-gray-300 rounded-lg px-2 py-1 font-medium focus:ring-1 focus:ring-emerald-500"
+                className="text-xs bg-white border border-gray-300 rounded-lg px-2 py-1 font-medium focus:ring-1 focus:ring-primary-500"
               >
                 {teamSessions.map((s) => (
                   <option key={s.userId} value={s.userId}>
@@ -1058,8 +1058,8 @@ export function WhatsAppChatDrawer({
 
           {/* Success / Alert Toast */}
           {actionSuccessMessage && (
-            <div className="p-2.5 bg-emerald-50 border-b border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2 px-4 animate-in fade-in">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <div className="p-2.5 bg-primary-50 border-b border-primary-200 text-primary-800 text-xs font-semibold flex items-center gap-2 px-4 animate-in fade-in">
+              <CheckCircle2 className="w-4 h-4 text-primary-600 shrink-0" />
               <span>{actionSuccessMessage}</span>
             </div>
           )}
@@ -1086,10 +1086,10 @@ export function WhatsAppChatDrawer({
                 type="button"
                 disabled={syncingHistory}
                 onClick={handleSyncChatHistory}
-                className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1 rounded-xl border border-emerald-300 transition-all active:scale-95 disabled:opacity-50"
+                className="flex items-center gap-1.5 text-[11px] font-bold text-primary-800 bg-primary-50 hover:bg-primary-100 px-3 py-1 rounded-xl border border-primary-300 transition-all active:scale-95 disabled:opacity-50"
                 title="Restore older chat history from WhatsApp phone"
               >
-                <RefreshCw className={`w-3 h-3 ${syncingHistory ? "animate-spin text-emerald-700" : ""}`} />
+                <RefreshCw className={`w-3 h-3 ${syncingHistory ? "animate-spin text-primary-700" : ""}`} />
                 <span>{syncingHistory ? "Syncing Chat..." : "Sync Past Chat from WhatsApp"}</span>
               </button>
             </div>
@@ -1103,7 +1103,7 @@ export function WhatsAppChatDrawer({
 
             {loading ? (
               <div className="py-20 flex flex-col items-center justify-center text-gray-400 space-y-2">
-                <RefreshCw className="w-5 h-5 animate-spin text-emerald-600" />
+                <RefreshCw className="w-5 h-5 animate-spin text-primary-600" />
                 <p className="text-xs">Loading conversation history...</p>
               </div>
             ) : messages.length === 0 && !pendingVoiceNote ? (
@@ -1119,7 +1119,7 @@ export function WhatsAppChatDrawer({
                   type="button"
                   disabled={syncingHistory}
                   onClick={handleSyncChatHistory}
-                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-white border border-emerald-300 px-3 py-1.5 rounded-xl shadow-2xs hover:bg-emerald-50 transition-all"
+                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-primary-700 bg-white border border-primary-300 px-3 py-1.5 rounded-xl shadow-2xs hover:bg-primary-50 transition-all"
                 >
                   <RefreshCw className={`w-3 h-3 ${syncingHistory ? "animate-spin" : ""}`} />
                   <span>Check for Existing WhatsApp Chat</span>
@@ -1151,7 +1151,7 @@ export function WhatsAppChatDrawer({
                   >
                     {isOutbound && (
                       <div className="text-[10px] text-gray-500 font-medium mb-1 flex items-center gap-1 mr-1">
-                        <User className="w-3 h-3 text-emerald-600" />
+                        <User className="w-3 h-3 text-primary-600" />
                         <span>Sent by {msg.user?.name || "Team Member"}</span>
                       </div>
                     )}
@@ -1164,13 +1164,13 @@ export function WhatsAppChatDrawer({
                       }`}
                     >
                       {!isOutbound && msg.senderName && (
-                        <p className="text-[10px] font-bold text-emerald-700 tracking-wide uppercase">
+                        <p className="text-[10px] font-bold text-primary-700 tracking-wide uppercase">
                           {msg.senderName} ({msg.senderPhone})
                         </p>
                       )}
 
                       {msg.quotedMessage && (
-                        <div className="border-l-[3px] border-emerald-500 bg-black/5 rounded-md px-2 py-1 mb-1">
+                        <div className="border-l-[3px] border-primary-500 bg-black/5 rounded-md px-2 py-1 mb-1">
                           <p className="text-[10px] font-bold opacity-80">{msg.quotedMessage.direction === "OUTBOUND" ? "You" : msg.senderName || "Contact"}</p>
                           <p className="text-[11px] line-clamp-2 opacity-90">{msg.quotedMessage.content || msg.quotedMessage.caption || `[${msg.quotedMessage.messageType}]`}</p>
                         </div>
@@ -1178,9 +1178,9 @@ export function WhatsAppChatDrawer({
 
                       {/* Media Display */}
                       {msg.deletedAt ? <p className="text-xs italic text-gray-500">You deleted this message</p> : isAudio ? (
-                        <div className={`p-2 rounded-xl space-y-1 ${isOutbound ? "bg-black/5 text-[#111b21]" : "bg-emerald-50 text-emerald-950 border border-emerald-100"}`}>
+                        <div className={`p-2 rounded-xl space-y-1 ${isOutbound ? "bg-black/5 text-[#111b21]" : "bg-primary-50 text-primary-950 border border-primary-100"}`}>
                           <div className="flex items-center gap-1.5 text-xs font-semibold">
-                            <Mic className="w-3.5 h-3.5 text-emerald-400" />
+                            <Mic className="w-3.5 h-3.5 text-primary-400" />
                             <span>{msg.audioMode === "file" ? "Audio file" : "WhatsApp voice note"}</span>
                           </div>
                           {msg.mediaUrl ? (
@@ -1268,7 +1268,7 @@ export function WhatsAppChatDrawer({
                         <span>{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                         {isOutbound && (
                           <span
-                            className={`ml-0.5 inline-flex items-center gap-1 text-[10px] font-medium ${msg.status === "READ" || msg.status === "PLAYED" ? "text-[#0284c7]" : msg.status === "FAILED" ? "text-rose-700" : msg.status === "SENDING" ? "text-emerald-700" : msg.status === "PENDING" || msg.status === "UNKNOWN" ? "text-amber-700" : "text-[#667781]"}`}
+                            className={`ml-0.5 inline-flex items-center gap-1 text-[10px] font-medium ${msg.status === "READ" || msg.status === "PLAYED" ? "text-[#0284c7]" : msg.status === "FAILED" ? "text-rose-700" : msg.status === "SENDING" ? "text-primary-700" : msg.status === "PENDING" || msg.status === "UNKNOWN" ? "text-amber-700" : "text-[#667781]"}`}
                             title={
                               msg.status === "FAILED" ? "Not sent" :
                               msg.status === "UNKNOWN" ? "Delivery is unconfirmed. Check WhatsApp before retrying." :
@@ -1289,7 +1289,7 @@ export function WhatsAppChatDrawer({
                             {msg.status === "UNKNOWN" ? <AlertCircle className="w-3 h-3 text-amber-600" /> :
                               msg.status === "FAILED" ? <AlertCircle className="w-3 h-3 text-rose-600" /> :
                               msg.status === "PENDING" ? <Clock className="w-3 h-3 text-amber-600" /> :
-                              msg.status === "SENDING" ? <RefreshCw className="w-3 h-3 animate-spin text-emerald-700" /> :
+                              msg.status === "SENDING" ? <RefreshCw className="w-3 h-3 animate-spin text-primary-700" /> :
                               msg.status === "DELIVERED" || msg.status === "READ" || msg.status === "PLAYED"
                                 ? <CheckCheck className={`w-3.5 h-3.5 ${msg.status === "READ" || msg.status === "PLAYED" ? "text-[#53bdeb]" : "text-[#667781]"}`} />
                                 : <Check className="w-3.5 h-3.5 text-[#667781]" />}
@@ -1310,7 +1310,7 @@ export function WhatsAppChatDrawer({
                           setReplyTo(msg);
                           setSelectedSenderId(msg.userId);
                         }}
-                        className="px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                        className="px-1.5 py-0.5 text-[10px] text-gray-500 hover:text-primary-700 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1"
                         title={!msg.whatsappMsgId || !["SENT", "DELIVERED", "READ", "PLAYED"].includes(msg.status) ? "Reply available after WhatsApp confirms the message" : "Reply to this message"}
                       >
                         <Reply className="w-3 h-3" /> Reply
@@ -1329,7 +1329,7 @@ export function WhatsAppChatDrawer({
                           onClick={() => setOpenMenuMessageId((current) => (current === msg.id ? null : msg.id))}
                           aria-expanded={openMenuMessageId === msg.id}
                           aria-label="Message options"
-                          className="px-1.5 py-0.5 cursor-pointer hover:text-emerald-700 select-none rounded hover:bg-black/5"
+                          className="px-1.5 py-0.5 cursor-pointer hover:text-primary-700 select-none rounded hover:bg-black/5"
                         >
                           •••
                         </button>
@@ -1345,7 +1345,7 @@ export function WhatsAppChatDrawer({
                             </div>
                             <div className="border-t border-gray-100 pt-1 flex flex-col items-start gap-1">
                               {isOutbound && msg.userId === currentUser?.id && msg.whatsappMsgId && !msg.deletedAt && new Date(msg.timestamp).getTime() > Date.now() - 15 * 60_000 && msg.messageType === "text" && (
-                                <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "EDIT")} className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-gray-700 hover:text-emerald-700">Edit</button>
+                                <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "EDIT")} className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-gray-700 hover:text-primary-700">Edit</button>
                               )}
                               <button type="button" onClick={() => void handleWhatsAppMessageAction(msg, "DELETE_FOR_ME")} title="Hide this message from your CRM view only; WhatsApp message stays unchanged" className="w-full text-left px-1 py-0.5 rounded hover:bg-gray-50 text-gray-700 hover:text-rose-700">Delete for me</button>
                               {isOutbound && msg.userId === currentUser?.id && msg.whatsappMsgId && !msg.deletedAt && new Date(msg.timestamp).getTime() > Date.now() - 48 * 60 * 60_000 && (
@@ -1393,7 +1393,7 @@ export function WhatsAppChatDrawer({
                   <div className="mt-1 flex items-center justify-between gap-3 text-[10px] text-gray-600">
                     <span>{pendingVoiceNote.status === "uploading" ? "Uploading voice note…" : pendingVoiceNote.status === "queued" ? "Queued · sending now" : "Not sent"}</span>
                     {pendingVoiceNote.status === "failed" && (
-                      <button type="button" onClick={() => void deliverVoice(pendingVoiceNote.blob, pendingVoiceNote.mimeType, true, pendingVoiceNote)} className="font-bold text-emerald-800 underline">Try again</button>
+                      <button type="button" onClick={() => void deliverVoice(pendingVoiceNote.blob, pendingVoiceNote.mimeType, true, pendingVoiceNote)} className="font-bold text-primary-800 underline">Try again</button>
                     )}
                   </div>
                 </div>
@@ -1416,7 +1416,7 @@ export function WhatsAppChatDrawer({
                 const textPreview = tpl.body || tpl.items?.flatMap((group) => group.variants).find((variant) => variant.type === "text")?.content;
                 const count = tpl.items?.length || (canSend ? 1 : 0);
                 return (
-                <div key={tpl.id} className="group flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 hover:bg-emerald-50 hover:border-emerald-200 transition-colors p-2">
+                <div key={tpl.id} className="group flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50/70 hover:bg-primary-50 hover:border-primary-200 transition-colors p-2">
                   <button
                     type="button"
                     disabled={sending || !canSend}
@@ -1427,14 +1427,14 @@ export function WhatsAppChatDrawer({
                       <div className="flex items-center gap-1.5">
                         <span className="font-bold text-xs text-gray-900 truncate">{tpl.title}</span>
                         {count > 0 && (
-                          <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                          <span className="shrink-0 rounded-full bg-primary-100 px-1.5 py-0.5 text-[10px] font-semibold text-primary-800">
                             {count} {count === 1 ? "msg" : "msgs"}
                           </span>
                         )}
                       </div>
                       {textPreview && <div className="text-[11px] text-gray-500 truncate mt-0.5">{textPreview}</div>}
                     </div>
-                    <span className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white group-hover:bg-emerald-700">
+                    <span className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-[11px] font-semibold text-white group-hover:bg-primary-700">
                       <Send className="w-3 h-3" /> Send
                     </span>
                   </button>
@@ -1443,7 +1443,7 @@ export function WhatsAppChatDrawer({
                       type="button"
                       onClick={() => handleSelectTemplate(tpl)}
                       title="Insert text into composer"
-                      className="shrink-0 rounded-lg border border-gray-200 bg-white px-2 py-1 text-[10px] font-medium text-gray-600 hover:text-emerald-700 hover:border-emerald-300"
+                      className="shrink-0 rounded-lg border border-gray-200 bg-white px-2 py-1 text-[10px] font-medium text-gray-600 hover:text-primary-700 hover:border-primary-300"
                     >
                       Edit
                     </button>
@@ -1465,10 +1465,10 @@ export function WhatsAppChatDrawer({
             />
 
             {remotePresence.length > 0 && (
-              <div className="min-h-4 text-[11px] text-emerald-700 font-medium" role="status" aria-live="polite">
+              <div className="min-h-4 text-[11px] text-primary-700 font-medium" role="status" aria-live="polite">
                 {remotePresence.slice(0, 2).map((presence) => (
                   <span key={presence.actorKey} className="inline-flex items-center gap-1.5 mr-3">
-                    <span className="flex gap-0.5" aria-hidden="true"><i className="w-1 h-1 rounded-full bg-emerald-600 animate-bounce" /><i className="w-1 h-1 rounded-full bg-emerald-600 animate-bounce [animation-delay:120ms]" /><i className="w-1 h-1 rounded-full bg-emerald-600 animate-bounce [animation-delay:240ms]" /></span>
+                    <span className="flex gap-0.5" aria-hidden="true"><i className="w-1 h-1 rounded-full bg-primary-600 animate-bounce" /><i className="w-1 h-1 rounded-full bg-primary-600 animate-bounce [animation-delay:120ms]" /><i className="w-1 h-1 rounded-full bg-primary-600 animate-bounce [animation-delay:240ms]" /></span>
                     {presence.userName} {presence.state === "recording" ? "is recording a voice note" : "is typing"}
                   </span>
                 ))}
@@ -1476,30 +1476,30 @@ export function WhatsAppChatDrawer({
             )}
 
             {replyTo && (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-2" role="status">
-                <Reply className="w-4 h-4 text-emerald-700 shrink-0" />
+              <div className="flex items-center gap-2 rounded-xl border border-primary-200 bg-primary-50 px-2.5 py-2" role="status">
+                <Reply className="w-4 h-4 text-primary-700 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-bold text-emerald-800">Replying to {replyTo.direction === "OUTBOUND" ? replyTo.user?.name || "your message" : replyTo.senderName || "contact"}</p>
+                  <p className="text-[10px] font-bold text-primary-800">Replying to {replyTo.direction === "OUTBOUND" ? replyTo.user?.name || "your message" : replyTo.senderName || "contact"}</p>
                   <p className="text-[11px] text-gray-700 truncate">{replyTo.content || replyTo.caption || `[${replyTo.messageType}]`}</p>
                 </div>
-                <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply" className="p-1 rounded-md text-gray-500 hover:bg-emerald-100"><X className="w-3.5 h-3.5" /></button>
+                <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply" className="p-1 rounded-md text-gray-500 hover:bg-primary-100"><X className="w-3.5 h-3.5" /></button>
               </div>
             )}
 
             {/* Attachment Preview Bar */}
             {attachedFile && (
-              <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs animate-in fade-in">
+              <div className="p-2 bg-primary-50 border border-primary-200 rounded-xl flex items-center justify-between text-xs animate-in fade-in">
                 <div className="flex items-center gap-2 overflow-hidden">
-                  <Paperclip className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span className="font-bold text-emerald-900 truncate">{attachedFile.name}</span>
-                  <span className="text-[10px] text-emerald-600 shrink-0">
+                  <Paperclip className="w-4 h-4 text-primary-700 shrink-0" />
+                  <span className="font-bold text-primary-900 truncate">{attachedFile.name}</span>
+                  <span className="text-[10px] text-primary-600 shrink-0">
                     ({(attachedFile.size / 1024).toFixed(0)} KB)
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setAttachedFile(null)}
-                  className="p-1 rounded-lg hover:bg-emerald-100 text-emerald-700 transition-colors"
+                  className="p-1 rounded-lg hover:bg-primary-100 text-primary-700 transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1529,7 +1529,7 @@ export function WhatsAppChatDrawer({
                   <button
                     type="button"
                     onClick={stopAndSendRecording}
-                    className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition-all shadow-2xs flex items-center gap-1"
+                    className="px-3 py-1 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-lg transition-all shadow-2xs flex items-center gap-1"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Send Voice Note</span>
@@ -1543,7 +1543,7 @@ export function WhatsAppChatDrawer({
                     <button
                       type="button"
                       onClick={toggleTemplateDropdown}
-                      className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors border border-emerald-200"
+                      className="text-xs font-semibold text-primary-700 hover:text-primary-800 bg-primary-50 hover:bg-primary-100 px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors border border-primary-200"
                     >
                       <FileText className="w-3.5 h-3.5" />
                       <span>Templates</span>
@@ -1575,7 +1575,7 @@ export function WhatsAppChatDrawer({
                     }}
                     onBlur={waPresence.stopPresence}
                     placeholder={attachedFile ? "Add optional caption for attachment..." : "Type your message or insert a template..."}
-                    className="flex-1 text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-emerald-500 focus:outline-none resize-none leading-relaxed"
+                    className="flex-1 text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:outline-none resize-none leading-relaxed"
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault();
@@ -1590,7 +1590,7 @@ export function WhatsAppChatDrawer({
                     type="button"
                     disabled={sending}
                     onClick={startRecording}
-                    className="p-2.5 bg-gray-100 hover:bg-emerald-50 text-gray-700 hover:text-emerald-700 rounded-xl border border-gray-300 hover:border-emerald-300 transition-colors shrink-0"
+                    className="p-2.5 bg-gray-100 hover:bg-primary-50 text-gray-700 hover:text-primary-700 rounded-xl border border-gray-300 hover:border-primary-300 transition-colors shrink-0"
                     title="Record Voice Note"
                   >
                     <Mic className="w-4 h-4" />
@@ -1604,7 +1604,7 @@ export function WhatsAppChatDrawer({
                       if (attachedFile) handleSendAttachedFile();
                       else handleSendMessage();
                     }}
-                    className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex flex-col items-center justify-center gap-1 shrink-0"
+                    className="px-4 py-2.5 bg-primary-600 hover:bg-primary-700 active:bg-primary-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex flex-col items-center justify-center gap-1 shrink-0"
                   >
                     {sending ? (
                       <RefreshCw className="w-4 h-4 animate-spin" />
@@ -1626,7 +1626,7 @@ export function WhatsAppChatDrawer({
             {/* Status Selector */}
             <div className="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-2xs space-y-2">
               <label className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-emerald-600" />
+                <Tag className="w-3.5 h-3.5 text-primary-600" />
                 <span>Lead Stage / Status</span>
               </label>
 
@@ -1639,7 +1639,7 @@ export function WhatsAppChatDrawer({
                     onClick={() => handleUpdateStatus(st)}
                     className={`px-2 py-1.5 rounded-xl text-[11px] font-bold text-center transition-all ${
                       leadStatus === st
-                        ? "bg-emerald-600 text-white shadow-2xs ring-2 ring-emerald-300"
+                        ? "bg-primary-600 text-white shadow-2xs ring-2 ring-primary-300"
                         : "bg-gray-100 hover:bg-gray-200 text-gray-700"
                     }`}
                   >
@@ -1652,12 +1652,12 @@ export function WhatsAppChatDrawer({
             {/* Quick Follow-Up Setter */}
             <div className="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-2xs space-y-2">
               <label className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+                <Calendar className="w-3.5 h-3.5 text-primary-600" />
                 <span>Quick Follow-Up Date</span>
               </label>
 
               {leadDetail?.nextFollowUpDate && (
-                <div className="text-xs text-emerald-800 font-semibold bg-emerald-50 p-2 rounded-xl border border-emerald-200">
+                <div className="text-xs text-primary-800 font-semibold bg-primary-50 p-2 rounded-xl border border-primary-200">
                   Current: {new Date(leadDetail.nextFollowUpDate).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}
                 </div>
               )}
@@ -1666,21 +1666,21 @@ export function WhatsAppChatDrawer({
                 <button
                   type="button"
                   onClick={() => handleQuickFollowUp(1)}
-                  className="p-1.5 bg-gray-100 hover:bg-emerald-100 hover:text-emerald-800 rounded-lg text-[11px] font-bold text-gray-700 transition-colors"
+                  className="p-1.5 bg-gray-100 hover:bg-primary-100 hover:text-primary-800 rounded-lg text-[11px] font-bold text-gray-700 transition-colors"
                 >
                   Tomorrow
                 </button>
                 <button
                   type="button"
                   onClick={() => handleQuickFollowUp(3)}
-                  className="p-1.5 bg-gray-100 hover:bg-emerald-100 hover:text-emerald-800 rounded-lg text-[11px] font-bold text-gray-700 transition-colors"
+                  className="p-1.5 bg-gray-100 hover:bg-primary-100 hover:text-primary-800 rounded-lg text-[11px] font-bold text-gray-700 transition-colors"
                 >
                   In 3 Days
                 </button>
                 <button
                   type="button"
                   onClick={() => handleQuickFollowUp(7)}
-                  className="p-1.5 bg-gray-100 hover:bg-emerald-100 hover:text-emerald-800 rounded-lg text-[11px] font-bold text-gray-700 transition-colors"
+                  className="p-1.5 bg-gray-100 hover:bg-primary-100 hover:text-primary-800 rounded-lg text-[11px] font-bold text-gray-700 transition-colors"
                 >
                   In 1 Week
                 </button>
@@ -1690,7 +1690,7 @@ export function WhatsAppChatDrawer({
             {/* Quick Timeline Note Logger */}
             <form onSubmit={handleSaveQuickNote} className="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-2xs space-y-2">
               <label className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
-                <FileText className="w-3.5 h-3.5 text-emerald-600" />
+                <FileText className="w-3.5 h-3.5 text-primary-600" />
                 <span>Log Activity Note</span>
               </label>
               <textarea
@@ -1698,7 +1698,7 @@ export function WhatsAppChatDrawer({
                 placeholder="Log call outcome or committee remark..."
                 value={quickNote}
                 onChange={(e) => setQuickNote(e.target.value)}
-                className="w-full text-xs p-2 rounded-xl border border-gray-300 focus:ring-1 focus:ring-emerald-500 bg-gray-50 focus:bg-white resize-none"
+                className="w-full text-xs p-2 rounded-xl border border-gray-300 focus:ring-1 focus:ring-primary-500 bg-gray-50 focus:bg-white resize-none"
               />
               <button
                 type="submit"

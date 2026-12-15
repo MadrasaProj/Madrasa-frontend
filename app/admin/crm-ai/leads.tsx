@@ -42,7 +42,7 @@ import {
   formatLocalDateForInput,
   resolveCrmInternalUser,
 } from "@/components/crm/crm-utils";
-import { LeadToolbar } from "@/components/crm/LeadToolbar";
+import { LeadAiToolbar } from "@/components/crm-ai/LeadAiToolbar";
 import { LeadCard } from "@/components/crm/LeadCard";
 import { LeadAiDetailView } from "@/components/crm-ai/LeadAiDetailView";
 import {
@@ -1176,7 +1176,7 @@ export default function CrmAiLeadsPage() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-3 pb-28 sm:pb-12">
+      <div className="space-y-4 sm:space-y-5 pb-28 sm:pb-12">
         {/* Toast */}
         <AnimatePresence>
           {toastMessage && (
@@ -1188,13 +1188,13 @@ export default function CrmAiLeadsPage() {
                 "fixed top-4 right-4 z-50 px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-bold flex items-center gap-2 border",
                 toastMessage.isError
                   ? "bg-rose-50 border-rose-300 text-rose-900"
-                  : "bg-emerald-50 border-emerald-300 text-emerald-950",
+                  : "bg-primary-50 border-primary-300 text-primary-950",
               )}
             >
               {toastMessage.isError ? (
                 <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
               ) : (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-primary-600 shrink-0" />
               )}
               <span>{toastMessage.text}</span>
             </motion.div>
@@ -1202,10 +1202,10 @@ export default function CrmAiLeadsPage() {
         </AnimatePresence>
 
         {/* CRM Sub Navigation */}
-        <CrmAiSubNav />
+        <CrmAiSubNav className="mb-0 sm:mb-0" />
 
-        {/* ── Top Header: Single Row Compact Header ── */}
-        <div className="flex items-center justify-between gap-2">
+        {/* ── Top Header: Responsive Compact Header ── */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <h1 className="text-base sm:text-xl font-bold text-gray-900 tracking-tight truncate">
@@ -1220,7 +1220,7 @@ export default function CrmAiLeadsPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
             <button
               type="button"
               onClick={() => setShowRangeBulkModal(true)}
@@ -1232,9 +1232,9 @@ export default function CrmAiLeadsPage() {
             <button
               type="button"
               onClick={() => setShowRangeWaModal(true)}
-              className="h-8 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-semibold text-xs flex items-center gap-1 transition-all active:scale-95 shadow-2xs"
+              className="h-8 px-2.5 rounded-lg bg-primary-50 hover:bg-primary-100 border border-primary-200 text-primary-800 font-semibold text-xs flex items-center gap-1 transition-all active:scale-95 shadow-2xs"
             >
-              <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+              <MessageSquare className="w-3.5 h-3.5 text-primary-600" />
               <span>WA Range</span>
             </button>
             <button
@@ -1242,7 +1242,7 @@ export default function CrmAiLeadsPage() {
               onClick={() => setShowImportModal(true)}
               className="h-8 px-2.5 rounded-lg bg-white hover:bg-gray-50 border border-gray-200 text-gray-700 font-semibold text-xs flex items-center gap-1 transition-all active:scale-95 shadow-2xs"
             >
-              <Upload className="w-3.5 h-3.5 text-emerald-600" />
+              <Upload className="w-3.5 h-3.5 text-primary-600" />
               <span>Import</span>
             </button>
 
@@ -1257,8 +1257,8 @@ export default function CrmAiLeadsPage() {
           </div>
         </div>
 
-        {/* ── Streamlined Single Toolbar (No Heavy Chip Tracks) ── */}
-        <LeadToolbar
+        {/* ── Streamlined Single Toolbar ── */}
+        <LeadAiToolbar
           search={search}
           setSearch={setSearch}
           searchLoading={searchPending}
@@ -1551,7 +1551,7 @@ export default function CrmAiLeadsPage() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5 flex-wrap shrink-0">
                     {selectedLead && (
                       <button
                         type="button"
@@ -1694,16 +1694,16 @@ export default function CrmAiLeadsPage() {
                   }}
                   className="min-h-[36px] sm:min-h-[34px] px-3 py-1.5 bg-white/10 hover:bg-white/20 active:scale-95 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5"
                 >
-                  <CalendarClock className="w-4 h-4 text-emerald-400" />
+                  <CalendarClock className="w-4 h-4 text-primary-400" />
                   <span>Follow-up</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setShowWhatsAppBulkModal(true)}
-                  className="min-h-[36px] sm:min-h-[34px] px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shadow-sm"
+                  className="min-h-[36px] sm:min-h-[34px] px-3.5 py-1.5 bg-primary-600 hover:bg-primary-700 active:scale-95 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shadow-sm"
                 >
-                  <MessageSquare className="w-4 h-4 text-emerald-200" />
+                  <MessageSquare className="w-4 h-4 text-primary-200" />
                   <span>WhatsApp Campaign</span>
                 </button>
 

@@ -7,7 +7,9 @@ import { useStudentStats, useFeeSummary, useAttendanceSummary, useClients } from
 import { useAuthStore } from "@/store/auth";
 import OperationsDashboard from "./crm/operations";
 import { PortalLinksCard } from "@/components/admin/PortalLinksCard";
-import { useNavigate, useLocation } from "react-router-dom";
+import { DashboardAttentionWidgets } from "@/components/admin/DashboardAttentionWidgets";
+import { DashboardPartnerTrends } from "@/components/admin/DashboardPartnerTrends";
+import { useNavigate, useLocation, Navigate } from "react-router-dom";
 import {
   Users, CreditCard, BookOpen, BarChart3, Settings, GraduationCap,
   BookMarked, ClipboardList, Building2, ShieldCheck,
@@ -140,9 +142,8 @@ function PlatformOverview() {
   const quickActions = [
     { title: "Madrasas",         icon: Building2,   href: "/admin/madrasas",              desc: "Manage all registered madrasas" },
     { title: "Platform Reports", icon: BarChart3,   href: "/admin/platform-reports",      desc: "Global platform analytics & health" },
-    { title: "CRM Operations",   icon: Briefcase,   href: "/admin/crm/operations",        desc: "SaaS operations & daily checklist" },
-    { title: "Leads Pipeline",   icon: Target,      href: "/admin/crm/leads",             desc: "Sales leads & demo conversions" },
-    { title: "Support Desk",     icon: LifeBuoy,    href: "/admin/crm/support",           desc: "Support tickets & SLA monitoring" },
+    { title: "Leads CRM (Beta)", icon: Target,      href: "/admin/crm-ai/leads",          desc: "WhatsApp-first leads & AI pipeline" },
+    { title: "Districts Catalog", icon: Briefcase, href: "/admin/crm/districts",         desc: "Manage CRM districts" },
     { title: "Admin Users",      icon: ShieldCheck, href: "/admin/super-users",           desc: "Platform administrator accounts" },
     { title: "Global Syllabus",  icon: BookOpen,    href: "/admin/global-class-subjects", desc: "Curriculum, classes & subjects" },
   ];
@@ -151,6 +152,8 @@ function PlatformOverview() {
     <>
       {error && <ApiErrorBanner message={error} onRetry={() => refetch()} />}
       <OverviewCard title="Platform Overview" stats={statCards} loading={loading} />
+      <DashboardPartnerTrends />
+      <DashboardAttentionWidgets />
       <QuickActionsGrid actions={quickActions} />
     </>
   );
@@ -239,7 +242,7 @@ export default function AdminDashboard() {
   ].includes(user?.actorType ?? "") && !activeClientId;
 
   if (isCrmStaff) {
-    return <OperationsDashboard />;
+    return <Navigate to="/admin/crm-ai/leads" replace />;
   }
 
   return (

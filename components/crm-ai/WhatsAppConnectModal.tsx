@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   X,
   Users,
-  Check,
 } from "lucide-react";
 import {
   WhatsAppSessionStatus,
@@ -42,7 +41,6 @@ export function WhatsAppConnectModal({
   const [loading, setLoading] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isLivePolling, setIsLivePolling] = useState(false);
   const hasAutoStarted = useRef(false);
   const connectFailedRef = useRef(false);
   const statusCallbackRef = useRef(onStatusChange);
@@ -65,7 +63,6 @@ export function WhatsAppConnectModal({
     const updateStatus = (data: WhatsAppSessionStatus) => {
       if (stopped) return;
       setStatusData(data);
-      if (data.status === "CONNECTED") setIsLivePolling(false);
       if (lastNotifiedStatusRef.current !== data.status) {
         lastNotifiedStatusRef.current = data.status;
         statusCallbackRef.current?.(data);
@@ -77,19 +74,49 @@ export function WhatsAppConnectModal({
         void getTeamWhatsAppSessions(token).then(setTeamSessions).catch(() => undefined);
         return;
       }
-      updateStatus({ status: event.status, phoneNumber: event.phoneNumber ?? null, pushName: event.pushName ?? null, qrCode: null, lastConnectedAt: null });
+      setStatusData((prev) => {
+        const next: WhatsAppSessionStatus =
+          event.status === "DISCONNECTED" || event.status === "FAILED"
+            ? {
+                status: event.status,
+                phoneNumber: null,
+                pushName: null,
+                qrCode: null,
+                lastConnectedAt: null,
+              }
+            : {
+                status: event.status,
+                phoneNumber: event.phoneNumber ?? prev?.phoneNumber ?? null,
+                pushName: event.pushName ?? prev?.pushName ?? null,
+                qrCode: event.status === "CONNECTED" ? null : prev?.qrCode ?? null,
+                lastConnectedAt:
+                  event.status === "CONNECTED"
+                    ? prev?.lastConnectedAt ?? new Date().toISOString()
+                    : prev?.lastConnectedAt ?? null,
+              };
+        if (lastNotifiedStatusRef.current !== next.status) {
+          lastNotifiedStatusRef.current = next.status;
+          statusCallbackRef.current?.(next);
+        }
+        return next;
+      });
+      void getTeamWhatsAppSessions(token).then(setTeamSessions).catch(() => undefined);
     };
     const handleQr = (event: { userId: string; qrCode: string }) => {
-      if (event.userId === currentUser?.id) updateStatus({ status: "QR_READY", phoneNumber: null, pushName: null, qrCode: event.qrCode, lastConnectedAt: null });
+      if (event.userId === currentUser?.id) {
+        updateStatus({
+          status: "QR_READY",
+          phoneNumber: null,
+          pushName: null,
+          qrCode: event.qrCode,
+          lastConnectedAt: null,
+        });
+      }
     };
     socket.on("whatsapp.session", handleSession);
     socket.on("whatsapp.qr", handleQr);
     void getWhatsAppSessionStatus(token).then((data) => {
       updateStatus(data);
-      if (data.status === "DISCONNECTED" && !hasAutoStarted.current && !connectFailedRef.current) {
-        hasAutoStarted.current = true;
-        void handleStartConnect();
-      }
     }).catch(() => undefined);
     void getTeamWhatsAppSessions(token).then(setTeamSessions).catch(() => undefined);
 
@@ -100,14 +127,45 @@ export function WhatsAppConnectModal({
     };
   }, [isOpen, token, currentUser?.id]);
 
+  // Fallback status/QR sync only while modal is open and waiting on CONNECTING
+  useEffect(() => {
+    if (!isOpen || !token || statusData?.status !== "CONNECTING") return;
+    const timer = window.setInterval(() => {
+      void getWhatsAppSessionStatus(token)
+        .then((data) => {
+          setStatusData(data);
+          if (lastNotifiedStatusRef.current !== data.status) {
+            lastNotifiedStatusRef.current = data.status;
+            statusCallbackRef.current?.(data);
+          }
+        })
+        .catch(() => undefined);
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [isOpen, token, statusData?.status]);
+
   const handleStartConnect = async () => {
     if (!token) return;
     setLoading(true);
     setError(null);
-    setIsLivePolling(true);
     connectFailedRef.current = false;
     try {
-      await connectWhatsAppSession(token);
+      const connectRes = await connectWhatsAppSession(token);
+      if (connectRes?.status === "QR_READY" && connectRes.qrCode) {
+        const qrState: WhatsAppSessionStatus = {
+          status: "QR_READY",
+          phoneNumber: null,
+          pushName: null,
+          qrCode: connectRes.qrCode,
+          lastConnectedAt: null,
+        };
+        setStatusData(qrState);
+        if (lastNotifiedStatusRef.current !== qrState.status) {
+          lastNotifiedStatusRef.current = qrState.status;
+          statusCallbackRef.current?.(qrState);
+        }
+        return;
+      }
       const data = await getWhatsAppSessionStatus(token);
       setStatusData(data);
       if (lastNotifiedStatusRef.current !== data.status) {
@@ -147,18 +205,28 @@ export function WhatsAppConnectModal({
   const isQrReady = statusData?.status === "QR_READY" && statusData.qrCode;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="WhatsApp Accounts Manager"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+    >
       <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[90vh]">
         
         {/* Header */}
-        <div className="p-5 border-b border-gray-100 flex items-center justify-between bg-emerald-700 text-white">
+        <div className="p-5 border-b border-gray-100 flex items-center justify-between bg-primary-700 text-white">
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-white/15 rounded-xl">
               <Smartphone className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h3 className="font-bold text-base leading-tight">WhatsApp Accounts Manager</h3>
-              <p className="text-xs text-emerald-100">Live multi-user connection & multi-agent routing</p>
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-base leading-tight">WhatsApp Accounts Manager</h3>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/20 text-white">
+                  WA Web
+                </span>
+              </div>
+              <p className="text-xs text-primary-100">Linked device session &amp; multi-agent routing</p>
             </div>
           </div>
           <button
@@ -175,7 +243,7 @@ export function WhatsAppConnectModal({
             onClick={() => setActiveTab("my_account")}
             className={`flex-1 py-1.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
               activeTab === "my_account"
-                ? "bg-white text-emerald-800 shadow-2xs border border-gray-200"
+                ? "bg-white text-primary-800 shadow-2xs border border-gray-200"
                 : "text-gray-600 hover:text-gray-900"
             }`}
           >
@@ -187,7 +255,7 @@ export function WhatsAppConnectModal({
             onClick={() => setActiveTab("team_accounts")}
             className={`flex-1 py-1.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
               activeTab === "team_accounts"
-                ? "bg-white text-emerald-800 shadow-2xs border border-gray-200"
+                ? "bg-white text-primary-800 shadow-2xs border border-gray-200"
                 : "text-gray-600 hover:text-gray-900"
             }`}
           >
@@ -209,12 +277,12 @@ export function WhatsAppConnectModal({
             <div className="flex flex-col items-center text-center space-y-4">
               {isConnected ? (
                 <div className="space-y-4 py-2 w-full">
-                  <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-2xl mx-auto flex items-center justify-center shadow-inner animate-in zoom-in-95">
+                  <div className="w-16 h-16 bg-primary-100 text-primary-600 rounded-2xl mx-auto flex items-center justify-center shadow-inner animate-in zoom-in-95">
                     <CheckCircle2 className="w-9 h-9" />
                   </div>
                   <div>
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                      Live & Connected
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-100 text-primary-800">
+                      <span>WA Web · Linked &amp; Connected</span>
                     </span>
                     <h4 className="font-bold text-gray-900 text-lg mt-2">
                       +{statusData?.phoneNumber || "Connected Number"}
@@ -229,8 +297,8 @@ export function WhatsAppConnectModal({
                     )}
                   </div>
 
-                  <div className="bg-emerald-50 border border-emerald-200/80 rounded-2xl p-3.5 text-left text-xs text-emerald-900 flex items-start gap-2.5">
-                    <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                  <div className="bg-primary-50 border border-primary-200/80 rounded-2xl p-3.5 text-left text-xs text-primary-900 flex items-start gap-2.5">
+                    <ShieldCheck className="w-5 h-5 text-primary-600 shrink-0 mt-0.5" />
                     <p>
                       <strong>Strict Privacy Active:</strong> Zero personal chats are saved. The system strictly ingests messages for phone numbers matching verified CRM contacts.
                     </p>
@@ -254,26 +322,36 @@ export function WhatsAppConnectModal({
                   <p className="text-xs text-gray-600">
                     Open WhatsApp on your phone &gt; <strong>Linked Devices</strong> &gt; <strong>Link a Device</strong> and scan this QR code:
                   </p>
-                  <div className="p-3 bg-white border-2 border-emerald-500/40 rounded-2xl inline-block shadow-md">
+                  <div className="p-3 bg-white border-2 border-primary-500/40 rounded-2xl inline-block shadow-md">
                     <img
                       src={statusData.qrCode!}
                       alt="WhatsApp QR Code"
                       className="w-56 h-56 object-contain rounded-lg"
                     />
                   </div>
-                  <div className="flex items-center justify-center gap-1.5 text-xs text-emerald-700 font-semibold animate-pulse">
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                  <div className="flex items-center justify-center gap-1.5 text-xs text-primary-700 font-semibold animate-pulse">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-primary-600" />
                     <span>Live scanning active... (Auto-connects in real-time)</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleStartConnect}
-                    disabled={loading}
-                    className="mt-2 text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center justify-center gap-1 mx-auto"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-                    <span>Refresh QR Code</span>
-                  </button>
+                  <div className="flex items-center justify-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleStartConnect}
+                      disabled={loading}
+                      className="text-xs font-semibold text-primary-700 hover:text-primary-800 flex items-center justify-center gap-1"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+                      <span>Refresh QR Code</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDisconnect}
+                      disabled={disconnecting}
+                      className="text-xs font-semibold text-rose-600 hover:text-rose-700"
+                    >
+                      {disconnecting ? "Stopping..." : "Cancel"}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-4 py-4 w-full">
@@ -297,15 +375,26 @@ export function WhatsAppConnectModal({
                   <button
                     onClick={handleStartConnect}
                     disabled={loading}
-                    className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2"
+                    className="w-full py-3 px-4 bg-primary-600 hover:bg-primary-700 active:bg-primary-800 text-white rounded-xl text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2"
                   >
                     {loading ? (
                       <RefreshCw className="w-4 h-4 animate-spin" />
                     ) : (
                       <QrCode className="w-4 h-4" />
                     )}
-                    <span>Generate QR Code to Link</span>
+                    <span>{statusData?.status === "CONNECTING" ? "Refresh Connection" : "Generate QR & Connect"}</span>
                   </button>
+
+                  {statusData?.status === "CONNECTING" && (
+                    <button
+                      type="button"
+                      onClick={handleDisconnect}
+                      disabled={disconnecting}
+                      className="w-full py-2 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-semibold transition-colors border border-rose-200"
+                    >
+                      {disconnecting ? "Stopping..." : "Stop Connecting"}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -334,7 +423,7 @@ export function WhatsAppConnectModal({
                         <div
                           className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold text-xs ${
                             isSessConnected
-                              ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                              ? "bg-primary-100 text-primary-800 border border-primary-200"
                               : "bg-gray-100 text-gray-500"
                           }`}
                         >
@@ -344,7 +433,7 @@ export function WhatsAppConnectModal({
                           <div className="flex items-center gap-1.5">
                             <span className="font-bold text-xs text-gray-900">{session.userName}</span>
                             {isCurrent && (
-                              <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded">
+                              <span className="text-[10px] bg-primary-100 text-primary-800 font-bold px-1.5 py-0.2 rounded">
                                 You
                               </span>
                             )}
@@ -358,7 +447,7 @@ export function WhatsAppConnectModal({
                       <span
                         className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
                           isSessConnected
-                            ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                            ? "bg-primary-100 text-primary-800 border border-primary-200"
                             : "bg-gray-100 text-gray-500"
                         }`}
                       >

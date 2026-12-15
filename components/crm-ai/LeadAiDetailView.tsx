@@ -228,8 +228,8 @@ export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
           )}
 
           {isMine ? (
-            <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200/80 flex items-center gap-0.5 shrink-0">
-              <UserCheck className="w-3 h-3 text-emerald-600 shrink-0" />
+            <span className="text-[11px] font-medium text-primary-700 bg-primary-50 px-1.5 py-0.2 rounded border border-primary-200/80 flex items-center gap-0.5 shrink-0">
+              <UserCheck className="w-3 h-3 text-primary-600 shrink-0" />
               <span>You</span>
             </span>
           ) : !isMine && lead.contributors?.[0]?.user?.name ? (
@@ -272,10 +272,10 @@ export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowWhatsAppDrawer(true)}
-                className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 text-[11px] font-bold shadow-2xs transition-all active:scale-95"
+                className="h-7 px-2.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white flex items-center justify-center gap-1.5 text-[11px] font-bold shadow-2xs transition-all active:scale-95"
                 title="Open In-App WhatsApp & AI Chat"
               >
-                <Sparkles className="w-3 h-3 text-emerald-200" />
+                <Sparkles className="w-3 h-3 text-primary-200" />
                 <span>Open Full Chat</span>
               </button>
             </>
@@ -544,8 +544,8 @@ export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
                       )}
 
                       {act.followUpDate && (
-                        <div className="pt-1.5 border-t border-dashed border-gray-200/80 text-xs text-emerald-800 font-bold flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-emerald-600" />
+                        <div className="pt-1.5 border-t border-dashed border-gray-200/80 text-xs text-primary-800 font-bold flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-primary-600" />
                           <span>
                             Follow-up:{" "}
                             {new Date(act.followUpDate).toLocaleDateString("en-IN", {
@@ -573,7 +573,7 @@ export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
       <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-gray-200/90 shadow-2xs space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-xs sm:text-sm font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
-            <Building2 className="w-4 h-4 text-emerald-600" />
+            <Building2 className="w-4 h-4 text-primary-600" />
             <span>Institutional Profile &amp; Conversion</span>
           </span>
         </div>
@@ -628,15 +628,15 @@ export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowConvertModal(true)}
-                className="min-h-[34px] sm:min-h-[36px] px-3.5 py-1.5 text-xs sm:text-sm font-bold rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 transition-all active:scale-95 flex items-center gap-1.5 shadow-2xs"
+                className="min-h-[34px] sm:min-h-[36px] px-3.5 py-1.5 text-xs sm:text-sm font-bold rounded-xl border border-primary-200 bg-primary-50 hover:bg-primary-100 text-primary-900 transition-all active:scale-95 flex items-center gap-1.5 shadow-2xs"
               >
-                <DollarSign className="w-3.5 h-3.5 text-emerald-700" />
+                <DollarSign className="w-3.5 h-3.5 text-primary-700" />
                 <span>Convert to Paid</span>
               </button>
             </>
           ) : (
-            <span className="min-h-[34px] sm:min-h-[36px] px-3.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs sm:text-sm font-bold flex items-center gap-1.5">
-              <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+            <span className="min-h-[34px] sm:min-h-[36px] px-3.5 py-1.5 rounded-xl bg-primary-50 text-primary-800 border border-primary-300 text-xs sm:text-sm font-bold flex items-center gap-1.5">
+              <CheckCircle className="w-3.5 h-3.5 text-primary-600" />
               <span>Converted &amp; Active Paid Madrasa</span>
             </span>
           )}
@@ -677,7 +677,7 @@ export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
             >
               <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                 <h3 className="text-base font-black text-gray-900 flex items-center gap-2">
-                  <DollarSign className="w-5 h-5 text-emerald-600" />
+                  <DollarSign className="w-5 h-5 text-primary-600" />
                   <span>Convert to Paid Madrasa</span>
                 </h3>
                 <button
@@ -774,7 +774,7 @@ export const LeadAiDetailView: React.FC<LeadDetailViewProps> = ({
                   <button
                     type="submit"
                     disabled={converting || !convertSubdomain || !convertAdminName || !convertAdminPhone}
-                    className="min-h-[38px] px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5"
+                    className="min-h-[38px] px-4 py-1.5 bg-primary-600 hover:bg-primary-700 disabled:opacity-40 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5"
                   >
                     {converting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <DollarSign className="w-3.5 h-3.5" />}
                     <span>Confirm Conversion</span>

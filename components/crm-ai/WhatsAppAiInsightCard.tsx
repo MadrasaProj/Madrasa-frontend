@@ -39,7 +39,7 @@ export function WhatsAppAiInsightCard({
           <p className="whitespace-pre-wrap text-gray-800">{insight.suggestedReply}</p>
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" onClick={() => onUseReply(insight.suggestedReply!)} className="rounded-lg bg-sky-50 px-2.5 py-1 font-semibold text-sky-800">Use in composer</button>
-            <button type="button" onClick={() => onApproveReply(insight.id, insight.suggestedReply!)} className="rounded-lg bg-emerald-600 px-2.5 py-1 font-bold text-white">Approve &amp; send</button>
+            <button type="button" onClick={() => onApproveReply(insight.id, insight.suggestedReply!)} className="rounded-lg bg-primary-600 px-2.5 py-1 font-bold text-white">Approve &amp; send</button>
           </div>
         </div>
       )}

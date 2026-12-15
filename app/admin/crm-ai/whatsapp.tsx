@@ -3,19 +3,14 @@ import {
   MessageSquare,
   Search,
   Smartphone,
-  Sparkles,
-  Clock,
   AlertCircle,
   FileText,
-  User,
-  Filter,
-  CheckCircle2,
   RefreshCw,
-  Send,
-  Eye,
   ChevronRight,
   Plus,
   Zap,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { CrmAiSubNav } from "@/components/crm-ai/CrmAiSubNav";
@@ -46,7 +41,8 @@ export default function CrmAiWhatsAppPage() {
   const [mySession, setMySession] = useState<WhatsAppSessionStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [conversationFilters, setConversationFilters] = useState({ ownerScope: "all" as "all" | "mine" | "others" | "unassigned", assignedUserId: "", responseState: "all" as "all" | "replied" | "not_replied", leadStatus: "", interestLevel: "", respondedFrom: "", respondedTo: "", sort: "newest" as "newest" | "oldest" });
+  const [conversationFilters, setConversationFilters] = useState({ ownerScope: "mine" as "all" | "mine" | "others" | "unassigned", assignedUserId: "", responseState: "all" as "all" | "replied" | "not_replied", leadStatus: "", interestLevel: "", respondedFrom: "", respondedTo: "", sort: "newest" as "newest" | "oldest" });
+  const [showFilters, setShowFilters] = useState(false);
   const [whatsappUsers, setWhatsappUsers] = useState<TeamSessionItem[]>([]);
   const [hasMoreConversations, setHasMoreConversations] = useState(false);
   const [loadingMoreConversations, setLoadingMoreConversations] = useState(false);
@@ -68,14 +64,33 @@ export default function CrmAiWhatsAppPage() {
     void loadAllData();
     const socket = getCrmAiSocket(token);
     const refresh = () => void loadAllData(true, searchQueryRef.current);
-    const updateSession = (event: Partial<WhatsAppSessionStatus> & { status: WhatsAppSessionStatus["status"] }) => {
-      setMySession((current) => ({
-        status: event.status,
-        phoneNumber: event.phoneNumber ?? current?.phoneNumber ?? null,
-        pushName: event.pushName ?? current?.pushName ?? null,
-        qrCode: event.qrCode ?? current?.qrCode ?? null,
-        lastConnectedAt: event.lastConnectedAt ?? current?.lastConnectedAt ?? null,
-      }));
+    const updateSession = (
+      event: Partial<WhatsAppSessionStatus> & {
+        userId?: string;
+        status: WhatsAppSessionStatus["status"];
+      },
+    ) => {
+      if (event.userId && currentUser?.id && event.userId !== currentUser.id) return;
+      setMySession((current) => {
+        if (event.status === "DISCONNECTED" || event.status === "FAILED") {
+          return {
+            status: event.status,
+            phoneNumber: null,
+            pushName: null,
+            qrCode: null,
+            lastConnectedAt: null,
+          };
+        }
+        return {
+          status: event.status,
+          phoneNumber: event.phoneNumber ?? current?.phoneNumber ?? null,
+          pushName: event.pushName ?? current?.pushName ?? null,
+          qrCode: event.qrCode ?? (event.status === "CONNECTED" ? null : current?.qrCode ?? null),
+          lastConnectedAt:
+            event.lastConnectedAt ??
+            (event.status === "CONNECTED" ? current?.lastConnectedAt ?? new Date().toISOString() : current?.lastConnectedAt ?? null),
+        };
+      });
     };
     socket.on("whatsapp.message", refresh);
     socket.on("whatsapp.message.status", refresh);
@@ -185,17 +200,16 @@ export default function CrmAiWhatsAppPage() {
 
   return (
     <DashboardLayout>
-      <div className="min-h-screen bg-gray-50/60 pb-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-          {/* Navigation */}
-          <CrmAiSubNav />
+      <div className="space-y-4 sm:space-y-5 pb-12">
+        {/* Navigation */}
+        <CrmAiSubNav className="mb-0 sm:mb-0" />
 
-          {/* Page Header & Action Bar */}
-          <div className="bg-white rounded-3xl p-5 sm:p-6 border border-gray-200/80 shadow-2xs mb-6 space-y-4">
+        {/* Page Header & Action Bar */}
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-gray-200/80 shadow-2xs space-y-4">
             <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
               <div className="w-full min-w-0 lg:flex-1">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2.5 bg-emerald-100/70 text-emerald-700 rounded-2xl">
+                  <div className="p-2.5 bg-primary-100/70 text-primary-700 rounded-2xl">
                     <MessageSquare className="w-6 h-6" />
                   </div>
                   <div>
@@ -213,7 +227,7 @@ export default function CrmAiWhatsAppPage() {
                 {/* Start New Chat Button */}
                 <button
                   onClick={() => setShowInitiateModal(true)}
-                  className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-bold transition-all shadow-2xs flex items-center gap-1.5"
+                  className="px-3.5 py-2 bg-primary-600 hover:bg-primary-700 active:bg-primary-800 text-white rounded-xl text-xs font-bold transition-all shadow-2xs flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Start New Chat</span>
@@ -236,14 +250,14 @@ export default function CrmAiWhatsAppPage() {
                   onClick={() => setShowConnectModal(true)}
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-2xs flex items-center gap-2 ${
                     isConnected
-                      ? "bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
-                      : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                      ? "bg-primary-50 text-primary-800 border border-primary-200 hover:bg-primary-100"
+                      : "bg-primary-600 hover:bg-primary-700 text-white"
                   }`}
                 >
                   <Smartphone className="w-4 h-4" />
                   <span>{isConnected ? `Connected · +${mySession?.phoneNumber || "WhatsApp"}` : "Connect WhatsApp"}</span>
                   {isConnected ? (
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-200"></span>
+                    <span className="w-2 h-2 rounded-full bg-primary-500 ring-2 ring-primary-200"></span>
                   ) : (
                     <span className="w-2 h-2 rounded-full bg-rose-400"></span>
                   )}
@@ -251,32 +265,212 @@ export default function CrmAiWhatsAppPage() {
               </div>
             </div>
 
-            <div className="pt-2 border-t border-gray-100">
-              <div className="relative w-full sm:max-w-md">
-                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search leads, madrasas, districts..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full text-xs pl-9 pr-4 py-2 rounded-xl border border-gray-200 bg-gray-50/60 focus:bg-white focus:ring-2 focus:ring-emerald-500 transition-all focus:outline-none"
-                />
-              </div>
-              <details className="mt-3 group">
-                <summary className="cursor-pointer inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 hover:text-emerald-700"><Filter className="h-3.5 w-3.5" /> Filters and sort</summary>
-                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 rounded-xl border border-gray-200 bg-gray-50/70 p-3">
-                  <label className="text-[11px] font-semibold text-gray-600">Owner<select aria-label="Owner" value={conversationFilters.ownerScope} onChange={(e) => setConversationFilters((f) => ({ ...f, ownerScope: e.target.value as typeof f.ownerScope }))} className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs"><option value="all">All users</option><option value="mine">Mine</option><option value="others">Others</option><option value="unassigned">Unassigned</option></select></label>
-                  <label className="text-[11px] font-semibold text-gray-600">Specific user<select aria-label="Specific WhatsApp user" value={conversationFilters.assignedUserId} onChange={(e) => setConversationFilters((f) => ({ ...f, assignedUserId: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs"><option value="">Any user</option>{whatsappUsers.map((user) => <option key={user.userId} value={user.userId}>{user.userName}{user.phoneNumber ? ` · ${user.phoneNumber}` : ""}</option>)}</select></label>
-                  <label className="text-[11px] font-semibold text-gray-600">Response<select aria-label="Response state" value={conversationFilters.responseState} onChange={(e) => setConversationFilters((f) => ({ ...f, responseState: e.target.value as typeof f.responseState }))} className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs"><option value="all">Any response state</option><option value="replied">Replied</option><option value="not_replied">Not replied</option></select></label>
-                  <label className="text-[11px] font-semibold text-gray-600">Lead status<select aria-label="Lead status" value={conversationFilters.leadStatus} onChange={(e) => setConversationFilters((f) => ({ ...f, leadStatus: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs"><option value="">All statuses</option>{["NEW","CONTACTED","INTERESTED","FOLLOW_UP","QUALITY_LEAD","DATA_COLLECTION","LOGGED_IN","ADVANCE","FULL_PAID","WON","LOST","ON_HOLD"].map((status) => <option key={status} value={status}>{status.replace(/_/g, " ")}</option>)}</select></label>
-                  <label className="text-[11px] font-semibold text-gray-600">Interest<select aria-label="Interest level" value={conversationFilters.interestLevel} onChange={(e) => setConversationFilters((f) => ({ ...f, interestLevel: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs"><option value="">All interest levels</option><option value="COLD">Cold</option><option value="WARM">Warm</option><option value="HOT">Hot</option><option value="READY_TO_CLOSE">Ready to close</option></select></label>
-                  <label className="text-[11px] font-semibold text-gray-600">Responded from<input aria-label="Responded from" type="datetime-local" value={conversationFilters.respondedFrom} onChange={(e) => setConversationFilters((f) => ({ ...f, respondedFrom: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs" /></label>
-                  <label className="text-[11px] font-semibold text-gray-600">Responded through<input aria-label="Responded through" type="datetime-local" value={conversationFilters.respondedTo} onChange={(e) => setConversationFilters((f) => ({ ...f, respondedTo: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs" /></label>
-                  <label className="text-[11px] font-semibold text-gray-600">Order by<select aria-label="Order conversations" value={conversationFilters.sort} onChange={(e) => setConversationFilters((f) => ({ ...f, sort: e.target.value as typeof f.sort }))} className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs"><option value="newest">Most recent first</option><option value="oldest">Oldest first</option></select></label>
-                  <button type="button" onClick={() => setConversationFilters({ ownerScope: "all", assignedUserId: "", responseState: "all", leadStatus: "", interestLevel: "", respondedFrom: "", respondedTo: "", sort: "newest" })} className="self-end rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100">Clear filters</button>
+            <div className="pt-3 border-t border-gray-100 space-y-3">
+              {/* Responsive Ownership Tabs + Search + Filter Toggle */}
+              <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+                <div className="grid grid-cols-4 gap-1 p-1 bg-gray-100/90 rounded-xl border border-gray-200/80 w-full lg:w-auto lg:min-w-[360px] text-xs font-bold select-none shrink-0">
+                  {(
+                    [
+                      { value: "mine", label: "Assigned to Me", short: "Mine" },
+                      { value: "all", label: "All Chats", short: "All" },
+                      { value: "others", label: "Others", short: "Others" },
+                      { value: "unassigned", label: "Unassigned", short: "Open" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() =>
+                        setConversationFilters((f) => ({ ...f, ownerScope: opt.value }))
+                      }
+                      className={`h-8 px-2 rounded-lg transition-all text-xs truncate ${
+                        conversationFilters.ownerScope === opt.value
+                          ? "bg-primary-600 text-white shadow-2xs font-bold"
+                          : "text-gray-600 hover:text-gray-900"
+                      }`}
+                    >
+                      <span className="sm:hidden">{opt.short}</span>
+                      <span className="hidden sm:inline">{opt.label}</span>
+                    </button>
+                  ))}
                 </div>
-              </details>
 
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <div className="relative flex-1 min-w-0">
+                    <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="text"
+                      placeholder="Search leads, madrasas, districts..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full h-9 text-xs pl-9 pr-8 rounded-xl border border-gray-200 bg-gray-50/70 focus:bg-white focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all focus:outline-none"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery("")}
+                        aria-label="Clear search"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {(() => {
+                    const activeCount = [
+                      Boolean(conversationFilters.assignedUserId),
+                      conversationFilters.responseState !== "all",
+                      Boolean(conversationFilters.leadStatus),
+                      Boolean(conversationFilters.interestLevel),
+                      Boolean(conversationFilters.respondedFrom),
+                      Boolean(conversationFilters.respondedTo),
+                      conversationFilters.sort !== "newest",
+                    ].filter(Boolean).length;
+
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setShowFilters((p) => !p)}
+                        className={`h-9 px-3 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 shrink-0 ${
+                          showFilters || activeCount > 0
+                            ? "bg-primary-50 text-primary-900 border-primary-300 font-bold"
+                            : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
+                        }`}
+                      >
+                        <SlidersHorizontal className="h-3.5 w-3.5 text-primary-700" />
+                        <span className="hidden sm:inline">Filters</span>
+                        {activeCount > 0 && (
+                          <span className="px-1.5 py-0.2 rounded-full bg-primary-600 text-white text-[10px] font-black leading-tight">
+                            {activeCount}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              {showFilters && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 rounded-2xl border border-gray-200 bg-gray-50/80 p-3.5">
+                  <label className="text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                    Specific user
+                    <select
+                      aria-label="Specific WhatsApp user"
+                      value={conversationFilters.assignedUserId}
+                      onChange={(e) => setConversationFilters((f) => ({ ...f, assignedUserId: e.target.value }))}
+                      className="mt-1 w-full h-9 rounded-xl border border-gray-200 bg-white px-2.5 text-xs font-medium normal-case"
+                    >
+                      <option value="">Any user</option>
+                      {whatsappUsers.map((user) => (
+                        <option key={user.userId} value={user.userId}>
+                          {user.userName}{user.phoneNumber ? ` · ${user.phoneNumber}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                    Response state
+                    <select
+                      aria-label="Response state"
+                      value={conversationFilters.responseState}
+                      onChange={(e) => setConversationFilters((f) => ({ ...f, responseState: e.target.value as typeof f.responseState }))}
+                      className="mt-1 w-full h-9 rounded-xl border border-gray-200 bg-white px-2.5 text-xs font-medium normal-case"
+                    >
+                      <option value="all">Any response state</option>
+                      <option value="replied">Replied</option>
+                      <option value="not_replied">Not replied</option>
+                    </select>
+                  </label>
+
+                  <label className="text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                    Lead status
+                    <select
+                      aria-label="Lead status"
+                      value={conversationFilters.leadStatus}
+                      onChange={(e) => setConversationFilters((f) => ({ ...f, leadStatus: e.target.value }))}
+                      className="mt-1 w-full h-9 rounded-xl border border-gray-200 bg-white px-2.5 text-xs font-medium normal-case"
+                    >
+                      <option value="">All statuses</option>
+                      {["NEW","CONTACTED","INTERESTED","FOLLOW_UP","QUALITY_LEAD","DATA_COLLECTION","LOGGED_IN","ADVANCE","FULL_PAID","WON","LOST","ON_HOLD"].map((status) => (
+                        <option key={status} value={status}>{status.replace(/_/g, " ")}</option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                    Interest level
+                    <select
+                      aria-label="Interest level"
+                      value={conversationFilters.interestLevel}
+                      onChange={(e) => setConversationFilters((f) => ({ ...f, interestLevel: e.target.value }))}
+                      className="mt-1 w-full h-9 rounded-xl border border-gray-200 bg-white px-2.5 text-xs font-medium normal-case"
+                    >
+                      <option value="">All interest levels</option>
+                      <option value="COLD">Cold</option>
+                      <option value="WARM">Warm</option>
+                      <option value="HOT">Hot</option>
+                      <option value="READY_TO_CLOSE">Ready to close</option>
+                    </select>
+                  </label>
+
+                  <div className="space-y-1">
+                    <span className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                      Responded range
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        aria-label="Responded from"
+                        type="datetime-local"
+                        value={conversationFilters.respondedFrom}
+                        onChange={(e) => setConversationFilters((f) => ({ ...f, respondedFrom: e.target.value }))}
+                        className="w-full h-9 rounded-xl border border-gray-200 bg-white px-2 text-[11px]"
+                      />
+                      <input
+                        aria-label="Responded through"
+                        type="datetime-local"
+                        value={conversationFilters.respondedTo}
+                        onChange={(e) => setConversationFilters((f) => ({ ...f, respondedTo: e.target.value }))}
+                        className="w-full h-9 rounded-xl border border-gray-200 bg-white px-2 text-[11px]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-end gap-2">
+                    <label className="flex-1 text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                      Order by
+                      <select
+                        aria-label="Order conversations"
+                        value={conversationFilters.sort}
+                        onChange={(e) => setConversationFilters((f) => ({ ...f, sort: e.target.value as typeof f.sort }))}
+                        className="mt-1 w-full h-9 rounded-xl border border-gray-200 bg-white px-2.5 text-xs font-medium normal-case"
+                      >
+                        <option value="newest">Most recent first</option>
+                        <option value="oldest">Oldest first</option>
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConversationFilters({
+                          ownerScope: "mine",
+                          assignedUserId: "",
+                          responseState: "all",
+                          leadStatus: "",
+                          interestLevel: "",
+                          respondedFrom: "",
+                          respondedTo: "",
+                          sort: "newest",
+                        })
+                      }
+                      className="h-9 rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-600 hover:bg-gray-100 shrink-0"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -329,7 +523,7 @@ export default function CrmAiWhatsAppPage() {
                     </p>
                     <div className="flex items-center justify-between text-[11px] text-gray-500 pt-0.5">
                       <span>{item.contacts[0]?.phone}</span>
-                      <span className="text-emerald-700 font-bold hover:underline flex items-center gap-0.5">
+                      <span className="text-primary-700 font-bold hover:underline flex items-center gap-0.5">
                         <span>Reply with AI</span>
                         <ChevronRight className="w-3 h-3" />
                       </span>
@@ -349,7 +543,7 @@ export default function CrmAiWhatsAppPage() {
               </h3>
               <button
                 onClick={() => loadAllData()}
-                className="text-xs text-emerald-700 hover:text-emerald-900 font-semibold flex items-center gap-1 transition-colors"
+                className="text-xs text-primary-700 hover:text-primary-900 font-semibold flex items-center gap-1 transition-colors"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
                 <span>Refresh</span>
@@ -365,7 +559,7 @@ export default function CrmAiWhatsAppPage() {
 
             {loading ? (
               <div className="py-20 flex flex-col items-center justify-center text-gray-400 space-y-2">
-                <RefreshCw className="w-8 h-8 animate-spin text-emerald-600" />
+                <RefreshCw className="w-8 h-8 animate-spin text-primary-600" />
                 <span className="text-xs font-semibold">Loading WhatsApp Threads...</span>
               </div>
             ) : filteredConversations.length === 0 ? (
@@ -383,7 +577,7 @@ export default function CrmAiWhatsAppPage() {
                 </div>
                 <button
                   onClick={() => setShowInitiateModal(true)}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs inline-flex items-center gap-1.5"
+                  className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs inline-flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Initiate First Chat</span>
@@ -401,14 +595,14 @@ export default function CrmAiWhatsAppPage() {
                       key={thread.leadId}
                       onClick={() => setSelectedLead(thread)}
                       className={`p-4 sm:p-5 flex items-center justify-between gap-4 hover:bg-gray-50/80 cursor-pointer transition-colors ${
-                        hasUnread ? "bg-emerald-50/30" : ""
+                        hasUnread ? "bg-primary-50/30" : ""
                       }`}
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
                         <div
                           className={`w-11 h-11 rounded-2xl flex items-center justify-center font-bold text-sm shrink-0 shadow-2xs ${
                             hasUnread
-                              ? "bg-emerald-600 text-white shadow-emerald-500/20"
+                              ? "bg-primary-600 text-white shadow-primary-500/20"
                               : "bg-gray-100 text-gray-700"
                           }`}
                         >
@@ -425,7 +619,7 @@ export default function CrmAiWhatsAppPage() {
                               {thread.leadStatus}
                             </span>
                             {hasUnread && (
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-200"></span>
+                              <span className="w-2 h-2 rounded-full bg-primary-500 ring-2 ring-primary-200"></span>
                             )}
                           </div>
 
@@ -468,13 +662,12 @@ export default function CrmAiWhatsAppPage() {
             )}
             {hasMoreConversations && (
               <div className="border-t border-gray-100 p-3 text-center">
-                <button type="button" onClick={() => void loadMoreConversations()} disabled={loadingMoreConversations} className="rounded-lg px-4 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50">
+                <button type="button" onClick={() => void loadMoreConversations()} disabled={loadingMoreConversations} className="rounded-lg px-4 py-2 text-xs font-semibold text-primary-800 hover:bg-primary-50 disabled:opacity-50">
                   {loadingMoreConversations ? "Loading chats…" : "Load older chats"}
                 </button>
               </div>
             )}
           </div>
-        </div>
 
         {/* Account Link / Session Connect Modal */}
         <WhatsAppConnectModal
