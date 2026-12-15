@@ -8,11 +8,15 @@ import {
   type WhatsAppTemplateItem,
   type RangeBulkWhatsAppPreview,
 } from "@/lib/crm-whatsapp-api";
+import type { DistrictItem, InternalUserItem } from "@/lib/crm-api";
+import { buildCleanRangeFilters, RangeFiltersSection, type RangeFilterState } from "./RangeFiltersSection";
 
 interface LeadRangeWhatsAppModalProps {
   isOpen: boolean;
   onClose: () => void;
   token: string | null;
+  assigneeOptions?: InternalUserItem[];
+  districts?: DistrictItem[];
   onSuccess: (message: string) => void;
   onError: (message: string) => void;
 }
@@ -21,12 +25,15 @@ export const LeadRangeWhatsAppModal: React.FC<LeadRangeWhatsAppModalProps> = ({
   isOpen,
   onClose,
   token,
+  assigneeOptions = [],
+  districts = [],
   onSuccess,
   onError,
 }) => {
   const [fromId, setFromId] = useState("");
   const [toId, setToId] = useState("");
   const [prefix, setPrefix] = useState("");
+  const [filters, setFilters] = useState<RangeFilterState>({ statuses: ["NEW"] });
   const [templates, setTemplates] = useState<WhatsAppTemplateItem[]>([]);
   const [templateId, setTemplateId] = useState("");
   const [preview, setPreview] = useState<RangeBulkWhatsAppPreview | null>(null);
@@ -59,6 +66,7 @@ export const LeadRangeWhatsAppModal: React.FC<LeadRangeWhatsAppModalProps> = ({
           to: toId.trim(),
           prefix: prefix.trim() || undefined,
           templateId,
+          ...buildCleanRangeFilters(filters),
         });
         setPreview(res);
       } catch (err: any) {
@@ -69,7 +77,7 @@ export const LeadRangeWhatsAppModal: React.FC<LeadRangeWhatsAppModalProps> = ({
       }
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [isOpen, token, fromId, toId, prefix, templateId]);
+  }, [isOpen, token, fromId, toId, prefix, templateId, filters]);
 
   if (!isOpen) return null;
 
@@ -83,6 +91,7 @@ export const LeadRangeWhatsAppModal: React.FC<LeadRangeWhatsAppModalProps> = ({
         to: toId.trim(),
         prefix: prefix.trim() || undefined,
         templateId,
+        ...buildCleanRangeFilters(filters),
       });
       onSuccess(res.message);
       onClose();
@@ -181,6 +190,13 @@ export const LeadRangeWhatsAppModal: React.FC<LeadRangeWhatsAppModalProps> = ({
               ))}
             </select>
           </div>
+
+          <RangeFiltersSection
+            filters={filters}
+            onChange={setFilters}
+            assigneeOptions={assigneeOptions}
+            districts={districts}
+          />
 
           <div className="rounded-2xl bg-gray-50 border border-gray-200 p-3.5 space-y-2.5 text-xs">
             {loadingPreview ? (

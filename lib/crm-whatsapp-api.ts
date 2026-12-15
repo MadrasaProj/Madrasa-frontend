@@ -646,16 +646,35 @@ export interface RangeBulkWhatsAppPreview {
   sampleLeads: Array<{ id: string; name: string; uniqueId: string | null; assignedUserName: string }>;
 }
 
+export interface RangeBulkWhatsAppPayload {
+  from: string;
+  to: string;
+  prefix?: string;
+  templateId: string;
+  statuses?: string[];
+  interestLevels?: string[];
+  assignedUserId?: string;
+  district?: string;
+  repliedState?: "all" | "replied" | "not_replied";
+  neverContacted?: boolean;
+  lastContactedFrom?: string;
+  lastContactedTo?: string;
+  followUpFrom?: string;
+  followUpTo?: string;
+  createdFrom?: string;
+  createdTo?: string;
+}
+
 export function previewRangeBulkWhatsApp(
   token: string,
-  payload: { from: string; to: string; prefix?: string; templateId: string },
+  payload: RangeBulkWhatsAppPayload,
 ): Promise<RangeBulkWhatsAppPreview> {
   return mutateJson("POST", "/crm/whatsapp/range-bulk-preview", payload, token);
 }
 
 export function executeRangeBulkWhatsApp(
   token: string,
-  payload: { from: string; to: string; prefix?: string; templateId: string },
+  payload: RangeBulkWhatsAppPayload,
 ): Promise<{
   success: boolean;
   queuedCount: number;

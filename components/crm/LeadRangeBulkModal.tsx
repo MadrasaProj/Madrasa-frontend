@@ -3,13 +3,15 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Users, Sparkles, CalendarClock, Trash, AlertTriangle, Loader2, Hash } from "lucide-react";
 import { LEAD_STATUSES, LEAD_STATUS_LABELS, type LeadStatus } from "./crm-types";
 import { formatLocalDateForInput } from "./crm-utils";
-import { bulkLeadAction, getUniqueIdRangeCount, type InternalUserItem } from "@/lib/crm-api";
+import { bulkLeadAction, getUniqueIdRangeCount, type DistrictItem, type InternalUserItem } from "@/lib/crm-api";
+import { buildCleanRangeFilters, RangeFiltersSection, type RangeFilterState } from "./RangeFiltersSection";
 
 interface LeadRangeBulkModalProps {
   isOpen: boolean;
   onClose: () => void;
   token: string | null;
   assigneeOptions: InternalUserItem[];
+  districts?: DistrictItem[];
   effectiveUserId?: string;
   canDelete: boolean;
   onSuccess: (message: string) => void;
@@ -23,6 +25,7 @@ export const LeadRangeBulkModal: React.FC<LeadRangeBulkModalProps> = ({
   onClose,
   token,
   assigneeOptions,
+  districts = [],
   effectiveUserId,
   canDelete,
   onSuccess,
@@ -31,6 +34,7 @@ export const LeadRangeBulkModal: React.FC<LeadRangeBulkModalProps> = ({
   const [fromId, setFromId] = useState("");
   const [toId, setToId] = useState("");
   const [prefix, setPrefix] = useState("");
+  const [filters, setFilters] = useState<RangeFilterState>({});
   const [action, setAction] = useState<RangeAction>("ASSIGN");
   const [selectedUserId, setSelectedUserId] = useState(effectiveUserId || assigneeOptions[0]?.id || "");
   const [selectedStatus, setSelectedStatus] = useState<LeadStatus>("FOLLOW_UP");
@@ -57,7 +61,12 @@ export const LeadRangeBulkModal: React.FC<LeadRangeBulkModalProps> = ({
       setCounting(true);
       setCountError(null);
       try {
-        const res = await getUniqueIdRangeCount({ from: fromId.trim(), to: toId.trim(), prefix: prefix.trim() || undefined }, token);
+        const res = await getUniqueIdRangeCount({
+          from: fromId.trim(),
+          to: toId.trim(),
+          prefix: prefix.trim() || undefined,
+          ...buildCleanRangeFilters(filters),
+        }, token);
         setMatchedCount(res.count);
       } catch (err: any) {
         setMatchedCount(null);
@@ -67,7 +76,7 @@ export const LeadRangeBulkModal: React.FC<LeadRangeBulkModalProps> = ({
       }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [isOpen, token, fromId, toId, prefix]);
+  }, [isOpen, token, fromId, toId, prefix, filters]);
 
   if (!isOpen) return null;
 
@@ -82,6 +91,7 @@ export const LeadRangeBulkModal: React.FC<LeadRangeBulkModalProps> = ({
             from: fromId.trim(),
             to: toId.trim(),
             ...(prefix.trim() ? { prefix: prefix.trim() } : {}),
+            ...buildCleanRangeFilters(filters),
           },
           action,
           ...(action === "ASSIGN" ? { contributors: [{ userId: selectedUserId, percentage: 100 }] } : {}),
@@ -114,7 +124,7 @@ export const LeadRangeBulkModal: React.FC<LeadRangeBulkModalProps> = ({
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.95 }}
-          className="relative bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl z-10 space-y-4"
+          className="relative bg-white w-full max-w-xl rounded-3xl p-6 shadow-2xl z-10 space-y-4 max-h-[90vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between border-b border-gray-100 pb-3">
             <div>
@@ -170,6 +180,13 @@ export const LeadRangeBulkModal: React.FC<LeadRangeBulkModalProps> = ({
               />
             </div>
           </div>
+
+          <RangeFiltersSection
+            filters={filters}
+            onChange={setFilters}
+            assigneeOptions={assigneeOptions}
+            districts={districts}
+          />
 
           <div className="rounded-xl bg-gray-50 border border-gray-200 px-3 py-2 text-xs">
             {counting ? (

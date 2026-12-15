@@ -1795,6 +1795,7 @@ export default function CrmAiLeadsPage() {
           onClose={() => setShowRangeBulkModal(false)}
           token={accessToken}
           assigneeOptions={assigneeOptions}
+          districts={districts}
           effectiveUserId={effectiveUserId}
           canDelete={canDelete}
           onSuccess={(message) => {
@@ -1809,6 +1810,8 @@ export default function CrmAiLeadsPage() {
           isOpen={showRangeWaModal}
           onClose={() => setShowRangeWaModal(false)}
           token={accessToken}
+          assigneeOptions={assigneeOptions}
+          districts={districts}
           onSuccess={(message) => {
             toast(message);
             void loadData(true);
