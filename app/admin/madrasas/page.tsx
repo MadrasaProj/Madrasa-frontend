@@ -1837,6 +1837,7 @@ export default function AdminMadrasasPage() {
       <PageHeader
         title="Madrasas"
         icon={Building2}
+        showActionOnMobile
         action={
           <button
             onClick={() => setShowNew(true)}
