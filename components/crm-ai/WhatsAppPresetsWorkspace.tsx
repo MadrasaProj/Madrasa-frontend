@@ -78,6 +78,7 @@ export function WhatsAppPresetsWorkspace({
     "REPLY_ONLY",
   );
   const [arLeadPrefix, setArLeadPrefix] = useState("kzd");
+  const [arLeadStartNumber, setArLeadStartNumber] = useState("");
   const [arCooldownHours, setArCooldownHours] = useState(24);
   const [arSaving, setArSaving] = useState(false);
   const [arError, setArError] = useState<string | null>(null);
@@ -1468,6 +1469,18 @@ export function WhatsAppPresetsWorkspace({
                     );
                     return;
                   }
+                  const parsedStartNumber = Number(arLeadStartNumber);
+                  if (
+                    arActionMode === "CREATE_LEAD_AND_REPLY" &&
+                    (!Number.isInteger(parsedStartNumber) ||
+                      parsedStartNumber < 1 ||
+                      parsedStartNumber > 999999999)
+                  ) {
+                    setArError(
+                      "Start ID number threshold is required (positive whole number, e.g. 10000).",
+                    );
+                    return;
+                  }
                   setArSaving(true);
                   setArError(null);
                   try {
@@ -1478,13 +1491,17 @@ export function WhatsAppPresetsWorkspace({
                       templateId: arTemplateId,
                       actionMode: arActionMode,
                       ...(arActionMode === "CREATE_LEAD_AND_REPLY"
-                        ? { leadPrefix: arLeadPrefix.trim() }
+                        ? {
+                            leadPrefix: arLeadPrefix.trim(),
+                            leadStartNumber: parsedStartNumber,
+                          }
                         : {}),
                       cooldownHours: arCooldownHours,
                       isActive: true,
                     });
                     setArName("");
                     setArPattern("");
+                    setArLeadStartNumber("");
                     setShowCreateAutoReply(false);
                     await loadData();
                     onDataChanged?.();
@@ -1588,18 +1605,36 @@ export function WhatsAppPresetsWorkspace({
                   </div>
                 </div>
                 {arActionMode === "CREATE_LEAD_AND_REPLY" && (
-                  <div>
-                    <label className="block text-[11px] font-bold text-gray-700 mb-1">
-                      New Lead ID Prefix *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={arLeadPrefix}
-                      onChange={(e) => setArLeadPrefix(e.target.value)}
-                      placeholder="e.g. kzd, ss, s"
-                      className="w-full p-2 rounded-lg border bg-white text-xs"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                        New Lead ID Prefix *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={arLeadPrefix}
+                        onChange={(e) => setArLeadPrefix(e.target.value)}
+                        placeholder="e.g. kzd, ss, s"
+                        className="w-full p-2 rounded-lg border bg-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                        Start ID From (Threshold) *
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={1}
+                        max={999999999}
+                        step={1}
+                        value={arLeadStartNumber}
+                        onChange={(e) => setArLeadStartNumber(e.target.value)}
+                        placeholder="e.g. 10000"
+                        className="w-full p-2 rounded-lg border bg-white text-xs"
+                      />
+                    </div>
                   </div>
                 )}
                 {arError && (
@@ -1660,7 +1695,8 @@ export function WhatsAppPresetsWorkspace({
                         Preset: <strong>{presetTitle}</strong> · Mode:{" "}
                         {rule.actionMode === "CREATE_LEAD_AND_REPLY" ? (
                           <>
-                            Create lead with prefix <strong>{rule.leadPrefix}</strong> +
+                            Create lead with prefix <strong>{rule.leadPrefix}</strong>
+                            {rule.leadStartNumber ? ` (Start ID: ${rule.leadStartNumber}+)` : ""} +
                             auto-ID &amp; reply
                           </>
                         ) : (

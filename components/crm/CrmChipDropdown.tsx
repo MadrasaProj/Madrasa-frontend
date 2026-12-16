@@ -11,7 +11,7 @@ export interface CrmDropdownItem {
 }
 
 interface CrmChipDropdownProps {
-  label: string;
+  label?: string | null;
   value: string;
   options: CrmDropdownItem[];
   onChange: (value: string) => void;

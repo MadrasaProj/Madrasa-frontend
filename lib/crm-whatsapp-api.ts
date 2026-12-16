@@ -574,6 +574,7 @@ export interface WhatsAppAutoReplyRule {
   templateId: string;
   actionMode: "REPLY_ONLY" | "CREATE_LEAD_AND_REPLY";
   leadPrefix?: string | null;
+  leadStartNumber?: number | null;
   assignToUserId?: string | null;
   cooldownHours: number;
   isActive: boolean;
@@ -594,6 +595,7 @@ export function createWhatsAppAutoReply(
     templateId: string;
     actionMode: "REPLY_ONLY" | "CREATE_LEAD_AND_REPLY";
     leadPrefix?: string;
+    leadStartNumber?: number;
     assignToUserId?: string;
     cooldownHours?: number;
     isActive?: boolean;
@@ -612,6 +614,7 @@ export function updateWhatsAppAutoReply(
     templateId: string;
     actionMode: "REPLY_ONLY" | "CREATE_LEAD_AND_REPLY";
     leadPrefix: string | null;
+    leadStartNumber: number | null;
     assignToUserId: string | null;
     cooldownHours: number;
     isActive: boolean;
