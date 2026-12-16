@@ -131,7 +131,9 @@ export const LeadAiToolbar: React.FC<LeadAiToolbarProps> = ({
   const displayedAssigneeId = selectedAssignee.startsWith("USER:")
     ? selectedAssignee.slice(5)
     : "";
-  const displayedAssignee = assigneeOptions.find((user) => user.id === displayedAssigneeId);
+  const displayedAssignee = assigneeOptions.find(
+    (user) => user.id === displayedAssigneeId,
+  );
   const assigneeLabel = selectedAssignee.startsWith("USER:")
     ? `Rep: ${displayedAssignee?.name ?? "Unknown"}`
     : "Filter by Rep";
@@ -139,7 +141,9 @@ export const LeadAiToolbar: React.FC<LeadAiToolbarProps> = ({
   const advancedFilterCount = [
     dueDateFilter !== "ALL",
     lastContactedFilter !== "ALL",
-    whatsappResponseFilter !== "ALL" || Boolean(responseDateFrom) || Boolean(responseDateTo),
+    whatsappResponseFilter !== "ALL" ||
+      Boolean(responseDateFrom) ||
+      Boolean(responseDateTo),
     leadScoreFilter !== "ALL",
     identifierQualityFilter !== "ALL",
     institutionSizeFilter !== "ALL",
@@ -293,7 +297,7 @@ export const LeadAiToolbar: React.FC<LeadAiToolbarProps> = ({
       {/* Row 2: Uncrowded Wrapping Quick Filters */}
       <div className="flex flex-wrap items-center gap-2 pt-0.5 select-none">
         <CrmChipDropdown
-          label={assigneeLabel}
+          // label={assigneeLabel}
           value={selectedAssignee}
           options={[
             {
@@ -301,7 +305,10 @@ export const LeadAiToolbar: React.FC<LeadAiToolbarProps> = ({
               label: `Assigned to Me${currentUserName ? ` · ${currentUserName}` : ""} (${assigneeCounts.me})`,
             },
             { value: "ALL", label: `All Assignees (${assigneeCounts.all})` },
-            { value: "UNASSIGNED", label: `Unassigned (${assigneeCounts.unassigned})` },
+            {
+              value: "UNASSIGNED",
+              label: `Unassigned (${assigneeCounts.unassigned})`,
+            },
             ...assigneeOptions
               .filter((u) => !!u.id && !!u.name)
               .filter((u) => u.id !== currentUserId)
@@ -355,15 +362,30 @@ export const LeadAiToolbar: React.FC<LeadAiToolbarProps> = ({
           value={smartPreset}
           options={[
             { value: "ALL", label: `All Accounts (${smartCounts.all})` },
-            { value: "AI_PRIORITY", label: `AI Next Up (${smartCounts.aiPriority})` },
-            { value: "CLOSING_FOCUS", label: `Closing Focus (${smartCounts.closingFocus})` },
+            {
+              value: "AI_PRIORITY",
+              label: `AI Next Up (${smartCounts.aiPriority})`,
+            },
+            {
+              value: "CLOSING_FOCUS",
+              label: `Closing Focus (${smartCounts.closingFocus})`,
+            },
             { value: "OVERDUE", label: `Overdue (${smartCounts.overdue})` },
             { value: "TODAY", label: `Due Today (${smartCounts.today})` },
-            { value: "UNTREATED", label: `Never Contacted (${smartCounts.untreated})` },
+            {
+              value: "UNTREATED",
+              label: `Never Contacted (${smartCounts.untreated})`,
+            },
             { value: "STALE", label: `Stale (>7d) (${smartCounts.stale})` },
             { value: "HOT_WARM", label: `Hot & Warm (${smartCounts.hotWarm})` },
-            { value: "QUALITY", label: `Quality Leads (${smartCounts.quality})` },
-            { value: "NO_FOLLOWUP", label: `Needs Follow-up Date (${smartCounts.noFollowup})` },
+            {
+              value: "QUALITY",
+              label: `Quality Leads (${smartCounts.quality})`,
+            },
+            {
+              value: "NO_FOLLOWUP",
+              label: `Needs Follow-up Date (${smartCounts.noFollowup})`,
+            },
           ]}
           onChange={setSmartPreset}
           isActive={smartPreset !== "ALL"}
@@ -442,7 +464,9 @@ export const LeadAiToolbar: React.FC<LeadAiToolbarProps> = ({
           <button
             type="button"
             onClick={() =>
-              setSmartPreset((p: string) => (p === "OVERDUE" ? "ALL" : "OVERDUE"))
+              setSmartPreset((p: string) =>
+                p === "OVERDUE" ? "ALL" : "OVERDUE",
+              )
             }
             className={cn(
               "h-7 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 border shrink-0 active:scale-95",
@@ -522,7 +546,8 @@ export const LeadAiToolbar: React.FC<LeadAiToolbarProps> = ({
 
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <History className="w-3.5 h-3.5 text-blue-600" /> Last Interaction
+                  <History className="w-3.5 h-3.5 text-blue-600" /> Last
+                  Interaction
                 </label>
                 <select
                   value={lastContactedFilter}
@@ -539,7 +564,8 @@ export const LeadAiToolbar: React.FC<LeadAiToolbarProps> = ({
 
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <MessageSquare className="w-3.5 h-3.5 text-primary-700" /> WhatsApp Response
+                  <MessageSquare className="w-3.5 h-3.5 text-primary-700" />{" "}
+                  WhatsApp Response
                 </label>
                 <select
                   value={whatsappResponseFilter}
@@ -595,14 +621,17 @@ export const LeadAiToolbar: React.FC<LeadAiToolbarProps> = ({
                 >
                   <option value="ALL">All identifier records</option>
                   <option value="VALID">Valid code and numeric ID</option>
-                  <option value="MISSING_ID">Valid code, missing numeric ID</option>
+                  <option value="MISSING_ID">
+                    Valid code, missing numeric ID
+                  </option>
                   <option value="MISMATCH">Invalid code or ID mismatch</option>
                 </select>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-primary-700" /> Madrasa Size
+                  <Building2 className="w-3.5 h-3.5 text-primary-700" /> Madrasa
+                  Size
                 </label>
                 <select
                   value={institutionSizeFilter}

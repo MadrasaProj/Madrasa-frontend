@@ -25,7 +25,7 @@ interface CrmChipDropdownProps {
 }
 
 export const CrmChipDropdown: React.FC<CrmChipDropdownProps> = ({
-  label,
+  label = null,
   value,
   options,
   onChange,
@@ -130,15 +130,19 @@ export const CrmChipDropdown: React.FC<CrmChipDropdownProps> = ({
           isActive
             ? activeClassName
             : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100",
-          className
+          className,
         )}
       >
         {icon && <span className="shrink-0">{icon}</span>}
-        <span className="truncate max-w-[125px] sm:max-w-[140px]">{label}</span>
+        {label && (
+          <span className="truncate max-w-[125px] sm:max-w-[140px]">
+            {label}
+          </span>
+        )}
         <ChevronDown
           className={cn(
             "w-3 h-3 opacity-60 shrink-0 transition-transform duration-150",
-            isOpen && "rotate-180"
+            isOpen && "rotate-180",
           )}
         />
       </button>
@@ -162,7 +166,7 @@ export const CrmChipDropdown: React.FC<CrmChipDropdownProps> = ({
             }}
             className={cn(
               "overflow-y-auto overscroll-contain [scrollbar-width:thin] bg-white rounded-xl shadow-2xl border border-gray-200/90 p-1 space-y-0.5 animate-in fade-in-0 zoom-in-95 select-none",
-              minWidth
+              minWidth,
             )}
             onClick={(e) => e.stopPropagation()}
           >
@@ -181,7 +185,7 @@ export const CrmChipDropdown: React.FC<CrmChipDropdownProps> = ({
                     "w-full px-2.5 py-1.5 text-xs rounded-lg text-left flex items-center justify-between transition-colors cursor-pointer",
                     isSelected
                       ? "bg-primary-50 text-primary-900 font-semibold"
-                      : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                      : "text-gray-700 hover:bg-gray-100 hover:text-gray-900",
                   )}
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
@@ -195,7 +199,7 @@ export const CrmChipDropdown: React.FC<CrmChipDropdownProps> = ({
                           "text-[10px] px-1.5 py-0.2 rounded-full font-bold",
                           isSelected
                             ? "bg-primary-200/80 text-primary-950"
-                            : "bg-gray-150 text-gray-600"
+                            : "bg-gray-150 text-gray-600",
                         )}
                       >
                         {opt.badge}
@@ -209,7 +213,7 @@ export const CrmChipDropdown: React.FC<CrmChipDropdownProps> = ({
               );
             })}
           </div>,
-          document.body
+          document.body,
         )}
     </>
   );
