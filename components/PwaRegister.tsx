@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { toast } from "sonner";
 import { onForegroundMessage } from "@/lib/firebase";
 import { registerPushToken } from "@/lib/fcm-register";
 import { useAuthStore } from "@/store/auth";
@@ -15,11 +16,28 @@ export default function PwaRegister() {
     // Track whether the page was already controlled by a prior service worker
     const hadController = Boolean(navigator.serviceWorker.controller);
     let isRefreshing = false;
+    let userRequestedUpdate = false;
+
+    const promptForUpdate = (waitingWorker: ServiceWorker | null) => {
+      if (!waitingWorker || !navigator.serviceWorker.controller) return;
+      toast("New app update available", {
+        id: "pwa-update-available",
+        description: "Refresh to load the latest version.",
+        duration: Infinity,
+        action: {
+          label: "Update",
+          onClick: () => {
+            userRequestedUpdate = true;
+            waitingWorker.postMessage({ type: "SKIP_WAITING" });
+          },
+        },
+      });
+    };
 
     const onControllerChange = () => {
-      // If a previous service worker was controlling the page and a new one activated,
-      // reload once so the user immediately gets the updated assets without stale UI.
-      if (!hadController || isRefreshing) return;
+      // Only reload when the user explicitly triggered the update from the prompt,
+      // preventing mid-session cache swaps from breaking lazy chunks.
+      if (!hadController || isRefreshing || !userRequestedUpdate) return;
       isRefreshing = true;
       window.location.reload();
     };
@@ -27,8 +45,11 @@ export default function PwaRegister() {
     navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
 
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        void mainRegistration?.update();
+      if (document.visibilityState === "visible" && mainRegistration) {
+        void mainRegistration.update();
+        if (mainRegistration.waiting) {
+          promptForUpdate(mainRegistration.waiting);
+        }
       }
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -38,6 +59,21 @@ export default function PwaRegister() {
       // dev (VitePWA devOptions disabled), so its absence must not block FCM.
       try {
         mainRegistration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+        if (mainRegistration.waiting) {
+          promptForUpdate(mainRegistration.waiting);
+        }
+        mainRegistration.addEventListener("updatefound", () => {
+          const installing = mainRegistration?.installing;
+          if (!installing) return;
+          installing.addEventListener("statechange", () => {
+            if (
+              installing.state === "installed" &&
+              navigator.serviceWorker.controller
+            ) {
+              promptForUpdate(mainRegistration?.waiting ?? installing);
+            }
+          });
+        });
         void mainRegistration.update();
       } catch {
         // Service worker registration is unavailable in some development contexts.

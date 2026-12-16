@@ -13,13 +13,39 @@ export default defineConfig({
      react(),
     tailwindcss(),
     VitePWA({
-      registerType: "autoUpdate",
+      registerType: "prompt",
       devOptions: {
-        enabled: true,
+        enabled: false,
       },
       includeAssets: ["icons/**", "favicon.ico"],
       workbox: {
-        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        cleanupOutdatedCaches: true,
+        navigateFallback: "/index.html",
+        navigateFallbackDenylist: [/^\/api\//, /^\/assets\//],
+        globIgnores: [
+          "**/xlsx*",
+          "**/jspdf*",
+          "**/pdf.worker*",
+          "**/html2canvas*",
+          "**/leafer*",
+        ],
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/.*\.(?:js|css)$/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "lazy-assets-cache",
+              expiration: {
+                maxEntries: 40,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+        ],
       },
       manifest: {
         name: "Smart Madrasa",

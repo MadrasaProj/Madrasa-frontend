@@ -1,5 +1,7 @@
 import { Skeleton, PageSkeleton } from "@/components/ui/Skeleton";
-import { useState, lazy, Suspense } from "react";
+import { useState, Suspense } from "react";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { lazyWithRetry as lazy } from "@/lib/lazy-with-retry";
 import { useNavigate } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { PageHeaderSwitchers } from "@/components/ui/PageHeader";
@@ -705,13 +707,15 @@ export default function TeacherDashboard() {
           contentClassName="px-0 pb-8 pt-3"
         >
           {ibadahDrawerOpen && (
-            <Suspense
-              fallback={
-                <PageSkeleton />
-              }
-            >
-              <TeacherIbadahPage initialDate={date} embedded />
-            </Suspense>
+            <ErrorBoundary>
+              <Suspense
+                fallback={
+                  <PageSkeleton />
+                }
+              >
+                <TeacherIbadahPage initialDate={date} embedded />
+              </Suspense>
+            </ErrorBoundary>
           )}
         </ResponsivePopover>
       </div>

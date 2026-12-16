@@ -1,7 +1,9 @@
-import { lazy, Suspense, useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import PwaRegister from "../components/PwaRegister";
 import PwaInstallBanner from "../components/PwaInstallBanner";
+import { ErrorBoundary } from "../components/ErrorBoundary";
+import { lazyWithRetry as lazy } from "@/lib/lazy-with-retry";
 import { initPersistentStorage, saveTenantSlug } from "@/lib/slug-storage";
 import { Toaster } from "sonner";
 import { getTenantSlugFromPath, getRoleFromPath } from "@/lib/tenant-routing";
@@ -235,17 +237,18 @@ export default function App() {
       <Toaster position="top-right" richColors closeButton />
       <PwaRegister />
       <PwaInstallBanner />
-      <Suspense
-        fallback={
-          <div
-            className="grid min-h-[50vh] place-items-center text-sm text-muted-foreground"
-            role="status"
-          >
-            Loading page…
-          </div>
-        }
-      >
-        <Routes>
+      <ErrorBoundary resetKey={location.pathname}>
+        <Suspense
+          fallback={
+            <div
+              className="grid min-h-[50vh] place-items-center text-sm text-muted-foreground"
+              role="status"
+            >
+              Loading page…
+            </div>
+          }
+        >
+          <Routes>
           {/* TWA Landing */}
           <Route path="/" element={<TwaLandingPage />} />
           <Route path="/twa" element={<TwaLandingPage />} />
@@ -789,7 +792,8 @@ export default function App() {
           {/* Catch-all */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </Suspense>
+        </Suspense>
+      </ErrorBoundary>
     </>
   );
 }

@@ -10,6 +10,7 @@ import {
   checkPwaInstalledAsync,
 } from "@/lib/pwa";
 import { initMobileNativeExperience } from "@/lib/mobile-zoom-lock";
+import { reloadOnceForChunkError } from "@/lib/lazy-with-retry";
 import "../app/globals.css";
 import "@leafer-in/export";
 
@@ -21,13 +22,7 @@ if (typeof window !== "undefined") {
   // Auto-recover from chunk loading errors after major deployments
   window.addEventListener("vite:preloadError", (event) => {
     event.preventDefault();
-    const key = "vite_preload_error_reload";
-    const last = sessionStorage.getItem(key);
-    const now = Date.now();
-    if (!last || now - parseInt(last, 10) > 10000) {
-      sessionStorage.setItem(key, String(now));
-      window.location.reload();
-    }
+    reloadOnceForChunkError();
   });
 
   if (isPwaInstalledSync()) {
