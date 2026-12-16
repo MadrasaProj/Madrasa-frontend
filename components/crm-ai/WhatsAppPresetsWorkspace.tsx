@@ -11,6 +11,8 @@ import {
   FileText,
   Bot,
   RotateCw,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import {
   WhatsAppTemplateItem,
@@ -70,6 +72,7 @@ export function WhatsAppPresetsWorkspace({
   const [autoReplyRules, setAutoReplyRules] = useState<WhatsAppAutoReplyRule[]>([]);
 
   const [showCreateAutoReply, setShowCreateAutoReply] = useState(false);
+  const [editingAutoReplyId, setEditingAutoReplyId] = useState<string | null>(null);
   const [arName, setArName] = useState("");
   const [arMatchType, setArMatchType] = useState<"EXACT" | "LIKE">("LIKE");
   const [arPattern, setArPattern] = useState("");
@@ -124,6 +127,7 @@ export function WhatsAppPresetsWorkspace({
     setShowCreate(false);
     setShowCreateSequence(false);
     setShowCreateAutoReply(false);
+    setEditingAutoReplyId(null);
     setSequenceError(null);
   }, [initialTab]);
 
@@ -564,6 +568,15 @@ export function WhatsAppPresetsWorkspace({
               <button
                 type="button"
                 onClick={() => {
+                  setEditingAutoReplyId(null);
+                  setArName("");
+                  setArMatchType("LIKE");
+                  setArPattern("");
+                  setArTemplateId(templates[0]?.id || "");
+                  setArActionMode("REPLY_ONLY");
+                  setArLeadPrefix("kzd");
+                  setArLeadStartNumber("");
+                  setArCooldownHours(24);
                   setShowCreateAutoReply((v) => !v);
                   setArError(null);
                 }}
@@ -689,6 +702,58 @@ export function WhatsAppPresetsWorkspace({
                           : ""}
                       </strong>
                       <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          aria-label={`Move message ${groupIndex + 1} up`}
+                          disabled={groupIndex === 0}
+                          onClick={() => {
+                            if (groupIndex === 0) return;
+                            setNewItems((items) => {
+                              const next = [...items];
+                              const targetIdx = groupIndex - 1;
+                              [next[targetIdx], next[groupIndex]] = [next[groupIndex], next[targetIdx]];
+                              const remap = (idx: number) =>
+                                idx === groupIndex ? targetIdx : idx === targetIdx ? groupIndex : idx;
+                              return next.map((item, newIdx) => {
+                                if (typeof item.replyToStepIndex !== "number") return item;
+                                const mapped = remap(item.replyToStepIndex);
+                                return {
+                                  ...item,
+                                  replyToStepIndex: mapped < newIdx ? mapped : undefined,
+                                };
+                              });
+                            });
+                          }}
+                          className="p-1 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 disabled:opacity-30"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Move message ${groupIndex + 1} down`}
+                          disabled={groupIndex === newItems.length - 1}
+                          onClick={() => {
+                            if (groupIndex >= newItems.length - 1) return;
+                            setNewItems((items) => {
+                              const next = [...items];
+                              const targetIdx = groupIndex + 1;
+                              [next[groupIndex], next[targetIdx]] = [next[targetIdx], next[groupIndex]];
+                              const remap = (idx: number) =>
+                                idx === groupIndex ? targetIdx : idx === targetIdx ? groupIndex : idx;
+                              return next.map((item, newIdx) => {
+                                if (typeof item.replyToStepIndex !== "number") return item;
+                                const mapped = remap(item.replyToStepIndex);
+                                return {
+                                  ...item,
+                                  replyToStepIndex: mapped < newIdx ? mapped : undefined,
+                                };
+                              });
+                            });
+                          }}
+                          className="p-1 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 disabled:opacity-30"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
                         {groupIndex > 0 && (
                           <select
                             aria-label={`Reply target for message ${groupIndex + 1}`}
@@ -1484,21 +1549,41 @@ export function WhatsAppPresetsWorkspace({
                   setArSaving(true);
                   setArError(null);
                   try {
-                    await createWhatsAppAutoReply(token, {
-                      name: arName.trim(),
-                      matchType: arMatchType,
-                      pattern: arPattern.trim(),
-                      templateId: arTemplateId,
-                      actionMode: arActionMode,
-                      ...(arActionMode === "CREATE_LEAD_AND_REPLY"
-                        ? {
-                            leadPrefix: arLeadPrefix.trim(),
-                            leadStartNumber: parsedStartNumber,
-                          }
-                        : {}),
-                      cooldownHours: arCooldownHours,
-                      isActive: true,
-                    });
+                    if (editingAutoReplyId) {
+                      await updateWhatsAppAutoReply(token, editingAutoReplyId, {
+                        name: arName.trim(),
+                        matchType: arMatchType,
+                        pattern: arPattern.trim(),
+                        templateId: arTemplateId,
+                        actionMode: arActionMode,
+                        leadPrefix:
+                          arActionMode === "CREATE_LEAD_AND_REPLY"
+                            ? arLeadPrefix.trim()
+                            : null,
+                        leadStartNumber:
+                          arActionMode === "CREATE_LEAD_AND_REPLY"
+                            ? parsedStartNumber
+                            : null,
+                        cooldownHours: arCooldownHours,
+                      });
+                    } else {
+                      await createWhatsAppAutoReply(token, {
+                        name: arName.trim(),
+                        matchType: arMatchType,
+                        pattern: arPattern.trim(),
+                        templateId: arTemplateId,
+                        actionMode: arActionMode,
+                        ...(arActionMode === "CREATE_LEAD_AND_REPLY"
+                          ? {
+                              leadPrefix: arLeadPrefix.trim(),
+                              leadStartNumber: parsedStartNumber,
+                            }
+                          : {}),
+                        cooldownHours: arCooldownHours,
+                        isActive: true,
+                      });
+                    }
+                    setEditingAutoReplyId(null);
                     setArName("");
                     setArPattern("");
                     setArLeadStartNumber("");
@@ -1592,7 +1677,7 @@ export function WhatsAppPresetsWorkspace({
                   </label>
                   <div>
                     <label className="block text-[11px] font-bold text-gray-700 mb-1">
-                      Cooldown (hours)
+                      Cooldown (hours, per rule)
                     </label>
                     <input
                       type="number"
@@ -1645,7 +1730,10 @@ export function WhatsAppPresetsWorkspace({
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => setShowCreateAutoReply(false)}
+                    onClick={() => {
+                      setShowCreateAutoReply(false);
+                      setEditingAutoReplyId(null);
+                    }}
                     className="px-3 py-1.5 rounded-xl text-xs font-medium text-gray-600 hover:bg-gray-100"
                   >
                     Cancel
@@ -1655,7 +1743,11 @@ export function WhatsAppPresetsWorkspace({
                     disabled={arSaving}
                     className="px-4 py-2 rounded-xl bg-primary-600 text-white text-xs font-bold disabled:opacity-50"
                   >
-                    {arSaving ? "Saving…" : "Save Auto-Reply Rule"}
+                    {arSaving
+                      ? "Saving…"
+                      : editingAutoReplyId
+                        ? "Update Auto-Reply Rule"
+                        : "Save Auto-Reply Rule"}
                   </button>
                 </div>
               </form>
@@ -1707,6 +1799,30 @@ export function WhatsAppPresetsWorkspace({
                     </div>
                     {canManageSequences && (
                       <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          aria-label={`Edit rule ${rule.name}`}
+                          onClick={() => {
+                            setEditingAutoReplyId(rule.id);
+                            setArName(rule.name);
+                            setArMatchType(rule.matchType);
+                            setArPattern(rule.pattern);
+                            setArTemplateId(rule.templateId);
+                            setArActionMode(rule.actionMode);
+                            setArLeadPrefix(rule.leadPrefix || "kzd");
+                            setArLeadStartNumber(
+                              rule.leadStartNumber != null
+                                ? String(rule.leadStartNumber)
+                                : "",
+                            );
+                            setArCooldownHours(rule.cooldownHours ?? 24);
+                            setArError(null);
+                            setShowCreateAutoReply(true);
+                          }}
+                          className="p-1.5 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={async () => {
