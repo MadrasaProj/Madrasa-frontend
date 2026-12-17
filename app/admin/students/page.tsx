@@ -59,6 +59,12 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { StudentExportModal } from "@/components/admin/StudentExportModal";
+import { AdminStudentTour } from "@/components/admin/tour/AdminStudentTour";
+import {
+  markAdminStudentTourStep,
+  useAdminStudentTourScope,
+  type AdminStudentTourStep,
+} from "@/lib/admin-student-tour";
 
 const DEFAULT_PAGE_SIZE = 20;
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
@@ -269,6 +275,7 @@ const STUDENT_IMPORT_COLUMNS: ImportColumnDef[] = [
 export default function AdminStudentsPage() {
   const { lang } = useLanguageStore();
   const { user, accessToken, activeClientId } = useAuthStore();
+  const tourScope = useAdminStudentTourScope();
   const qc = useQueryClient();
 
   const [page, setPage] = useState(1);
@@ -323,6 +330,12 @@ export default function AdminStudentsPage() {
   const students = data?.data ?? [];
   const total = data?.total ?? 0;
 
+  useEffect(() => {
+    if (!data || error) return;
+    markAdminStudentTourStep(tourScope, "students/view-list");
+    if (search.trim()) markAdminStudentTourStep(tourScope, "students/search");
+  }, [data, error, search, tourScope]);
+
   const { data: classesData } = useClasses({
     clientId: activeClientId ?? "",
     token: accessToken ?? "",
@@ -357,6 +370,8 @@ export default function AdminStudentsPage() {
   }, [qc]);
 
   const handleStudentSaved = () => {
+    if (drawer === "add") markAdminStudentTourStep(tourScope, "students/add");
+    else if (drawer) markAdminStudentTourStep(tourScope, "students/edit");
     setDrawer(null);
     setPage(1);
     invalidateList();
@@ -447,6 +462,7 @@ export default function AdminStudentsPage() {
             : {}),
         }));
         const res = await bulkImportStudentsV2(activeClientId!, accessToken!, enriched);
+        if (res.imported?.length) markAdminStudentTourStep(tourScope, "students/import");
         return {
           imported: res.imported || [],
           failed: res.failed || [],
@@ -454,7 +470,7 @@ export default function AdminStudentsPage() {
       },
       context: { classes },
     }),
-    [activeClientId, accessToken, user?.defaultAcademicYearId, classes],
+    [activeClientId, accessToken, user?.defaultAcademicYearId, classes, tourScope],
   );
 
   const handleSelectAll = useCallback(
@@ -489,10 +505,34 @@ export default function AdminStudentsPage() {
     setSortDir("asc");
     setPage(1);
   };
+  const profileRecovery = data && students.length === 0
+    ? (search || activeFilterCount || page > 1 ? "clearSearch" : "addFirst")
+    : undefined;
+  const goToTourStep = (step: AdminStudentTourStep) => {
+    const needsProfile = step === "students/view-profile" || step === "students/edit";
+    let targetStep = needsProfile ? "students/view-profile" : step;
+    if (needsProfile && profileRecovery === "clearSearch") {
+      resetFilters();
+      setSearchInput("");
+      setSearch("");
+      targetStep = "students/view-list";
+    } else if (needsProfile && profileRecovery === "addFirst") {
+      targetStep = "students/add";
+    }
+    requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(`[data-student-tour-target="${targetStep}"]`);
+      target?.scrollIntoView({ block: "nearest" });
+      target?.focus({ preventScroll: true });
+    });
+  };
 
   return (
     <DashboardLayout>
-      <PageHeader title={t("adminPages", "studentsTitle", lang)} />
+      <PageHeader
+        title={t("adminPages", "studentsTitle", lang)}
+        showActionOnMobile
+        action={<AdminStudentTour onGoToStep={goToTourStep} profileRecovery={profileRecovery} />}
+      />
 
       {error && (
         <ApiErrorBanner
@@ -528,6 +568,7 @@ export default function AdminStudentsPage() {
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <Input
             type="search"
+            data-student-tour-target="students/search"
             size="lg"
             value={searchInput}
             onChange={(event) => handleSearch(event.target.value)}
@@ -638,15 +679,15 @@ export default function AdminStudentsPage() {
       {canWrite && (
         <div className="p-0!">
           <ButtonGroup aria-label="Student actions" className="fixed bottom-[92px] left-1/2 z-40 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl bg-white p-1 shadow-lg lg:bottom-6">
-          <Button type="button" size="lg" variant="outline" className="border-gray-200 bg-white shadow-none" onClick={() => { setExportScope(selectedIds.size > 0 ? "selected" : activeFilterCount > 0 ? "filtered" : "all"); setShowExport(true); }}>
+          <Button type="button" size="lg" variant="outline" data-student-tour-target="students/export" className="border-gray-200 bg-white shadow-none" onClick={() => { setExportScope(selectedIds.size > 0 ? "selected" : activeFilterCount > 0 ? "filtered" : "all"); setShowExport(true); }}>
             <Download aria-hidden="true" />
             {t("adminPages", "exportBtn", lang)}
           </Button>
-          <Button type="button" size="lg" variant="outline" className="border-gray-200 bg-white shadow-none" onClick={() => setShowImport(true)}>
+          <Button type="button" size="lg" variant="outline" data-student-tour-target="students/import" className="border-gray-200 bg-white shadow-none" onClick={() => setShowImport(true)}>
             <Upload aria-hidden="true" />
             {t("adminPages", "importBtn", lang)}
           </Button>
-          <Button type="button" size="lg" className="shadow-none" onClick={openAdd}>
+          <Button type="button" size="lg" data-student-tour-target="students/add" className="shadow-none" onClick={openAdd}>
             <Plus aria-hidden="true" />
             {t("adminPages", "addStudent", lang)}
           </Button>
@@ -687,7 +728,7 @@ export default function AdminStudentsPage() {
         </div>
       )}
 
-      <section aria-label={t("adminPages", "studentsTitle", lang)}>
+      <section aria-label={t("adminPages", "studentsTitle", lang)} data-student-tour-target="students/view-list" tabIndex={-1}>
         <div className="divide-y divide-gray-100 overflow-hidden rounded-2xl bg-white shadow-none">
           {isLoading ? (
             Array.from({ length: 5 }).map((_, index) => (
@@ -719,7 +760,11 @@ export default function AdminStudentsPage() {
                 <div key={student.id} className="flex items-center gap-3 px-4 py-3">
                   <button
                     type="button"
-                    onClick={() => setProfileStudent(student)}
+                    data-student-tour-target="students/view-profile"
+                    onClick={() => {
+                      setProfileStudent(student);
+                      markAdminStudentTourStep(tourScope, "students/view-profile");
+                    }}
                     className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-1 text-left transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
                     aria-label={`View ${student.name}`}
                   >
@@ -852,6 +897,7 @@ export default function AdminStudentsPage() {
       <StudentExportModal
         open={showExport}
         onClose={() => setShowExport(false)}
+        onExported={() => markAdminStudentTourStep(tourScope, "students/export")}
         clientId={activeClientId ?? ""}
         token={accessToken ?? ""}
         totalCount={total}

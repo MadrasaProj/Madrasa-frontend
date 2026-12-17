@@ -422,7 +422,7 @@ export function ClassResultTable({ report, madrasaName, hideReportHeader = false
         </div>
       )}
 
-      <div ref={tableRef} className={teacherView ? "space-y-3 bg-transparent" : "bg-white rounded-xl border border-gray-200 overflow-hidden"} style={{ fontFamily: "'Segoe UI', Arial, sans-serif" }}>
+      <div ref={tableRef} className={teacherView ? "space-y-3 bg-transparent" : "bg-white rounded-xl border border-gray-200 overflow-hidden"} style={{ fontFamily: "var(--font-malayalam), 'Segoe UI', Arial, sans-serif" }}>
         {teacherView ? <TeacherReportTable report={report} comparison={comparison} onRetry={() => { void previousQuery.refetch(); }} /> : <>
         {!hideReportHeader && <div className="text-center px-6 pt-6 pb-4 border-b-4 border-primary-700">
           <div className="w-16 h-0.5 bg-primary-300 mx-auto mb-3" />

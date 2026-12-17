@@ -46,7 +46,7 @@ const THEME_LABEL_KEYS: Record<string, string> = {
 };
 
 const themes: Record<string, { bg: string; text: string; border: string; chip: string; label: string; font: string; mlFont: string }> = {
-  default: { bg: "bg-white",          text: "text-gray-800",   border: "border-gray-200",       chip: "bg-gray-100 text-gray-500",    label: "Clean",   font: "system-ui, sans-serif",          mlFont: "'Noto Sans Malayalam', sans-serif" },
+  default: { bg: "bg-white",          text: "text-gray-800",   border: "border-gray-200",       chip: "bg-gray-100 text-gray-500",    label: "Clean",   font: "var(--font-malayalam), system-ui", mlFont: "sans-serif" },
   classic: { bg: "bg-amber-50",       text: "text-amber-900",  border: "border-amber-300/60",    chip: "bg-amber-200/50 text-amber-800", label: "Classic", font: "'Merriweather', serif",            mlFont: "'Noto Serif Malayalam', serif" },
   vintage: { bg: "bg-orange-50",      text: "text-orange-900", border: "border-orange-300/60",   chip: "bg-orange-200/50 text-orange-800", label: "Vintage", font: "'Playfair Display', serif",        mlFont: "'Noto Serif Malayalam', serif" },
   nature:  { bg: "bg-primary-50",     text: "text-primary-900", border: "border-primary-300/60", chip: "bg-primary-200/50 text-primary-800", label: "Nature", font: "'EB Garamond', serif",             mlFont: "'Noto Serif Malayalam', serif" },

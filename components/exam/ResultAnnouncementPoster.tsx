@@ -94,7 +94,7 @@ export function ResultAnnouncementPoster({ exam, madrasaName, madrasaLogo, stats
       <div
         ref={posterRef}
         className="w-full max-w-sm mx-auto rounded-3xl overflow-hidden shadow-2xl select-none"
-        style={{ fontFamily: "Arial, Helvetica, sans-serif", background: "#0f172a" }}
+        style={{ fontFamily: "var(--font-malayalam), Arial, Helvetica, sans-serif", background: "#0f172a" }}
       >
         {/* Top gradient band */}
         <div className="relative bg-gradient-to-br from-primary-600 via-teal-500 to-cyan-600 px-7 pt-8 pb-10 overflow-hidden text-center">

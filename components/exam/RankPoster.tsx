@@ -134,7 +134,7 @@ export function RankPoster({ row, report, madrasaName, madrasaLogo, studentPhoto
           "relative w-full max-w-xs mx-auto rounded-3xl overflow-hidden shadow-2xl",
           "bg-gradient-to-b", cfg.bg,
         )}
-        style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
+        style={{ fontFamily: "var(--font-malayalam), Arial, Helvetica, sans-serif" }}
       >
         {/* Decorative circles */}
         <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-white/10 pointer-events-none" />

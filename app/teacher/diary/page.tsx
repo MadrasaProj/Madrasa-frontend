@@ -227,7 +227,7 @@ export default function TeacherDiaryPage() {
   const [themeOpen, setThemeOpen] = useState(false);
 
   const themes: Record<string, { bg: string; text: string; label: string; font: string; mlFont: string }> = {
-    default: { bg: "bg-white",      text: "text-gray-800",  label: "Clean",   font: "system-ui, sans-serif", mlFont: "'Noto Sans Malayalam', sans-serif" },
+    default: { bg: "bg-white",      text: "text-gray-800",  label: "Clean",   font: "var(--font-malayalam), system-ui", mlFont: "sans-serif" },
     classic: { bg: "bg-amber-50",   text: "text-amber-900", label: "Classic", font: "'Merriweather', serif",   mlFont: "'Noto Serif Malayalam', serif" },
     vintage: { bg: "bg-orange-50",  text: "text-orange-900", label: "Vintage", font: "'Playfair Display', serif", mlFont: "'Noto Serif Malayalam', serif" },
     nature:  { bg: "bg-primary-50", text: "text-primary-900", label: "Nature", font: "'EB Garamond', serif",     mlFont: "'Noto Serif Malayalam', serif" },

@@ -198,7 +198,7 @@ function ParentResultCard({
       {/* Poster */}
        <div ref={posterRef}
         className="bg-white rounded-2xl overflow-hidden shadow-xl border border-gray-100 w-full max-w-sm mx-auto"
-        style={{ fontFamily: "Arial, sans-serif" }}
+        style={{ fontFamily: "var(--font-malayalam), Arial, sans-serif" }}
       >
         {/* Header */}
         <div className={cn("bg-gradient-to-br text-white text-center px-4 py-5 sm:px-6 sm:py-6 relative overflow-hidden", headerGrad)}>
@@ -464,7 +464,7 @@ function ParentRankCard({
       {/* Poster design */}
       <div ref={posterRef}
         className={cn("bg-gradient-to-br p-6 rounded-3xl text-center shadow-2xl w-full max-w-sm mx-auto relative overflow-hidden", bgGrad)}
-        style={{ fontFamily: "Arial, sans-serif" }}
+        style={{ fontFamily: "var(--font-malayalam), Arial, sans-serif" }}
       >
         <div className="absolute inset-0 opacity-[0.05] pointer-events-none">
           <div className="absolute top-10 left-10 w-40 h-40 rounded-full bg-white" />

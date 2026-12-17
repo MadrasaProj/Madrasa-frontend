@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -16,6 +16,7 @@ import { PageSkeleton } from "@/components/ui/Skeleton";
 import { AdminStudentProfileContent } from "@/components/admin/AdminStudentProfileContent";
 import StudentEditDrawer from "@/components/admin/StudentEditDrawer";
 import { toast } from "sonner";
+import { markAdminStudentTourStep, useAdminStudentTourScope } from "@/lib/admin-student-tour";
 
 export default function StudentDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -24,6 +25,7 @@ export default function StudentDetailPage() {
   const slugMatch = pathname.match(/^\/m\/([^/]+)\//);
   const slugPrefix = slugMatch ? `/m/${slugMatch[1]}` : "";
   const { user, accessToken, activeClientId } = useAuthStore();
+  const tourScope = useAdminStudentTourScope();
   const canWrite = user?.actorType !== "TEAM_LEADER";
 
   const [showEdit, setShowEdit] = useState(false);
@@ -40,6 +42,10 @@ export default function StudentDetailPage() {
     isLoading: loadingStudent,
     error,
   } = useStudentProfileV2(ctx, id!, { enabled: !!activeClientId && !!accessToken && !!id });
+
+  useEffect(() => {
+    if (student && !error) markAdminStudentTourStep(tourScope, "students/view-profile");
+  }, [student, error, tourScope]);
 
   const deleteMutation = useDeleteStudent(ctx);
 
@@ -108,6 +114,7 @@ export default function StudentDetailPage() {
         student={student}
         classes={classes}
         onSaved={(updated) => {
+          markAdminStudentTourStep(tourScope, "students/edit");
           qc.setQueryData(queryKeys.students.profile(ctx.clientId, id!), updated);
           setShowEdit(false);
         }}

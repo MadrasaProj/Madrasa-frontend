@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 export interface StudentExportModalProps {
   open: boolean;
   onClose: () => void;
+  onExported?: () => void;
   clientId: string;
   token: string;
   totalCount: number;
@@ -43,6 +44,7 @@ export interface StudentExportModalProps {
 export function StudentExportModal({
   open,
   onClose,
+  onExported,
   clientId,
   token,
   totalCount,
@@ -178,6 +180,7 @@ export function StudentExportModal({
         const { filename } = await downloadStudentsCsv(clientId, token, params);
         toast.success(`Downloaded ${filename}`);
       }
+      if (!abortController.signal.aborted) onExported?.();
       onClose();
     } catch (err: any) {
       if (err.name === "AbortError") {
@@ -213,13 +216,13 @@ export function StudentExportModal({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 10 }}
           transition={{ duration: 0.2 }}
-          className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl border border-gray-100"
+          className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl border border-gray-100"
           role="dialog"
           aria-modal="true"
           aria-labelledby="export-dialog-title"
         >
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-gray-100 px-6 py-5">
+          <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-6 py-5">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary-100 text-primary-600">
                 <Download className="h-5 w-5" />
@@ -244,7 +247,7 @@ export function StudentExportModal({
           </div>
 
           {/* Body */}
-          <div className="p-6 space-y-6">
+          <div className="min-h-0 space-y-6 overflow-y-auto overscroll-contain p-6">
             {/* Scope Selection */}
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
@@ -484,7 +487,7 @@ export function StudentExportModal({
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-end gap-2 border-t border-gray-100 px-6 py-4 bg-gray-50/50">
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-gray-100 px-6 py-4 bg-gray-50/50">
             <Button
               type="button"
               variant="outline"
