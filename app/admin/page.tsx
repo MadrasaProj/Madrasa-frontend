@@ -7,7 +7,7 @@ import { useStudentStats, useFeeSummary, useAttendanceSummary, useClients } from
 import { useAuthStore } from "@/store/auth";
 import OperationsDashboard from "./crm/operations";
 import { PortalLinksCard } from "@/components/admin/PortalLinksCard";
-import { AdminStudentTour } from "@/components/admin/tour/AdminStudentTour";
+import { AdminTours } from "@/components/admin/tour/AdminTours";
 import { DashboardAttentionWidgets } from "@/components/admin/DashboardAttentionWidgets";
 import { DashboardPartnerTrends } from "@/components/admin/DashboardPartnerTrends";
 import { useNavigate, useLocation, Navigate } from "react-router-dom";
@@ -216,7 +216,7 @@ function MadrasaAdminDashboard() {
 
   return (
     <>
-      <AdminStudentTour />
+      <AdminTours />
       <OverviewCard stats={statCards} loading={loading} />
       <QuickActionsGrid actions={quickActions} />
       <PortalLinksCard

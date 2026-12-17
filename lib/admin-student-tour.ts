@@ -1,8 +1,8 @@
-import { useAuthStore } from "@/store/auth";
+import { markAdminTourStep } from "@/lib/admin-tour-progress";
 
 type TourCopy = { ml: string; eng: string };
 
-export const adminStudentTour = {
+export const adminStudentTourActions = {
   "students/view-list": {
     score: 1,
     label: { ml: "വിദ്യാർത്ഥികളുടെ പട്ടിക", eng: "View the student list" },
@@ -61,51 +61,9 @@ export const adminStudentTour = {
   },
 } satisfies Record<string, { score: number; label: TourCopy; tourCommand: TourCopy }>;
 
-export type AdminStudentTourStep = keyof typeof adminStudentTour;
-export const adminStudentTourSteps = Object.keys(adminStudentTour) as AdminStudentTourStep[];
-
-const changeEvent = "admin-student-tour:change";
-const memory = new Map<string, string>();
-
-export function useAdminStudentTourScope() {
-  const user = useAuthStore((state) => state.user);
-  const clientId = useAuthStore((state) => state.activeClientId);
-
-  if (!user || !clientId || (user.actorType !== "CLIENT_ADMIN" && user.actorType !== "SUPER_ADMIN")) {
-    return null;
-  }
-
-  return `madrasa:admin-tour:${encodeURIComponent(clientId)}:${encodeURIComponent(user.id)}`;
-}
-
-export function readTourValue(key: string) {
-  try {
-    return memory.get(key) ?? window.localStorage.getItem(key);
-  } catch {
-    return memory.get(key);
-  }
-}
-
-export function writeTourValue(key: string, value: string) {
-  if (readTourValue(key) === value) return;
-  try {
-    window.localStorage.setItem(key, value);
-    memory.delete(key);
-  } catch {
-    memory.set(key, value);
-  }
-  window.dispatchEvent(new Event(changeEvent));
-}
+export type AdminStudentTourStep = keyof typeof adminStudentTourActions;
+export const adminStudentTourSteps = Object.keys(adminStudentTourActions) as AdminStudentTourStep[];
 
 export function markAdminStudentTourStep(scope: string | null, step: AdminStudentTourStep) {
-  if (scope) writeTourValue(`${scope}:${step}`, "1");
-}
-
-export function subscribeToAdminStudentTour(callback: () => void) {
-  window.addEventListener(changeEvent, callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener(changeEvent, callback);
-    window.removeEventListener("storage", callback);
-  };
+  markAdminTourStep(scope, step);
 }

@@ -60,9 +60,9 @@ import {
 import { cn } from "@/lib/utils";
 import { StudentExportModal } from "@/components/admin/StudentExportModal";
 import { AdminStudentTour } from "@/components/admin/tour/AdminStudentTour";
+import { useAdminTourScope } from "@/lib/admin-tour-progress";
 import {
   markAdminStudentTourStep,
-  useAdminStudentTourScope,
   type AdminStudentTourStep,
 } from "@/lib/admin-student-tour";
 
@@ -275,7 +275,7 @@ const STUDENT_IMPORT_COLUMNS: ImportColumnDef[] = [
 export default function AdminStudentsPage() {
   const { lang } = useLanguageStore();
   const { user, accessToken, activeClientId } = useAuthStore();
-  const tourScope = useAdminStudentTourScope();
+  const tourScope = useAdminTourScope();
   const qc = useQueryClient();
 
   const [page, setPage] = useState(1);

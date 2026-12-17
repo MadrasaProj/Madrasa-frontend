@@ -4,15 +4,27 @@ import { Pause, Play, Pointer, X } from "lucide-react";
 import { Replayer } from "@rrweb/replay";
 import { EventType, IncrementalSource, MouseInteractions, ReplayerEvents, type eventWithTime, type mousePosition } from "@rrweb/types";
 import { Button } from "@/components/ui/button";
-import { adminStudentTour, type AdminStudentTourStep } from "@/lib/admin-student-tour";
-import { studentTourSubtitles, type TourSubtitle } from "./studentTourSubtitles";
-import styles from "./StudentTourReplay.module.css";
+import styles from "./DemoPlayer.module.css";
+
+export type TourLanguage = "ml" | "eng";
+export type TourText = Record<TourLanguage, string>;
+
+export type DemoSubtitle = TourText & {
+  /** Milliseconds from the start of the chapter in the original rrweb recording. */
+  atMs: number;
+};
+
+export type DemoSource = {
+  recordingUrl: string;
+  chapterId: string;
+  subtitles: readonly DemoSubtitle[];
+};
 
 type Chapter = { start: number; end: number };
 
 type Recording = {
   viewport: { width: number; height: number };
-  chapters: Record<AdminStudentTourStep, Chapter>;
+  chapters: Record<string, Chapter | undefined>;
   events: eventWithTime[];
 };
 
@@ -20,9 +32,9 @@ const approachAndHoldMs = 850;
 const pressWindowMs = 200;
 const subtitleLeadMs = 1400;
 const finalHoldMs = 1100;
-const subtitleEvent = "student-tour-subtitle";
+const subtitleEvent = "tour-demo-subtitle";
 
-function prepareChapter(recording: Recording, chapter: Chapter, subtitles: readonly TourSubtitle[]) {
+function prepareChapter(recording: Recording, chapter: Chapter, subtitles: readonly DemoSubtitle[]) {
   const origin = recording.events[0].timestamp;
   const chapterStart = origin + chapter.start;
   const chapterEnd = origin + chapter.end;
@@ -84,7 +96,7 @@ function prepareChapter(recording: Recording, chapter: Chapter, subtitles: reado
   }
   pacedEvents.push({
     type: EventType.Custom,
-    data: { tag: "student-tour-end", payload: null },
+    data: { tag: "tour-demo-end", payload: null },
     timestamp: chapterEnd + delay + finalHoldMs,
   });
   return pacedEvents;
@@ -95,11 +107,19 @@ const copy = {
   eng: { play: "Play", pause: "Pause", close: "Close demo", loading: "Loading replay…", error: "The replay couldn’t load.", retry: "Retry" },
 };
 
-export default function StudentTourReplay({ step, lang, onClose }: {
-  step: AdminStudentTourStep;
-  lang: keyof typeof copy;
-  onClose: () => void;
-}) {
+type DemoPlayerProps = {
+  source: DemoSource;
+  title: string;
+  lang: TourLanguage;
+  onClose?: () => void;
+};
+
+export default function DemoPlayer(props: DemoPlayerProps) {
+  const { recordingUrl, chapterId } = props.source;
+  return <DemoPlayback key={JSON.stringify([recordingUrl, chapterId])} {...props} />;
+}
+
+function DemoPlayback({ source: { recordingUrl, chapterId, subtitles }, title, lang, onClose }: DemoPlayerProps) {
   const labels = copy[lang];
   const viewport = useRef<HTMLDivElement>(null);
   const screen = useRef<HTMLDivElement>(null);
@@ -107,11 +127,11 @@ export default function StudentTourReplay({ step, lang, onClose }: {
   const position = useRef(0);
   const startAt = useRef(0);
   const [cursor, setCursor] = useState<HTMLElement | null>(null);
-  const subtitles = studentTourSubtitles[step];
   const [subtitleIndex, setSubtitleIndex] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [playing, setPlaying] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const subtitle = subtitles[subtitleIndex]?.[lang];
 
   useEffect(() => {
     const root = screen.current;
@@ -123,13 +143,13 @@ export default function StudentTourReplay({ step, lang, onClose }: {
     let observer: ResizeObserver | undefined;
 
     async function load() {
-      const filename = step === "students/edit" ? "students-edit.json" : "students.json";
-      const response = await fetch(`${import.meta.env.BASE_URL}tour/admin/${filename}`, { signal: controller.signal });
-      if (!response.ok) throw new Error("Could not load the Students replay");
+      const response = await fetch(recordingUrl, { signal: controller.signal });
+      if (!response.ok) throw new Error("Could not load the recording");
       const recording: Recording = await response.json();
       if (controller.signal.aborted || !root || !container) return;
 
-      const chapter = recording.chapters[step];
+      const chapter = recording.chapters[chapterId];
+      if (!chapter || recording.events.length === 0) throw new Error("The recording chapter is missing");
       const { width, height } = recording.viewport;
       const events = prepareChapter(recording, chapter, subtitles);
 
@@ -180,7 +200,7 @@ export default function StudentTourReplay({ step, lang, onClose }: {
       replayer?.destroy();
       player.current = null;
     };
-  }, [attempt, step, subtitles]);
+  }, [attempt, recordingUrl, chapterId, subtitles]);
 
   useEffect(() => {
     if (status === "ready") viewport.current?.parentElement?.scrollIntoView({ block: "nearest" });
@@ -200,12 +220,14 @@ export default function StudentTourReplay({ step, lang, onClose }: {
   };
 
   return (
-    <section aria-label={adminStudentTour[step].label[lang]}>
+    <section aria-label={title}>
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <h4 className="text-xs font-bold text-gray-800">{adminStudentTour[step].label[lang]}</h4>
-        <Button type="button" size="icon-sm" variant="ghost" aria-label={labels.close} onClick={onClose}>
-          <X aria-hidden="true" />
-        </Button>
+        <h4 className="text-xs font-bold text-gray-800">{title}</h4>
+        {onClose && (
+          <Button type="button" size="icon-sm" variant="ghost" aria-label={labels.close} onClick={onClose}>
+            <X aria-hidden="true" />
+          </Button>
+        )}
       </div>
       <div ref={viewport} hidden={status !== "ready"} className="relative max-h-[50dvh] w-full overflow-hidden rounded-lg border border-gray-200 bg-gray-500">
         <div ref={screen} inert className={`${styles.screen} absolute top-0 origin-top-left [&_iframe]:!max-w-none`} />
@@ -223,14 +245,16 @@ export default function StudentTourReplay({ step, lang, onClose }: {
       )}
       {status === "ready" && (
         <>
-          <p
-            role="status"
-            aria-atomic="true"
-            lang={lang === "ml" ? "ml" : "en"}
-            className="mt-1 flex min-h-14 items-center justify-center rounded-lg bg-gray-900 px-3 py-2 text-center text-sm leading-snug text-white"
-          >
-            {subtitles[subtitleIndex]?.[lang]}
-          </p>
+          {subtitle && (
+            <p
+              role="status"
+              aria-atomic="true"
+              lang={lang === "ml" ? "ml" : "en"}
+              className="mt-1 flex min-h-14 items-center justify-center rounded-lg bg-gray-900 px-3 py-2 text-center text-sm leading-snug text-white"
+            >
+              {subtitle}
+            </p>
+          )}
           <Button type="button" size="sm" variant="outline" onClick={togglePlayback} className="mt-2 gap-2">
             {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
             {playing ? labels.pause : labels.play}

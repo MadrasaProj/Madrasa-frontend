@@ -16,7 +16,8 @@ import { PageSkeleton } from "@/components/ui/Skeleton";
 import { AdminStudentProfileContent } from "@/components/admin/AdminStudentProfileContent";
 import StudentEditDrawer from "@/components/admin/StudentEditDrawer";
 import { toast } from "sonner";
-import { markAdminStudentTourStep, useAdminStudentTourScope } from "@/lib/admin-student-tour";
+import { markAdminStudentTourStep } from "@/lib/admin-student-tour";
+import { useAdminTourScope } from "@/lib/admin-tour-progress";
 
 export default function StudentDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -25,7 +26,7 @@ export default function StudentDetailPage() {
   const slugMatch = pathname.match(/^\/m\/([^/]+)\//);
   const slugPrefix = slugMatch ? `/m/${slugMatch[1]}` : "";
   const { user, accessToken, activeClientId } = useAuthStore();
-  const tourScope = useAdminStudentTourScope();
+  const tourScope = useAdminTourScope();
   const canWrite = user?.actorType !== "TEAM_LEADER";
 
   const [showEdit, setShowEdit] = useState(false);

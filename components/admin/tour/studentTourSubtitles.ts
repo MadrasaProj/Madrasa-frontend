@@ -1,13 +1,7 @@
 import type { AdminStudentTourStep } from "@/lib/admin-student-tour";
+import type { DemoSubtitle } from "@/components/tour/DemoPlayer";
 
-export type TourSubtitle = {
-  /** Milliseconds from the start of the chapter in the original rrweb recording. */
-  atMs: number;
-  ml: string;
-  eng: string;
-};
-
-export const studentTourSubtitles: Record<AdminStudentTourStep, readonly TourSubtitle[]> = {
+export const studentTourSubtitles: Record<AdminStudentTourStep, readonly DemoSubtitle[]> = {
   "students/view-list": [
     { atMs: 0, ml: "ഡാഷ്ബോർഡിൽ നിന്ന് വിദ്യാർത്ഥികൾ തുറക്കൂ.", eng: "Open Students from the dashboard." },
     { atMs: 830, ml: "വിദ്യാർത്ഥികളുടെ പേരും ക്ലാസും അഡ്മിഷൻ നമ്പറും ഇവിടെ കാണാം.", eng: "Review the names, classes, and admission numbers." },
