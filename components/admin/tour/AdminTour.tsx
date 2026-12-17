@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { useLocation } from "react-router-dom";
-import { TourComponent, type TourAction, type TourIcon, type TourStep } from "@/components/tour/TourComponent";
+import { TourComponent, type TourAction, type TourStep } from "@/components/tour/TourComponent";
 import type { TourLanguage, TourText } from "@/components/tour/DemoPlayer";
 import { readTourValue, subscribeToAdminTour, useAdminTourScope, writeTourValue } from "@/lib/admin-tour-progress";
 import { getTenantSlugFromPath, withTenantPrefix } from "@/lib/tenant-routing";
@@ -8,7 +8,7 @@ import { getTenantSlugFromPath, withTenantPrefix } from "@/lib/tenant-routing";
 export type AdminTourDefinition<StepId extends string> = {
   id: string;
   title: TourText;
-  icon?: TourIcon;
+  stepsLabel?: TourText;
   headline: TourText;
   modulePath: string;
   moduleAction: TourText;
@@ -47,7 +47,7 @@ function ScopedAdminTour<StepId extends string>({
   return (
     <TourComponent
       title={tour.title}
-      icon={tour.icon}
+      stepsLabel={tour.stepsLabel}
       headline={tour.headline}
       coverImage={tour.coverImage}
       completionMessage={tour.completionMessage}

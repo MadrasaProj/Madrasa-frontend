@@ -6,7 +6,7 @@ const assetBase = import.meta.env.BASE_URL;
 export const adminStudentTour: AdminTourDefinition<AdminStudentTourStep> = {
   id: "students",
   title: { ml: "വിദ്യാർത്ഥി ഗൈഡ്", eng: "Students guide" },
-  icon: `${assetBase}imgs/tours/admin/students/student-icon.png`,
+  stepsLabel: { ml: "വിദ്യാർത്ഥി രേഖകൾ", eng: "Student records" },
   headline: {
     ml: "വിദ്യാർത്ഥികളുടെ വിവരങ്ങൾ കൈകാര്യം ചെയ്യാൻ തയ്യാറാണോ?",
     eng: "Ready to manage your student records?",

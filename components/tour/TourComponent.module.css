@@ -1,0 +1,17 @@
+@media (prefers-reduced-motion: no-preference) {
+  .ribbonTrack {
+    animation: ribbon-scroll-left 64s linear infinite;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ribbonTrack:hover {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes ribbon-scroll-left {
+  to {
+    transform: translateX(-50%);
+  }
+}

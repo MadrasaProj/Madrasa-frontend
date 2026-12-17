@@ -27,6 +27,24 @@
   filter: drop-shadow(0 1px 2px rgb(15 23 42 / 25%));
 }
 
+.hotspot {
+  position: absolute;
+  z-index: 10;
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--color-primary-700);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-primary-200) 35%, transparent);
+  box-shadow: 0 0 0 3px white, 0 2px 12px #16251966;
+  cursor: pointer;
+  transform: translate(-50%, -50%) scale(var(--demo-inverse-scale, 1));
+}
+
+.hotspot:focus-visible {
+  outline: 2px solid #172c15;
+  outline-offset: 5px;
+}
+
 .screen :global(.replayer-mouse.active)::before,
 .screen :global(.replayer-mouse.active)::after {
   position: absolute;
