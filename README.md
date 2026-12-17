@@ -35,3 +35,7 @@ Vite embeds `VITE_*` values in browser assets. Never put secrets or private cred
 ## Backend integration
 
 Frontend API modules live in `lib/`; authenticated session and tenant state live in `store/`. API origin and base path must match backend CORS configuration and deployment routing. The backend repository contains API and database setup instructions.
+
+## Credits
+
+Navigation uses Solar icons by 480 Design. [Third-party notices](public/third-party-notices.txt)

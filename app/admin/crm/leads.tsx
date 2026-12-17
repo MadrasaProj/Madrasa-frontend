@@ -1806,6 +1806,7 @@ export default function LeadsCrmPage() {
           onClose={() => setShowRangeBulkModal(false)}
           token={accessToken}
           assigneeOptions={assigneeOptions}
+          districts={districts}
           effectiveUserId={effectiveUserId}
           canDelete={canDelete}
           onSuccess={(message) => {
@@ -1820,6 +1821,8 @@ export default function LeadsCrmPage() {
           isOpen={showRangeWaModal}
           onClose={() => setShowRangeWaModal(false)}
           token={accessToken}
+          assigneeOptions={assigneeOptions}
+          districts={districts}
           onSuccess={(message) => {
             toast(message);
             void loadData(true);

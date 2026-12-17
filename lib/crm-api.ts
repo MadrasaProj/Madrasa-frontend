@@ -279,9 +279,27 @@ export function bulkImportLeads(
   }>("POST", "/crm/leads/bulk-import", { leads }, token);
 }
 
+export interface UniqueIdRangeFilterPayload {
+  from: string;
+  to: string;
+  prefix?: string;
+  statuses?: string[];
+  interestLevels?: string[];
+  assignedUserId?: string;
+  district?: string;
+  repliedState?: "all" | "replied" | "not_replied";
+  neverContacted?: boolean;
+  lastContactedFrom?: string;
+  lastContactedTo?: string;
+  followUpFrom?: string;
+  followUpTo?: string;
+  createdFrom?: string;
+  createdTo?: string;
+}
+
 export interface BulkLeadActionPayload {
   leadIds?: string[];
-  uniqueIdRange?: { from: string; to: string; prefix?: string };
+  uniqueIdRange?: UniqueIdRangeFilterPayload;
   action: "ASSIGN" | "STATUS" | "FOLLOW_UP" | "DELETE";
   contributors?: Array<{ userId: string; percentage?: number; role?: string; notes?: string }>;
   status?: string;
@@ -290,12 +308,10 @@ export interface BulkLeadActionPayload {
 }
 
 export function getUniqueIdRangeCount(
-  params: { from: string; to: string; prefix?: string },
+  params: UniqueIdRangeFilterPayload,
   token: string,
 ) {
-  const qs = new URLSearchParams({ from: params.from, to: params.to });
-  if (params.prefix?.trim()) qs.set("prefix", params.prefix.trim());
-  return getJson<{ count: number }>(`/crm/leads/unique-id-range-count?${qs.toString()}`, token);
+  return mutateJson<{ count: number }>("POST", "/crm/leads/unique-id-range-count", params, token);
 }
 
 export function bulkLeadAction(payload: BulkLeadActionPayload, token: string) {

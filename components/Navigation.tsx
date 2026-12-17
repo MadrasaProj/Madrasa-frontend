@@ -1,53 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import {
-  LayoutDashboard,
-  Users,
-  User,
-  ClipboardList,
-  BookOpen,
-  FileText,
-  CreditCard,
-  BarChart3,
-  Bell,
-  Settings,
-  Star,
-  UserCircle,
-  Home,
-  GraduationCap,
-  Moon,
-  IndianRupee,
-  BadgeCheck,
-  FileBarChart2,
-  Megaphone,
-  UserCog,
-  Activity,
-  LogOut,
-  Building2,
-  ShieldCheck,
-  UserCircle2,
-  School,
-  Clock,
-  ChevronDown,
-  FilePen,
-  ClipboardCheck,
-  Image,
-  Trophy,
-  Menu,
-  X,
-  Languages,
-  MapPin,
-  Receipt,
-  Download,
-  Shapes,
-  Briefcase,
-  Target,
-  LifeBuoy,
-  RefreshCw,
-  CalendarDays,
-  CalendarRange,
-  Sparkles,
-} from "lucide-react";
+import { NavigationIcon, type NavigationIconName } from "./NavigationIcon";
 import { ResponsivePopover } from "@/components/ui/responsivePopover";
 import OnboardingDrawer from "@/components/twa/OnboardingDrawer";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -133,258 +86,265 @@ type NavKey =
   | "ibadahConfig"
   | "academicYears";
 
-const adminLinks = [
-  { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
-  { href: "/admin/students", icon: Users, key: "students" as NavKey },
+interface NavLink {
+  href: string;
+  icon: NavigationIconName;
+  key: NavKey;
+  isExternal?: boolean;
+  exact?: boolean;
+}
+
+interface NavCategory {
+  id: string;
+  titleKey: NavKey;
+  icon: NavigationIconName;
+  links: NavLink[];
+}
+
+const adminLinks: NavLink[] = [
+  { href: "/admin", icon: "widget", key: "dashboard" as NavKey },
+  { href: "/admin/students", icon: "users-group-rounded", key: "students" as NavKey },
   
-  { href: "/admin/classes", icon: School, key: "classes" as NavKey },
-  { href: "/admin/subjects", icon: BookOpen, key: "subjects" as NavKey },
-  { href: "/admin/teachers", icon: UserCog, key: "teachers" as NavKey },
+  { href: "/admin/classes", icon: "buildings-2", key: "classes" as NavKey },
+  { href: "/admin/subjects", icon: "book-2", key: "subjects" as NavKey },
+  { href: "/admin/teachers", icon: "user-speak-rounded", key: "teachers" as NavKey },
   {
     href: "/admin/teacher-attendance",
-    icon: ClipboardCheck,
+    icon: "clipboard-check",
     key: "teacherCheckin" as NavKey,
   },
   {
     href: "/admin/attendance",
-    icon: ClipboardList,
+    icon: "clipboard-list",
     key: "attendance" as NavKey,
   },
   {
     href: "/admin/leave-requests",
-    icon: FilePen,
+    icon: "pen-new-round",
     key: "leaveRequests" as NavKey,
   },
-  { href: "/admin/ibadah", icon: Moon, key: "ibadah" as NavKey },
-  { href: "/admin/fees", icon: CreditCard, key: "fees" as NavKey, exact: true },
-  { href: "/admin/fees/types", icon: CreditCard, key: "feeTypes" as NavKey },
-  { href: "/admin/id-cards", icon: BadgeCheck, key: "idCards" as NavKey },
-  { href: "/admin/social-frames", icon: Image, key: "socialFrames" as NavKey },
-  { href: "/admin/posters", icon: FileText, key: "posters" as NavKey },
+  { href: "/admin/ibadah", icon: "moon", key: "ibadah" as NavKey },
+  { href: "/admin/fees", icon: "card", key: "fees" as NavKey, exact: true },
+  { href: "/admin/fees/types", icon: "card", key: "feeTypes" as NavKey },
+  { href: "/admin/id-cards", icon: "verified-check", key: "idCards" as NavKey },
+  { href: "/admin/social-frames", icon: "gallery-round", key: "socialFrames" as NavKey },
+  { href: "/admin/posters", icon: "document-text", key: "posters" as NavKey },
   {
     href: "/admin/exams",
-    icon: GraduationCap,
+    icon: "square-academic-cap",
     key: "exams" as NavKey,
     exact: true,
   },
   {
     href: "/admin/exams/class-test",
-    icon: GraduationCap,
+    icon: "square-academic-cap",
     key: "classTests" as NavKey,
   },
-  { href: "/admin/reports", icon: BarChart3, key: "reports" as NavKey },
-  { href: "/admin/logs", icon: Activity, key: "logs" as NavKey },
-  { href: "/admin/notifications", icon: Bell, key: "notifications" as NavKey },
-  { href: "/admin/holidays", icon: CalendarDays, key: "holidays" as NavKey },
-  { href: "/admin/config", icon: Settings, key: "config" as NavKey },
+  { href: "/admin/reports", icon: "pie-chart-2", key: "reports" as NavKey },
+  { href: "/admin/logs", icon: "pulse", key: "logs" as NavKey },
+  { href: "/admin/notifications", icon: "bell", key: "notifications" as NavKey },
+  { href: "/admin/holidays", icon: "calendar-mark", key: "holidays" as NavKey },
+  { href: "/admin/config", icon: "settings", key: "config" as NavKey },
   {
     href: "/admin/best-performance",
-    icon: Trophy,
+    icon: "cup-star",
     key: "bestPerformance" as NavKey,
   },
   {
     href: "/admin/academic-year",
-    icon: CalendarRange,
+    icon: "calendar-range",
     key: "academicYears" as NavKey,
   },
-  { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
+  { href: "/admin/profile", icon: "user-circle", key: "profile" as NavKey },
 ];
 
-const teacherLinks = [
-  { href: "/teacher", icon: Home, key: "home" as NavKey },
-  { href: "/teacher/checkin", icon: Clock, key: "checkin" as NavKey },
+const teacherLinks: NavLink[] = [
+  { href: "/teacher", icon: "home-2", key: "home" as NavKey },
+  { href: "/teacher/checkin", icon: "clock-circle", key: "checkin" as NavKey },
   {
     href: "/teacher/attendance",
-    icon: ClipboardList,
+    icon: "clipboard-list",
     key: "attendance" as NavKey,
   },
   {
     href: "/teacher/leave-requests",
-    icon: FilePen,
+    icon: "pen-new-round",
     key: "leaveRequests" as NavKey,
   },
-  { href: "/teacher/homework", icon: BookOpen, key: "homework" as NavKey },
-  { href: "/teacher/diary", icon: FileText, key: "diary" as NavKey },
-  { href: "/teacher/ibadah", icon: Moon, key: "ibadah" as NavKey },
-  { href: "/teacher/fees", icon: CreditCard, key: "fees" as NavKey },
+  { href: "/teacher/homework", icon: "book-2", key: "homework" as NavKey },
+  { href: "/teacher/diary", icon: "document-text", key: "diary" as NavKey },
+  { href: "/teacher/ibadah", icon: "moon", key: "ibadah" as NavKey },
+  { href: "/teacher/fees", icon: "card", key: "fees" as NavKey },
   {
     href: "/teacher/exams",
-    icon: GraduationCap,
+    icon: "square-academic-cap",
     key: "exams" as NavKey,
     exact: true,
   },
   {
     href: "/teacher/exams/class-test",
-    icon: GraduationCap,
+    icon: "square-academic-cap",
     key: "classTests" as NavKey,
   },
-  { href: "/teacher/performance", icon: Star, key: "performance" as NavKey },
+  { href: "/teacher/performance", icon: "star", key: "performance" as NavKey },
   {
     href: "/teacher/reports/individual",
-    icon: FileText,
+    icon: "document-text",
     key: "reports" as NavKey,
   },
   {
     href: "/teacher/best-performance",
-    icon: Trophy,
+    icon: "cup-star",
     key: "bestPerformance" as NavKey,
   },
   {
     href: "/teacher/notifications",
-    icon: Bell,
+    icon: "bell",
     key: "notifications" as NavKey,
   },
-  { href: "/teacher/profile", icon: UserCircle2, key: "profile" as NavKey },
+  { href: "/teacher/profile", icon: "user-circle", key: "profile" as NavKey },
 ];
 
-const parentLinks = [
-  { href: "/parent", icon: Home, key: "home" as NavKey },
-  { href: "/parent/students", icon: User, key: "students" as NavKey },
+const parentLinks: NavLink[] = [
+  { href: "/parent", icon: "home-2", key: "home" as NavKey },
+  { href: "/parent/students", icon: "user-rounded", key: "students" as NavKey },
   {
     href: "/parent/attendance",
-    icon: ClipboardList,
+    icon: "clipboard-list",
     key: "attendance" as NavKey,
   },
-  { href: "/parent/ibadah", icon: Moon, key: "ibadah" as NavKey },
+  { href: "/parent/ibadah", icon: "moon", key: "ibadah" as NavKey },
   {
     href: "/parent/leave-requests",
-    icon: FilePen,
+    icon: "pen-new-round",
     key: "leaveRequests" as NavKey,
   },
-  { href: "/parent/homework", icon: BookOpen, key: "homework" as NavKey },
-  { href: "/parent/diary", icon: FileText, key: "diary" as NavKey },
-  { href: "/parent/fees", icon: CreditCard, key: "fees" as NavKey },
-  { href: "/parent/id-cards", icon: BadgeCheck, key: "idCards" as NavKey },
-  { href: "/parent/social-frames", icon: Image, key: "socialFrames" as NavKey },
-  { href: "/parent/results", icon: GraduationCap, key: "results" as NavKey },
+  { href: "/parent/homework", icon: "book-2", key: "homework" as NavKey },
+  { href: "/parent/diary", icon: "document-text", key: "diary" as NavKey },
+  { href: "/parent/fees", icon: "card", key: "fees" as NavKey },
+  { href: "/parent/id-cards", icon: "verified-check", key: "idCards" as NavKey },
+  { href: "/parent/social-frames", icon: "gallery-round", key: "socialFrames" as NavKey },
+  { href: "/parent/results", icon: "square-academic-cap", key: "results" as NavKey },
   {
     href: "/parent/best-performance",
-    icon: Trophy,
+    icon: "cup-star",
     key: "bestPerformance" as NavKey,
   },
-  { href: "/parent/notifications", icon: Bell, key: "notifications" as NavKey },
-  { href: "/parent/profile", icon: UserCircle2, key: "profile" as NavKey },
+  { href: "/parent/notifications", icon: "bell", key: "notifications" as NavKey },
+  { href: "/parent/profile", icon: "user-circle", key: "profile" as NavKey },
 ];
 
-const committeeLinks = [
-  { href: "/committee", icon: BarChart3, key: "overview" as NavKey },
-  { href: "/committee/finance", icon: IndianRupee, key: "finance" as NavKey },
-  { href: "/committee/students", icon: Users, key: "students" as NavKey },
+const committeeLinks: NavLink[] = [
+  { href: "/committee", icon: "pie-chart-2", key: "overview" as NavKey },
+  { href: "/committee/finance", icon: "coins", key: "finance" as NavKey },
+  { href: "/committee/students", icon: "users-group-rounded", key: "students" as NavKey },
   {
     href: "/committee/attendance",
-    icon: ClipboardList,
+    icon: "clipboard-list",
     key: "attendance" as NavKey,
   },
   {
     href: "/committee/teacher-attendance",
-    icon: ClipboardCheck,
+    icon: "clipboard-check",
     key: "teacherCheckin" as NavKey,
   },
-  { href: "/committee/reports", icon: FileBarChart2, key: "reports" as NavKey },
+  { href: "/committee/reports", icon: "file-chart", key: "reports" as NavKey },
   {
     href: "/committee/announcements",
-    icon: Megaphone,
+    icon: "megaphone",
     key: "announcements" as NavKey,
   },
   {
     href: "/committee/best-performance",
-    icon: Trophy,
+    icon: "cup-star",
     key: "bestPerformance" as NavKey,
   },
-  { href: "/committee/profile", icon: UserCircle2, key: "profile" as NavKey },
+  { href: "/committee/profile", icon: "user-circle", key: "profile" as NavKey },
 ];
 
 const superAdminLinks: NavLink[] = [
-  { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey, exact: true },
-  { href: "/admin/madrasas", icon: Building2, key: "madrasas" as NavKey },
-  { href: "/admin/usage-health", icon: Activity, key: "usageHealth" as NavKey },
+  { href: "/admin", icon: "widget", key: "dashboard" as NavKey, exact: true },
+  { href: "/admin/madrasas", icon: "buildings", key: "madrasas" as NavKey },
+  { href: "/admin/usage-health", icon: "pulse", key: "usageHealth" as NavKey },
   {
     href: "/admin/super-users",
-    icon: ShieldCheck,
+    icon: "shield-check",
     key: "superUsers" as NavKey,
   },
   {
     href: "/admin/global-class-subjects",
-    icon: BookOpen,
+    icon: "book-2",
     key: "globalClassSubjects" as NavKey,
   },
   {
     href: "/admin/platform-reports",
-    icon: BarChart3,
+    icon: "pie-chart-2",
     key: "platformReports" as NavKey,
   },
-  { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
-  { href: "/admin/crm/operations", icon: Briefcase, key: "crmOperations" as NavKey },
-  { href: "/admin/crm/leads", icon: Target, key: "leads" as NavKey },
-  { href: "/admin/crm/support", icon: LifeBuoy, key: "support" as NavKey },
-  { href: "/admin/crm/commissions", icon: IndianRupee, key: "commissions" as NavKey },
-  { href: "/admin/crm/renewals", icon: RefreshCw, key: "renewals" as NavKey },
-  { href: "/admin/crm/districts", icon: MapPin, key: "districts" as NavKey },
-  { href: "/admin/crm/expenses", icon: Receipt, key: "expenses" as NavKey },
-  { href: "/admin/social-frames", icon: Image, key: "socialFrames" as NavKey },
-  { href: "/admin/posters", icon: FileText, key: "posters" as NavKey },
-  { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
+  { href: "/admin/crm-ai/leads", icon: "stars-minimalistic", key: "crmAiBeta" as NavKey },
+  { href: "/admin/crm/operations", icon: "case-round-minimalistic", key: "crmOperations" as NavKey },
+  { href: "/admin/crm/leads", icon: "target", key: "leads" as NavKey },
+  { href: "/admin/crm/support", icon: "help", key: "support" as NavKey },
+  { href: "/admin/crm/commissions", icon: "coins", key: "commissions" as NavKey },
+  { href: "/admin/crm/renewals", icon: "refresh-circle", key: "renewals" as NavKey },
+  { href: "/admin/crm/districts", icon: "map-point", key: "districts" as NavKey },
+  { href: "/admin/crm/expenses", icon: "bill-list", key: "expenses" as NavKey },
+  { href: "/admin/social-frames", icon: "gallery-round", key: "socialFrames" as NavKey },
+  { href: "/admin/posters", icon: "document-text", key: "posters" as NavKey },
+  { href: "/admin/profile", icon: "user-circle", key: "profile" as NavKey },
 ];
 
-const getSuperAdminCategories = (role: string, actorType?: string) => {
+const getSuperAdminCategories = (role: string, actorType?: string): NavCategory[] => {
   const artsfestLink = getArtsfestLink(role, actorType);
   return [
     {
       id: "coreManagement",
       titleKey: "coreManagement" as NavKey,
-      icon: LayoutDashboard,
+      icon: "widget",
       links: [
-        { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey, exact: true },
-        { href: "/admin/madrasas", icon: Building2, key: "madrasas" as NavKey },
-        { href: "/admin/usage-health", icon: Activity, key: "usageHealth" as NavKey },
-        { href: "/admin/super-users", icon: ShieldCheck, key: "superUsers" as NavKey },
-        { href: "/admin/global-class-subjects", icon: BookOpen, key: "globalClassSubjects" as NavKey },
-        { href: "/admin/platform-reports", icon: BarChart3, key: "platformReports" as NavKey },
+        { href: "/admin", icon: "widget", key: "dashboard" as NavKey, exact: true },
+        { href: "/admin/madrasas", icon: "buildings", key: "madrasas" as NavKey },
+        { href: "/admin/usage-health", icon: "pulse", key: "usageHealth" as NavKey },
+        { href: "/admin/super-users", icon: "shield-check", key: "superUsers" as NavKey },
+        { href: "/admin/global-class-subjects", icon: "book-2", key: "globalClassSubjects" as NavKey },
+        { href: "/admin/platform-reports", icon: "pie-chart-2", key: "platformReports" as NavKey },
       ],
     },
     {
       id: "crmSales",
       titleKey: "crmSales" as NavKey,
-      icon: Target,
+      icon: "target",
       links: [
-        { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
-        { href: "/admin/crm/operations", icon: Briefcase, key: "crmOperations" as NavKey },
-        { href: "/admin/crm/leads", icon: Target, key: "leads" as NavKey },
-        { href: "/admin/crm/support", icon: LifeBuoy, key: "support" as NavKey },
-        { href: "/admin/crm/commissions", icon: IndianRupee, key: "commissions" as NavKey },
-        { href: "/admin/crm/renewals", icon: RefreshCw, key: "renewals" as NavKey },
-        { href: "/admin/crm/districts", icon: MapPin, key: "districts" as NavKey },
-        { href: "/admin/crm/expenses", icon: Receipt, key: "expenses" as NavKey },
+        { href: "/admin/crm-ai/leads", icon: "stars-minimalistic", key: "crmAiBeta" as NavKey },
+        { href: "/admin/crm/operations", icon: "case-round-minimalistic", key: "crmOperations" as NavKey },
+        { href: "/admin/crm/leads", icon: "target", key: "leads" as NavKey },
+        { href: "/admin/crm/support", icon: "help", key: "support" as NavKey },
+        { href: "/admin/crm/commissions", icon: "coins", key: "commissions" as NavKey },
+        { href: "/admin/crm/renewals", icon: "refresh-circle", key: "renewals" as NavKey },
+        { href: "/admin/crm/districts", icon: "map-point", key: "districts" as NavKey },
+        { href: "/admin/crm/expenses", icon: "bill-list", key: "expenses" as NavKey },
       ],
     },
     {
       id: "contentMedia",
       titleKey: "contentMedia" as NavKey,
-      icon: Image,
+      icon: "gallery-round",
       links: [
-        { href: "/admin/social-frames", icon: Image, key: "socialFrames" as NavKey },
-        { href: "/admin/posters", icon: FileText, key: "posters" as NavKey },
+        { href: "/admin/social-frames", icon: "gallery-round", key: "socialFrames" as NavKey },
+        { href: "/admin/posters", icon: "document-text", key: "posters" as NavKey },
         artsfestLink,
       ],
     },
     {
       id: "settings",
       titleKey: "settings" as NavKey,
-      icon: Settings,
+      icon: "settings",
       links: [
-        { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
+        { href: "/admin/profile", icon: "user-circle", key: "profile" as NavKey },
       ],
     },
   ];
 };
-
-interface NavLink {
-  href: string;
-  icon: any;
-  key: NavKey;
-  isExternal?: boolean;
-  exact?: boolean;
-}
 
 const getArtsfestLink = (role: string, actorType?: string): NavLink => {
   const isAdmin = role === "admin" || actorType === "SUPER_ADMIN";
@@ -403,7 +363,7 @@ const getArtsfestLink = (role: string, actorType?: string): NavLink => {
 
   return {
     href,
-    icon: Trophy,
+    icon: "cup-star",
     key: "artsfest",
     isExternal: true,
   };
@@ -426,13 +386,13 @@ function insertArtsfestLink(
   return [...links, artsfestLink];
 }
 
-const getAdminCategories = (role: string, actorType?: string) => {
+const getAdminCategories = (role: string, actorType?: string): NavCategory[] => {
   const links = insertArtsfestLink(adminLinks, role, actorType);
   return [
     {
       id: "overview",
       titleKey: "overview" as NavKey,
-      icon: LayoutDashboard,
+      icon: "widget",
       links: links.filter((l) =>
         ["dashboard", "reports", "logs", "notifications"].includes(l.key),
       ),
@@ -440,7 +400,7 @@ const getAdminCategories = (role: string, actorType?: string) => {
     {
       id: "academics",
       titleKey: "academics" as NavKey,
-      icon: GraduationCap,
+      icon: "square-academic-cap",
       links: links.filter((l) =>
         [
           "students",
@@ -455,7 +415,7 @@ const getAdminCategories = (role: string, actorType?: string) => {
     {
       id: "operations",
       titleKey: "operations" as NavKey,
-      icon: ClipboardList,
+      icon: "clipboard-list",
       links: links.filter((l) =>
         [
           "attendance",
@@ -469,7 +429,7 @@ const getAdminCategories = (role: string, actorType?: string) => {
     {
       id: "finance",
       titleKey: "financeExtras" as NavKey,
-      icon: CreditCard,
+      icon: "card",
       links: links.filter((l) =>
         [
           "fees",
@@ -484,7 +444,7 @@ const getAdminCategories = (role: string, actorType?: string) => {
     {
       id: "settings",
       titleKey: "settings" as NavKey,
-      icon: Settings,
+      icon: "settings",
       links: links.filter((l) => ["config", "profile","holidays","academicYears"].includes(l.key)),
     },
   ];
@@ -499,38 +459,38 @@ function getLinksByRole(
   if (!hasActiveClient) {
     if (actorType === "SALES_EXECUTIVE") {
       return [
-        { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
-        { href: "/admin/crm/leads", icon: Building2, key: "leads" as NavKey },
-        { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
+        { href: "/admin", icon: "widget", key: "dashboard" as NavKey },
+        { href: "/admin/crm/leads", icon: "buildings", key: "leads" as NavKey },
+        { href: "/admin/crm-ai/leads", icon: "stars-minimalistic", key: "crmAiBeta" as NavKey },
         {
           href: "/admin/crm/commissions",
-          icon: CreditCard,
+          icon: "card",
           key: "commissions" as NavKey,
         },
-        { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
+        { href: "/admin/profile", icon: "user-circle", key: "profile" as NavKey },
       ];
     }
     if (actorType === "SALES_MANAGER") {
       return [
-        { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
-        { href: "/admin/crm/leads", icon: Building2, key: "leads" as NavKey },
-        { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
+        { href: "/admin", icon: "widget", key: "dashboard" as NavKey },
+        { href: "/admin/crm/leads", icon: "buildings", key: "leads" as NavKey },
+        { href: "/admin/crm-ai/leads", icon: "stars-minimalistic", key: "crmAiBeta" as NavKey },
         {
           href: "/admin/crm/commissions",
-          icon: CreditCard,
+          icon: "card",
           key: "commissions" as NavKey,
         },
         {
           href: "/admin/crm/districts",
-          icon: MapPin,
+          icon: "map-point",
           key: "districts" as NavKey,
         },
         {
           href: "/admin/crm/expenses",
-          icon: Receipt,
+          icon: "bill-list",
           key: "expenses" as NavKey,
         },
-        { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
+        { href: "/admin/profile", icon: "user-circle", key: "profile" as NavKey },
       ];
     }
     if (
@@ -538,65 +498,65 @@ function getLinksByRole(
       actorType === "TECHNICAL_MANAGER"
     ) {
       return [
-        { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
+        { href: "/admin", icon: "widget", key: "dashboard" as NavKey },
         {
           href: "/admin/crm/expenses",
-          icon: Receipt,
+          icon: "bill-list",
           key: "expenses" as NavKey,
         },
-        { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
+        { href: "/admin/profile", icon: "user-circle", key: "profile" as NavKey },
       ];
     }
     if (actorType === "SUPPORT_EXECUTIVE") {
       return [
-        { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
+        { href: "/admin", icon: "widget", key: "dashboard" as NavKey },
         {
           href: "/admin/crm/support",
-          icon: ShieldCheck,
+          icon: "shield-check",
           key: "support" as NavKey,
         },
-        { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
+        { href: "/admin/profile", icon: "user-circle", key: "profile" as NavKey },
       ];
     }
     if (actorType === "IMPLEMENTATION_SPECIALIST") {
       return [
-        { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
-        { href: "/admin/crm/leads", icon: Building2, key: "leads" as NavKey },
-        { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
+        { href: "/admin", icon: "widget", key: "dashboard" as NavKey },
+        { href: "/admin/crm/leads", icon: "buildings", key: "leads" as NavKey },
+        { href: "/admin/profile", icon: "user-circle", key: "profile" as NavKey },
       ];
     }
     if (actorType === "CUSTOMER_SUCCESS_MANAGER") {
       return [
-        { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
-        { href: "/admin/crm/leads", icon: Building2, key: "leads" as NavKey },
-        { href: "/admin/crm-ai/leads", icon: Sparkles, key: "crmAiBeta" as NavKey },
+        { href: "/admin", icon: "widget", key: "dashboard" as NavKey },
+        { href: "/admin/crm/leads", icon: "buildings", key: "leads" as NavKey },
+        { href: "/admin/crm-ai/leads", icon: "stars-minimalistic", key: "crmAiBeta" as NavKey },
         {
           href: "/admin/crm/support",
-          icon: ShieldCheck,
+          icon: "shield-check",
           key: "support" as NavKey,
         },
         {
           href: "/admin/crm/renewals",
-          icon: ClipboardList,
+          icon: "clipboard-list",
           key: "renewals" as NavKey,
         },
-        { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
+        { href: "/admin/profile", icon: "user-circle", key: "profile" as NavKey },
       ];
     }
     if (actorType === "FINANCE_EXECUTIVE") {
       return [
-        { href: "/admin", icon: LayoutDashboard, key: "dashboard" as NavKey },
+        { href: "/admin", icon: "widget", key: "dashboard" as NavKey },
         {
           href: "/admin/crm/renewals",
-          icon: ClipboardList,
+          icon: "clipboard-list",
           key: "renewals" as NavKey,
         },
         {
           href: "/admin/crm/commissions",
-          icon: CreditCard,
+          icon: "card",
           key: "commissions" as NavKey,
         },
-        { href: "/admin/profile", icon: UserCircle2, key: "profile" as NavKey },
+        { href: "/admin/profile", icon: "user-circle", key: "profile" as NavKey },
       ];
     }
   }
@@ -744,7 +704,6 @@ export function Sidebar({
   };
 
   const renderLink = (l: NavLink) => {
-    const Icon = l.icon;
     const isCheckin = l.key === "checkin";
     const fullHref = l.isExternal
       ? l.href
@@ -768,7 +727,7 @@ export function Sidebar({
               />
             }
           >
-            <Icon />
+            <NavigationIcon name={l.icon} />
             <span className="leading-tight">{t("nav", l.key, lang)}</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
@@ -791,7 +750,7 @@ export function Sidebar({
             active && "data-active:bg-linear-160 data-active:from-secondary data-active:to-transparent data-active:text-primary-700",
           )}
         >
-          <Icon />
+          <NavigationIcon name={l.icon} active={active} />
           <span className="leading-[14px]">{t("nav", l.key, lang)}</span>
           {isCheckin && !active && (
             <span className="ml-auto size-2 rounded-full bg-primary-500 animate-pulse" />
@@ -835,7 +794,7 @@ export function Sidebar({
               className="shrink-0 text-gray-500 lg:hidden"
               aria-label="Close menu"
             >
-              <X className="w-5 h-5" />
+              <NavigationIcon name="close-circle" className="w-5 h-5" />
             </Button>
           )}
           </div>
@@ -901,7 +860,10 @@ export function Sidebar({
                         className="h-7 w-full cursor-pointer justify-between px-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 hover:bg-gray-100 hover:text-gray-800"
                       >
                         <span>{t("nav", cat.titleKey, lang)}</span>
-                        <ChevronDown className="ml-auto h-3.5 w-3.5 transition-transform group-data-open/collapsible:rotate-180" />
+                        <NavigationIcon
+                          name="alt-arrow-down"
+                          className="ml-auto h-3.5 w-3.5 transition-transform group-data-open/collapsible:rotate-180"
+                        />
                       </SidebarGroupLabel>
                       <CollapsibleContent className="w-full overflow-hidden data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0">
                         <SidebarGroupContent>
@@ -943,7 +905,7 @@ export function Sidebar({
               size={"lg"}
               className=" w-full rounded-full"
             >
-              <LogOut className="w-5 h-5" />
+              <NavigationIcon name="logout-2" className="w-5 h-5" />
               {t("common", "signOut", lang)}
             </Button>
           </div>
@@ -984,11 +946,11 @@ export function Sidebar({
         </div>
         <div className="space-y-1 py-2">
           <Link to={profileHref} onClick={() => setProfileMenuOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100">
-            <Settings className="h-4 w-4" />{lang === "ml" ? "പ്രൊഫൈൽ ക്രമീകരണങ്ങൾ" : "Profile settings"}
+            <NavigationIcon name="settings" className="h-4 w-4" />{lang === "ml" ? "പ്രൊഫൈൽ ക്രമീകരണങ്ങൾ" : "Profile settings"}
           </Link>
-          {sessionCount > 1 && <button type="button" onClick={() => { setProfileMenuOpen(false); navigate("/"); }} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"><Users className="h-4 w-4" />{lang === "ml" ? "പ്രൊഫൈൽ മാറ്റുക" : "Switch profile"}</button>}
-          <button type="button" onClick={openNewSession} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"><User className="h-4 w-4" />{lang === "ml" ? "പുതിയ പ്രൊഫൈൽ" : "New profile"}</button>
-          <button type="button" onClick={() => { setProfileMenuOpen(false); logout(); }} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"><LogOut className="h-4 w-4" />{lang === "ml" ? "പുറത്തുകടക്കുക" : "Sign out"}</button>
+          {sessionCount > 1 && <button type="button" onClick={() => { setProfileMenuOpen(false); navigate("/"); }} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"><NavigationIcon name="users-group-rounded" className="h-4 w-4" />{lang === "ml" ? "പ്രൊഫൈൽ മാറ്റുക" : "Switch profile"}</button>}
+          <button type="button" onClick={openNewSession} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"><NavigationIcon name="user-rounded" className="h-4 w-4" />{lang === "ml" ? "പുതിയ പ്രൊഫൈൽ" : "New profile"}</button>
+          <button type="button" onClick={() => { setProfileMenuOpen(false); logout(); }} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"><NavigationIcon name="logout-2" className="h-4 w-4" />{lang === "ml" ? "പുറത്തുകടക്കുക" : "Sign out"}</button>
         </div>
       </ResponsivePopover>
       <OnboardingDrawer
@@ -1084,8 +1046,7 @@ export function BottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
         : l.href;
 
     const active =
-      !l.isExternal && isLinkActive(pathname, fullHref, slugPrefix);
-    const Icon = l.icon;
+      !l.isExternal && isLinkActive(pathname, fullHref, slugPrefix, l.exact);
     const className = cn(
       "flex  items-center justify-left gap-3 rounded-lg p-2 px-3 text-gray-500 text-[16px]    transition-colors  ",
       active
@@ -1101,7 +1062,7 @@ export function BottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
         className={className}
         onClick={() => setMoreOpen(false)}
       >
-        <Icon className="h-5 w-5 shrink-0  " />
+        <NavigationIcon name={l.icon} className="size-5 shrink-0" />
         <span className="leading-tight">{t("nav", l.key, lang)}</span>
       </a>
     ) : (
@@ -1111,11 +1072,10 @@ export function BottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
         className={className}
         onClick={() => setMoreOpen(false)}
       >
-        <Icon
-          className={cn(
-            "h-5 w-5 shrink-0 *:stroke-[1.5px]",
-            active ? "text-primary-600" : "",
-          )}
+        <NavigationIcon
+          name={l.icon}
+          active={active}
+          className={cn("size-5 shrink-0", active && "text-primary-600")}
         />
         <span className="leading-tight">{t("nav", l.key, lang)}</span>
       </Link>
@@ -1133,8 +1093,7 @@ export function BottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
                 ? `${slugPrefix}${l.href}`
                 : l.href;
             const active =
-              !l.isExternal && isLinkActive(pathname, fullHref, slugPrefix);
-            const Icon = l.icon;
+              !l.isExternal && isLinkActive(pathname, fullHref, slugPrefix, l.exact);
 
             if (l.isExternal) {
               return (
@@ -1148,7 +1107,10 @@ export function BottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
                   )}
                 >
                   <div className="flex items-center justify-center rounded-xl w-10 h-7">
-                    <Icon className="w-5 h-5 shrink-0  text-primary-600" />
+                    <NavigationIcon
+                      name={l.icon}
+                      className="size-5 shrink-0 text-primary-600"
+                    />
                   </div>
                   <span className="text-[12px]  leading-none">
                     {t("nav", l.key, lang)}
@@ -1175,11 +1137,10 @@ export function BottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
                     active ? " " : "",
                   )}
                 >
-                  <Icon
-                    className={cn(
-                      "size-5 shrink-0 *:stroke-[1.5px]",
-                      active && " ",
-                    )}
+                  <NavigationIcon
+                    name={l.icon}
+                    active={active}
+                    className="size-5 shrink-0"
                   />
                 </div>
                 <span
@@ -1195,17 +1156,21 @@ export function BottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
           })}
 
           {showMore && (
-            <div
+            <button
+              type="button"
+              aria-expanded={moreOpen}
               onClick={() => setMoreOpen(true)}
-              className={cn(
-                "flex flex-col w-12 items-center  justify-center gap-2 p-2 relative transition-all active:scale-95  text-gray-400",
-              )}
+              className="flex flex-col w-12 items-center justify-center gap-2 p-2 relative transition-all active:scale-95 text-gray-400"
             >
-              <Shapes className="w-5 h-5 shrink-0 *:stroke-[1.5px]" />
-              <span className="text-[11px]  leading-none">
+              <NavigationIcon
+                name="menu-dots"
+                active={moreOpen}
+                className="size-5 shrink-0"
+              />
+              <span className="text-[11px] leading-none">
                 {lang === "ml" ? "കൂടുതൽ" : "Menu"}
               </span>
-            </div>
+            </button>
           )}
 
           {isSuperAdmin && !hasActiveClient && !showMore && (
@@ -1216,7 +1181,7 @@ export function BottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
               className="flex flex-col items-center justify-center gap-1 py-2.5 px-1 relative transition-all active:scale-95 text-red-400"
             >
               <div className="flex items-center justify-center rounded-xl w-10 h-7">
-                <LogOut className="w-5 h-5 shrink-0" />
+                <NavigationIcon name="logout-2" className="w-5 h-5 shrink-0" />
               </div>
               <span className="text-[12px]  leading-none">Logout</span>
             </Button>
@@ -1273,7 +1238,7 @@ export function BottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
                   setMoreOpen(false);
                   navigate("/");
                 }}>
-                  <Users className="h-4 w-4 shrink-0" />
+                  <NavigationIcon name="users-group-rounded" className="h-4 w-4 shrink-0" />
                   {lang === "ml" ? "സെഷൻ മാറ്റുക" : "Switch"}
                 </Button>
               )}
@@ -1288,7 +1253,7 @@ export function BottomNav({ onOpenMenu }: { onOpenMenu?: () => void }) {
                 setMoreOpen(false);
                 logout();
               }}>
-                <LogOut className="h-4 w-4 shrink-0" />
+                <NavigationIcon name="logout-2" className="h-4 w-4 shrink-0" />
                 {lang === "ml" ? "പുറത്തുകടക്കുക" : "Sign out"}
               </Button>
             </ButtonGroup>
