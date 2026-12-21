@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Captions, CaptionsOff, Check, Ellipsis, Pause, Play, Pointer, SkipBack, SkipForward, X } from "lucide-react";
+import { Captions, CaptionsOff, Check, ChevronDown, Ellipsis, Languages, Pause, Play, Pointer, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
 import { Replayer } from "@rrweb/replay";
 import { EventType, IncrementalSource, MouseInteractions, NodeType, ReplayerEvents, type eventWithTime, type mousePosition, type serializedNodeWithId } from "@rrweb/types";
 import { Button } from "@/components/ui/button";
@@ -17,10 +17,22 @@ export type DemoSubtitle = TourText & {
   atMs: number;
 };
 
+export type DemoNarrationCue = {
+  /** Start and end in seconds within the chapter's narration file. */
+  start: number;
+  end: number;
+};
+
+type DemoNarration = {
+  url: string;
+  cues: readonly DemoNarrationCue[];
+};
+
 export type DemoSource = {
   recordingUrl: string;
   chapterId: string;
   subtitles: readonly DemoSubtitle[];
+  narration?: Partial<Record<TourLanguage, DemoNarration>>;
 };
 
 type Chapter = { start: number; end: number };
@@ -180,7 +192,7 @@ function moveCursorToTextbox(replay: Replayer, id: number) {
   cursor.style.top = `${y}px`;
 }
 
-function prepareChapter(recording: Recording, chapter: Chapter, subtitles: readonly DemoSubtitle[]) {
+function prepareChapter(recording: Recording, chapter: Chapter, subtitles: readonly DemoSubtitle[], narration?: DemoNarration) {
   const origin = recording.events[0].timestamp;
   const chapterStart = origin + chapter.start;
   const chapterEnd = origin + chapter.end;
@@ -228,6 +240,7 @@ function prepareChapter(recording: Recording, chapter: Chapter, subtitles: reado
 
   const pacedEvents: eventWithTime[] = [];
   const targets: GuidedTarget[] = [];
+  const subtitleStarts: number[] = [];
   let delay = 0;
   let subtitleIndex = 0;
   let lastTypedAt = -Infinity;
@@ -237,13 +250,16 @@ function prepareChapter(recording: Recording, chapter: Chapter, subtitles: reado
       chapterStart + subtitles[subtitleIndex].atMs <= event.timestamp
     ) {
       const timestamp = chapterStart + subtitles[subtitleIndex].atMs + delay;
+      subtitleStarts.push(timestamp - origin);
       pacedEvents.push({
         type: EventType.Custom,
         data: { tag: subtitleEvent, payload: subtitleIndex },
         timestamp,
       });
+      const cue = narration?.cues[subtitleIndex];
+      const narrationLeadMs = cue ? Math.ceil((cue.end - cue.start) * 1000) + 150 : 0;
       subtitleIndex += 1;
-      delay += subtitleLeadMs;
+      delay += Math.max(subtitleLeadMs, narrationLeadMs);
     }
 
     const approach = approaches.get(index);
@@ -305,7 +321,7 @@ function prepareChapter(recording: Recording, chapter: Chapter, subtitles: reado
     data: { tag: "tour-demo-end", payload: null },
     timestamp: end,
   });
-  return { events: pacedEvents, targets, start: chapter.start, end: end - origin };
+  return { events: pacedEvents, targets, subtitleStarts, start: chapter.start, end: end - origin };
 }
 
 const copy = {
@@ -321,6 +337,8 @@ const copy = {
     playing: "പ്ലേ ചെയ്യുന്നു",
     clickAlong: "ക്ലിക്ക് ചെയ്ത് പഠിക്കാം",
     subtitles: "സബ്‌ടൈറ്റിലുകൾ",
+    language: "ഭാഷ",
+    narration: "ശബ്ദ വിവരണം",
     transcript: "വീഡിയോയുടെ എഴുത്തുരൂപം",
     showTranscript: "എഴുത്തുരൂപം കാണിക്കുക",
     tapTarget: "തുടരാൻ ഹൈലൈറ്റ് ചെയ്ത ഭാഗത്ത് അമർത്തൂ.",
@@ -341,6 +359,8 @@ const copy = {
     playing: "Playing",
     clickAlong: "Click along",
     subtitles: "Subtitles",
+    language: "Language",
+    narration: "Narration",
     transcript: "Transcript",
     showTranscript: "Show transcript",
     tapTarget: "Tap the highlighted spot to continue.",
@@ -364,16 +384,19 @@ type DemoPlayerProps = {
   completedSteps: ReadonlySet<string>;
   onStepChange: (stepId: string) => void;
   lang: TourLanguage;
+  onLanguageChange: (lang: TourLanguage) => void;
   onClose?: () => void;
 };
 
 const stepButtonClass = "flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium leading-snug focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-800";
 const controlButtonClass = "size-7 rounded-full border-0 bg-transparent text-gray-700 shadow-none hover:bg-primary-100/60 hover:text-primary-950 focus-visible:ring-primary-300";
+const languageOptions = { eng: "English", ml: "മലയാളം" } satisfies TourText;
 
 export default function DemoPlayer(props: DemoPlayerProps) {
-  const { title, step, lang, onClose, onStepChange } = props;
+  const { title, step, lang, onClose, onStepChange, onLanguageChange } = props;
   const { recordingUrl, chapterId } = step.demo;
   const [showSubtitles, setShowSubtitles] = useState(true);
+  const [narrationEnabled, setNarrationEnabled] = useState(true);
   const [showTranscripts, setShowTranscripts] = useState(false);
   const [playOnLoad, setPlayOnLoad] = useState(true);
 
@@ -384,10 +407,17 @@ export default function DemoPlayer(props: DemoPlayerProps) {
         className="inset-0 h-dvh w-full max-w-none translate-x-0 translate-y-0 rounded-none bg-[#f7f8f4] shadow-none"
       >
         <DemoPlayback
-          key={JSON.stringify([step.id, recordingUrl, chapterId])}
+          key={JSON.stringify([step.id, recordingUrl, chapterId, lang])}
           {...props}
+          onLanguageChange={(language, play) => {
+            if (language === lang) return;
+            setPlayOnLoad(play);
+            onLanguageChange(language);
+          }}
           showSubtitles={showSubtitles}
           onShowSubtitlesChange={setShowSubtitles}
+          narrationEnabled={narrationEnabled}
+          onNarrationEnabledChange={setNarrationEnabled}
           showTranscripts={showTranscripts}
           onShowTranscriptsChange={setShowTranscripts}
           playOnLoad={playOnLoad}
@@ -408,16 +438,22 @@ function DemoPlayback({
   steps,
   completedSteps,
   lang,
+  onLanguageChange,
   onClose,
   showSubtitles,
   onShowSubtitlesChange,
+  narrationEnabled,
+  onNarrationEnabledChange,
   showTranscripts,
   onShowTranscriptsChange,
   playOnLoad,
   onNavigate,
-}: Omit<DemoPlayerProps, "onStepChange"> & {
+}: Omit<DemoPlayerProps, "onStepChange" | "onLanguageChange"> & {
+  onLanguageChange: (lang: TourLanguage, play: boolean) => void;
   showSubtitles: boolean;
   onShowSubtitlesChange: (show: boolean) => void;
+  narrationEnabled: boolean;
+  onNarrationEnabledChange: (enabled: boolean) => void;
   showTranscripts: boolean;
   onShowTranscriptsChange: (show: boolean) => void;
   playOnLoad: boolean;
@@ -425,6 +461,7 @@ function DemoPlayback({
 }) {
   const labels = copy[lang];
   const { recordingUrl, chapterId, subtitles } = step.demo;
+  const narration = step.demo.narration?.[lang];
   const activeStepIndex = steps.findIndex(({ id }) => id === step.id);
   const previousStep = steps[activeStepIndex - 1];
   const nextStep = steps[activeStepIndex + 1];
@@ -432,8 +469,12 @@ function DemoPlayback({
   const screen = useRef<HTMLDivElement>(null);
   const optionsButton = useRef<HTMLButtonElement>(null);
   const optionsWasOpen = useRef(false);
+  const languageButton = useRef<HTMLButtonElement>(null);
+  const languageWasOpen = useRef(false);
   const hotspot = useRef<HTMLButtonElement>(null);
   const player = useRef<Replayer | null>(null);
+  const narrationAudio = useRef<HTMLAudioElement>(null);
+  const resumeNarration = useRef<(() => void) | null>(null);
   const timeline = useRef<ReturnType<typeof prepareChapter> | null>(null);
   const position = useRef(0);
   const guideEnabled = useRef(false);
@@ -447,6 +488,7 @@ function DemoPlayback({
   const [waitingTarget, setWaitingTarget] = useState<{ x: number; y: number; captionAtTop: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
   const activeSubtitle = subtitles[subtitleIndex]?.[lang];
 
   const advanceAfterFinish = useEffectEvent(() => {
@@ -454,14 +496,51 @@ function DemoPlayback({
     if (nextStep) onNavigate(nextStep.id, true);
   });
 
+  const disableBlockedNarration = useEffectEvent(() => onNarrationEnabledChange(false));
+
   useEffect(() => {
     const root = screen.current;
     const container = viewport.current;
     if (!root || !container) return;
 
     const controller = new AbortController();
+    const audio = narrationAudio.current;
     let replayer: Replayer | undefined;
     let observer: ResizeObserver | undefined;
+    let narrationTimer: number | undefined;
+    let narrationEnd = 0;
+    let activeCueIndex = -1;
+
+    const stopNarration = () => {
+      window.clearTimeout(narrationTimer);
+      audio?.pause();
+      activeCueIndex = -1;
+    };
+
+    const scheduleNarrationEnd = () => {
+      window.clearTimeout(narrationTimer);
+      if (!audio || audio.paused) return;
+      const remaining = narrationEnd - audio.currentTime;
+      if (remaining <= 0.015) stopNarration();
+      else narrationTimer = window.setTimeout(scheduleNarrationEnd, remaining * 1000);
+    };
+
+    const playNarration = (index: number, elapsedMs = 0) => {
+      const cue = narration?.cues[index];
+      if (!audio || !cue || (activeCueIndex === index && !audio.paused)) return;
+      stopNarration();
+      const offset = cue.start + elapsedMs / 1000;
+      if (offset >= cue.end) return;
+      activeCueIndex = index;
+      narrationEnd = cue.end;
+      audio.currentTime = offset;
+      void audio.play().catch((error: DOMException) => {
+        if (!controller.signal.aborted && error.name === "NotAllowedError") disableBlockedNarration();
+      });
+    };
+
+    audio?.addEventListener("playing", scheduleNarrationEnd);
+    audio?.addEventListener("timeupdate", scheduleNarrationEnd);
 
     const startPlayback = () => {
       if (controller.signal.aborted || !titleFinished.current || !replayer || !playOnLoad) return;
@@ -484,7 +563,7 @@ function DemoPlayback({
       const chapter = recording.chapters[chapterId];
       if (!chapter || recording.events.length === 0) throw new Error("The recording chapter is missing");
       const { width, height } = recording.viewport;
-      const prepared = prepareChapter(recording, chapter, subtitles);
+      const prepared = prepareChapter(recording, chapter, subtitles, narration);
 
       root.style.width = `${width}px`;
       root.style.height = `${height}px`;
@@ -523,6 +602,7 @@ function DemoPlayback({
             const index = event.data.payload;
             if (event.data.tag === subtitleEvent) {
               setSubtitleIndex(index);
+              playNarration(index);
             }
             if (event.data.tag === targetEvent && guideEnabled.current) {
               const target = prepared.targets[index];
@@ -551,12 +631,24 @@ function DemoPlayback({
       position.current = prepared.start;
       replayer.on(ReplayerEvents.Finish, () => {
         if (controller.signal.aborted) return;
+        stopNarration();
         position.current = prepared.end;
         advanceAfterFinish();
       });
       setCursor(replayer.wrapper.querySelector<HTMLElement>(".replayer-mouse"));
       // Prepare the opening frame while the step title is displayed.
       replayer.pause(prepared.start);
+      const syncNarration = () => {
+        if (!replayer || !narration) return;
+        const at = replayer.getCurrentTime();
+        const index = prepared.subtitleStarts.reduce((current, start, i) => start <= at ? i : current, -1);
+        if (index >= 0) playNarration(index, at - prepared.subtitleStarts[index]);
+      };
+      resumeNarration.current = syncNarration;
+      replayer.on(ReplayerEvents.Start, syncNarration);
+      replayer.on(ReplayerEvents.Pause, stopNarration);
+      replayer.on(ReplayerEvents.StallStart, stopNarration);
+      replayer.on(ReplayerEvents.StallEnd, syncNarration);
       setStatus("ready");
       startPlayback();
     }
@@ -568,12 +660,16 @@ function DemoPlayback({
     return () => {
       controller.abort();
       window.clearTimeout(titleTimer);
+      stopNarration();
+      audio?.removeEventListener("playing", scheduleNarrationEnd);
+      audio?.removeEventListener("timeupdate", scheduleNarrationEnd);
+      resumeNarration.current = null;
       observer?.disconnect();
       replayer?.destroy();
       player.current = null;
       timeline.current = null;
     };
-  }, [attempt, recordingUrl, chapterId, subtitles, playOnLoad]);
+  }, [attempt, recordingUrl, chapterId, subtitles, narration, playOnLoad]);
 
   useEffect(() => {
     if (waitingTarget && !optionsOpen) hotspot.current?.focus({ preventScroll: true });
@@ -614,19 +710,72 @@ function DemoPlayback({
 
   const navigate = (item: DemoStep) => onNavigate(item.id, playing || waitingTarget !== null || (showStepTitle && playOnLoad));
 
+  const toggleNarration = () => {
+    const enabled = !narrationEnabled;
+    if (narrationAudio.current) narrationAudio.current.muted = !enabled;
+    onNarrationEnabledChange(enabled);
+    if (enabled && playing && narrationAudio.current?.paused) resumeNarration.current?.();
+  };
+
   return (
     <section
       aria-label={title[lang]}
       lang={lang === "ml" ? "ml" : "en"}
       className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-linear-to-b from-[#f1f5ed] via-[#f7f8f4] to-[#fafaf7] text-gray-900 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
+      {narration && <audio ref={narrationAudio} src={narration.url} preload="auto" muted={!narrationEnabled} />}
       <header className="mx-auto flex w-full max-w-lg items-center justify-between gap-4 px-4 py-2 sm:px-6">
         <h2 className="min-w-0 text-base font-semibold tracking-tight sm:text-lg">{title[lang]}</h2>
-        {onClose && (
-          <button type="button"  aria-label={labels.close}   onClick={onClose}>
-            <X aria-hidden="true" className="size-4" />
-          </button>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            ref={languageButton}
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="gap-1.5 rounded-full text-gray-700 hover:bg-primary-100/60"
+            aria-label={`${labels.language} · ${languageOptions[lang]}`}
+            aria-haspopup="dialog"
+            aria-expanded={languageOpen}
+            onPointerDown={() => { languageWasOpen.current = languageOpen; }}
+            onClick={(event) => setLanguageOpen(!(event.detail > 0 ? languageWasOpen.current : languageOpen))}
+          >
+            <Languages aria-hidden="true" className="size-4" />
+            <span>{languageOptions[lang]}</span>
+            <ChevronDown aria-hidden="true" className="size-3.5" />
+          </Button>
+          <ResponsivePopover
+            open={languageOpen}
+            onOpenChange={setLanguageOpen}
+            title={labels.language}
+            popoverAnchor={languageButton}
+            compact
+            className="border-primary-100 bg-white text-gray-900 md:w-44"
+          >
+            <div className="space-y-1">
+              {(["eng", "ml"] as const).map((language) => (
+                <button
+                  key={language}
+                  type="button"
+                  lang={language === "ml" ? "ml" : "en"}
+                  aria-pressed={language === lang}
+                  className={cn(stepButtonClass, language === lang ? "bg-primary-50 text-primary-950" : "text-gray-700 hover:bg-gray-50")}
+                  onClick={() => {
+                    setLanguageOpen(false);
+                    onLanguageChange(language, playing || waitingTarget !== null || (showStepTitle && playOnLoad));
+                  }}
+                >
+                  <span className="flex-1">{languageOptions[language]}</span>
+                  {language === lang && <Check aria-hidden="true" className="size-4" />}
+                </button>
+              ))}
+            </div>
+          </ResponsivePopover>
+          {onClose && (
+            <button type="button" aria-label={labels.close} onClick={onClose}>
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          )}
+        </div>
       </header>
 
       <div className="flex min-h-0 min-w-0 flex-col px-3 py-1 sm:px-6">
@@ -738,6 +887,20 @@ function DemoPlayback({
             </Button>
           </div>
           <div className="flex items-center justify-self-end gap-1">
+            {narration && (
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className={cn(controlButtonClass, narrationEnabled && "bg-primary-100 text-primary-950 hover:bg-primary-200")}
+                aria-label={labels.narration}
+                aria-pressed={narrationEnabled}
+                title={labels.narration}
+                onClick={toggleNarration}
+              >
+                {narrationEnabled ? <Volume2 aria-hidden="true" className="size-4" /> : <VolumeX aria-hidden="true" className="size-4" />}
+              </Button>
+            )}
             <Button
               type="button"
               size="icon"

@@ -262,6 +262,7 @@ export function TourComponent<StepId extends string>({
             completedSteps={completedSteps}
             onStepChange={setReplay}
             lang={lang}
+            onLanguageChange={onLanguageChange}
             onClose={() => setReplay(null)}
           />
         </Suspense>

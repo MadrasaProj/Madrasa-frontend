@@ -57,7 +57,7 @@ function ScopedAdminTour<StepId extends string>({
       completedSteps={completedSteps}
       iconOnly={iconOnly}
       introSeen={!allowIntro || Boolean(readTourValue(introKey))}
-      lang={preference === "eng" ? "eng" : "eng"}
+      lang={preference === "ml" ? "ml" : "eng"}
       onLanguageChange={(lang) => writeTourValue(languageKey, lang)}
       onDismiss={() => writeTourValue(introKey, "1")}
       getStepAction={getStepAction ?? ((_, lang) => ({ href: moduleHref, label: tour.moduleAction[lang] }))}

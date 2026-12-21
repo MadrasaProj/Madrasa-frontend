@@ -4,6 +4,7 @@ import { classTourSubtitles } from "./classTourSubtitles";
 import { adminStudentTourActions, adminStudentTourSteps, type AdminStudentTourStep } from "@/lib/admin-student-tour";
 import type { AdminTourDefinition } from "./AdminTour";
 import { studentTourSubtitles } from "./studentTourSubtitles";
+import { studentTourNarration } from "./studentTourNarration";
 
 const assetBase = import.meta.env.BASE_URL;
 export const adminStudentTour: AdminTourDefinition<AdminStudentTourStep> = {
@@ -30,6 +31,7 @@ export const adminStudentTour: AdminTourDefinition<AdminStudentTourStep> = {
         recordingUrl: `${assetBase}tour/admin/${filename}`,
         chapterId: id,
         subtitles: studentTourSubtitles[id],
+        narration: studentTourNarration[id],
       },
     };
   }),
