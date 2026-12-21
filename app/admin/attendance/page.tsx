@@ -1,3 +1,6 @@
+import { AdminModuleTour } from "@/components/admin/tour/AdminModuleTour";
+import { adminAttendanceTour } from "@/components/admin/tour/moduleTours";
+import { markAdminTourStep, useAdminTourScope } from "@/lib/admin-tour-progress";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, FileSpreadsheet, Loader2, MoreVertical, School, UserCheck } from "lucide-react";
@@ -48,6 +51,7 @@ export default function AdminAttendancePage() {
   const { user, accessToken, activeClientId } = useAuthStore();
   const { lang } = useLanguageStore();
   const queryClient = useQueryClient();
+  const tourScope = useAdminTourScope();
   const cid = activeClientId ?? user?.clientId ?? "";
   const token = accessToken ?? "";
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
@@ -87,10 +91,14 @@ export default function AdminAttendancePage() {
 
   const classesQuery = useClasses({ clientId: cid, token });
   const classes = classesQuery.data ?? [];
+  useEffect(() => {
+    if (classesQuery.isSuccess) markAdminTourStep(tourScope, "attendance/overview");
+  }, [classesQuery.isSuccess, tourScope]);
   const activeClass = classes.find((cls) => cls.id === selectedClassId) ?? null;
   const activeClassId = activeClass?.id ?? "";
   const selectClass = (classId: string) => {
     setSelectedClassId(classId === "all" ? null : classId);
+    if (classId !== "all") markAdminTourStep(tourScope, "attendance/select-class");
   };
   const summaryRange = useMemo(() => range.from === "ALL" ? {} : range, [range]);
   const overallAttendance = useClassAttendanceSummary(
@@ -364,6 +372,7 @@ export default function AdminAttendancePage() {
         ...(user?.defaultAcademicYearId ? { academicYearId: user.defaultAcademicYearId } : {}),
         records: entries,
       });
+      markAdminTourStep(tourScope, "attendance/mark");
       toast.success("Attendance saved successfully");
       await Promise.all([loadAttendance(activeClassId, date), invalidateAttendance(activeClassId)]);
     } catch (cause) {
@@ -387,6 +396,7 @@ export default function AdminAttendancePage() {
         academicYearId: user?.defaultAcademicYearId,
         scope,
       });
+      markAdminTourStep(tourScope, "attendance/export");
       toast.success("Attendance report downloaded");
     } catch (cause) {
       toast.error((cause as Error).message || "Failed to download attendance report");
@@ -410,6 +420,14 @@ export default function AdminAttendancePage() {
 
   const pageActions = (
     <div className="flex items-center gap-2">
+      <AdminModuleTour tour={adminAttendanceTour} onGoToStep={(step) => {
+        if (step === "attendance/mark") setEditorOpen(true);
+        else if (step === "attendance/export") setReportOpen(true);
+        else if (step === "attendance/import") setShowImport(true);
+        else if (step === "attendance/daily") { setActiveTab("daily"); markAdminTourStep(tourScope, "attendance/daily"); }
+        else if (step === "attendance/select-class") document.querySelector<HTMLElement>('[aria-label^="Select class"]')?.focus();
+        else { setActiveTab("overview"); selectClass("all"); }
+      }} />
       <Button type="button" size="sm" className="hidden gap-2 rounded-full sm:inline-flex" onClick={() => setEditorOpen(true)}>
         <UserCheck aria-hidden="true" className="size-4" />
         {t("teacherPages", "markAttendanceDesc", lang)}
@@ -460,7 +478,7 @@ export default function AdminAttendancePage() {
 
       <div className="px-4! pt-4! pb-28! lg:pb-24!">
         {!activeClassId ? (
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); if (value === "daily") markAdminTourStep(tourScope, "attendance/daily"); }}>
             <TabsList className="mb-4 grid w-max grid-cols-2">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="daily">Daily</TabsTrigger>
@@ -482,7 +500,7 @@ export default function AdminAttendancePage() {
               </TabsContent>
             )}
           </Tabs>
-        ) : <Tabs value={activeTab} onValueChange={setActiveTab}>
+        ) : <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); if (value === "daily") markAdminTourStep(tourScope, "attendance/daily"); }}>
           <TabsList className="mb-4 w-max grid grid-cols-2">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="daily">Daily</TabsTrigger>
@@ -753,6 +771,7 @@ export default function AdminAttendancePage() {
           initialClassId={activeClassId}
           onClose={() => setShowImport(false)}
           onSuccess={() => {
+            markAdminTourStep(tourScope, "attendance/import");
             void invalidateAttendance(activeClassId);
             if (activeClassId) {
               void loadAttendance(activeClassId, date);

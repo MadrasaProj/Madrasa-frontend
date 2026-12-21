@@ -1,3 +1,6 @@
+import { AdminModuleTour } from "@/components/admin/tour/AdminModuleTour";
+import { adminTeacherCheckinTour } from "@/components/admin/tour/moduleTours";
+import { markAdminTourStep, useAdminTourScope } from "@/lib/admin-tour-progress";
 import { useState, useEffect, useMemo } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { ResponsivePopover } from "@/components/ui/responsivePopover";
@@ -88,6 +91,7 @@ function AttendanceStats({ firstLabel, firstValue, secondLabel, secondValue }: {
 
 export function TeacherAttendanceContent() {
   const { accessToken, activeClientId } = useAuthStore();
+  const tourScope = useAdminTourScope();
   const cid   = activeClientId ?? "";
   const token = accessToken ?? "";
 
@@ -135,7 +139,11 @@ export function TeacherAttendanceContent() {
     if (!cid || !token) return;
     setDayLoading(true); setDayError(null);
     getSessionsByDate(cid, token, selectedDate)
-      .then((s) => setDaySessions(s))
+      .then((s) => {
+        setDaySessions(s);
+        markAdminTourStep(tourScope, "teacher-checkin/view-day");
+        if (selectedDate !== todayISO()) markAdminTourStep(tourScope, "teacher-checkin/change-date");
+      })
       .catch((e) => setDayError((e as Error).message))
       .finally(() => setDayLoading(false));
   };
@@ -163,7 +171,15 @@ export function TeacherAttendanceContent() {
 
   return (
     <DashboardLayout>
-      <PageHeader title="Teacher Attendance" />
+      <PageHeader title="Teacher Attendance" showActionOnMobile action={<AdminModuleTour tour={adminTeacherCheckinTour} onGoToStep={(step) => {
+        if (step === "teacher-checkin/view-history" || step === "teacher-checkin/search-teacher") {
+          setTab("by-teacher");
+          requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-label="Search teachers"]')?.focus());
+        } else {
+          setTab("by-day");
+          requestAnimationFrame(() => document.querySelector<HTMLElement>('button[aria-label="Choose attendance date"]')?.focus());
+        }
+      }} />} />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Teacher attendance view">
@@ -213,7 +229,7 @@ export function TeacherAttendanceContent() {
               <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
               <Input
                 value={teacherSearch}
-                onChange={(event) => setTeacherSearch(event.target.value)}
+                onChange={(event) => { setTeacherSearch(event.target.value); if (event.target.value.trim()) markAdminTourStep(tourScope, "teacher-checkin/search-teacher"); }}
                 placeholder="Search teachers…"
                 aria-label="Search teachers"
                 className="h-11 pl-10"
@@ -228,7 +244,7 @@ export function TeacherAttendanceContent() {
                 const sessions = sessionsByTeacher[teacher.id] ?? [];
                 const days = new Set(sessions.map((session) => dateKey(session.date))).size;
                 return (
-                  <button key={teacher.id} type="button" onClick={() => setSelectedTeacherId(teacher.id)} className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition-colors hover:bg-gray-50">
+                  <button key={teacher.id} type="button" onClick={() => { setSelectedTeacherId(teacher.id); markAdminTourStep(tourScope, "teacher-checkin/view-history"); }} className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition-colors hover:bg-gray-50">
                     <span className="min-w-0 truncate text-sm font-semibold text-gray-900">{teacher.name}</span>
                     <span className="shrink-0 text-right text-xs font-medium tabular-nums text-gray-500">{days} / {totalTrackedDays} days</span>
                   </button>

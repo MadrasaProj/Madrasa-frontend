@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Captions, CaptionsOff, Check, Ellipsis, Pause, Play, Pointer, SkipBack, SkipForward, X } from "lucide-react";
 import { Replayer } from "@rrweb/replay";
-import { EventType, IncrementalSource, MouseInteractions, ReplayerEvents, type eventWithTime, type mousePosition } from "@rrweb/types";
+import { EventType, IncrementalSource, MouseInteractions, NodeType, ReplayerEvents, type eventWithTime, type mousePosition, type serializedNodeWithId } from "@rrweb/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { ResponsivePopover } from "@/components/ui/responsivePopover";
 import { cn } from "@/lib/utils";
 import styles from "./DemoPlayer.module.css";
 
@@ -30,14 +31,154 @@ type Recording = {
   events: eventWithTime[];
 };
 
+const stepTitleDurationMs = 3000;
 const approachAndHoldMs = 850;
 const pressWindowMs = 200;
 const subtitleLeadMs = 1400;
 const finalHoldMs = 1100;
+const typingHoldMs = 650;
+const typingCharacterMs = 90;
 const subtitleEvent = "tour-demo-subtitle";
 const targetEvent = "tour-demo-target";
 
 type GuidedTarget = { id: number; point?: { x: number; y: number }; resumeAt: number };
+type TypingRun = { id: number; firstIndex: number; lastIndex: number };
+
+const textInputTypes = new Set(["text", "search", "email", "tel", "url", "password", "number"]);
+
+function findTypingRuns(events: readonly eventWithTime[], chapterStart: number) {
+  const textBoxes = new Map<number, string>();
+  const runs: TypingRun[] = [];
+  const previousValues = new Map<number, string>();
+  let focusedId: number | undefined;
+  let currentRun: TypingRun | undefined;
+
+  function registerTextBoxes(node: serializedNodeWithId) {
+    if (node.type === NodeType.Element) {
+      const isTextBox = node.tagName === "textarea" ||
+        (node.tagName === "input" && textInputTypes.has(String(node.attributes.type ?? "text").toLowerCase()));
+      if (isTextBox) textBoxes.set(node.id, String(node.attributes.value ?? ""));
+    }
+    if ("childNodes" in node) node.childNodes.forEach(registerTextBoxes);
+  }
+
+  for (const [index, event] of events.entries()) {
+    if (event.type === EventType.FullSnapshot) {
+      textBoxes.clear();
+      registerTextBoxes(event.data.node);
+      focusedId = undefined;
+      currentRun = undefined;
+    }
+    if (event.type !== EventType.IncrementalSnapshot) continue;
+
+    const data = event.data;
+    if (data.source === IncrementalSource.Mutation) {
+      for (const added of data.adds) registerTextBoxes(added.node);
+    }
+    if (data.source === IncrementalSource.MouseInteraction) {
+      if (data.type === MouseInteractions.Focus && focusedId !== data.id) {
+        focusedId = data.id;
+        currentRun = undefined;
+      } else if (data.type === MouseInteractions.Blur && focusedId === data.id) {
+        focusedId = undefined;
+        currentRun = undefined;
+      }
+    }
+    if (data.source !== IncrementalSource.Input) continue;
+    const previousValue = textBoxes.get(data.id);
+    if (previousValue === undefined) continue;
+    textBoxes.set(data.id, data.text);
+    if (
+      event.timestamp < chapterStart ||
+      previousValue === data.text ||
+      (data.id !== focusedId && data.userTriggered !== true)
+    ) continue;
+
+    // Track initialization values too, but animate only recorded user input.
+    previousValues.set(index, previousValue);
+    if (currentRun?.id !== data.id) {
+      currentRun = { id: data.id, firstIndex: index, lastIndex: index };
+      runs.push(currentRun);
+    } else {
+      currentRun.lastIndex = index;
+    }
+  }
+
+  return { runs, previousValues };
+}
+
+function typingFrames(previous: string, next: string) {
+  const before = Array.from(previous);
+  const after = Array.from(next);
+  let prefix = 0;
+  while (prefix < before.length && prefix < after.length && before[prefix] === after[prefix]) {
+    prefix += 1;
+  }
+
+  let suffix = 0;
+  while (
+    suffix < before.length - prefix &&
+    suffix < after.length - prefix &&
+    before[before.length - suffix - 1] === after[after.length - suffix - 1]
+  ) {
+    suffix += 1;
+  }
+
+  const head = after.slice(0, prefix).join("");
+  const tail = after.slice(after.length - suffix).join("");
+  const removed = before.slice(prefix, before.length - suffix);
+  const inserted = after.slice(prefix, after.length - suffix);
+  const frames: string[] = [];
+
+  for (let length = removed.length - 1; length >= 0; length -= 1) {
+    frames.push(head + removed.slice(0, length).join("") + tail);
+  }
+  for (let length = 1; length <= inserted.length; length += 1) {
+    frames.push(head + inserted.slice(0, length).join("") + tail);
+  }
+
+  return frames;
+}
+
+function typingHighlightEvent(id: number, phase: "approach" | "active" | null, timestamp: number): eventWithTime {
+  return {
+    type: EventType.IncrementalSnapshot,
+    data: {
+      source: IncrementalSource.Mutation,
+      adds: [],
+      removes: [],
+      texts: [],
+      attributes: [{ id, attributes: { "data-tour-typing": phase } }],
+    },
+    timestamp,
+  };
+}
+
+function moveCursorToTextbox(replay: Replayer, id: number) {
+  const node = replay.getMirror().getNode(id);
+  if (node?.nodeType !== Node.ELEMENT_NODE) return;
+  const element = node as Element;
+  if (!element.hasAttribute("data-tour-typing")) return;
+
+  const cursor = replay.wrapper.querySelector<HTMLElement>(".replayer-mouse");
+  if (!cursor) return;
+
+  const bounds = element.getBoundingClientRect();
+  let x = bounds.left + bounds.width / 2;
+  let y = bounds.top + bounds.height / 2;
+
+  // The cursor uses recording coordinates, including the position of nested frames.
+  let frame = element.ownerDocument.defaultView?.frameElement;
+  while (frame && frame !== replay.iframe) {
+    const frameBounds = frame.getBoundingClientRect();
+    x = frameBounds.left + x * (frameBounds.width / frame.clientWidth);
+    y = frameBounds.top + y * (frameBounds.height / frame.clientHeight);
+    frame = frame.ownerDocument.defaultView?.frameElement;
+  }
+
+  cursor.style.left = `${x}px`;
+  cursor.style.top = `${y}px`;
+}
 
 function prepareChapter(recording: Recording, chapter: Chapter, subtitles: readonly DemoSubtitle[]) {
   const origin = recording.events[0].timestamp;
@@ -81,10 +222,15 @@ function prepareChapter(recording: Recording, chapter: Chapter, subtitles: reado
     });
   }
 
+  const { runs: typingRuns, previousValues } = findTypingRuns(events, chapterStart);
+  const typingStarts = new Map(typingRuns.map(({ firstIndex, id }) => [firstIndex, id]));
+  const typingEnds = new Map(typingRuns.map(({ lastIndex, id }) => [lastIndex, id]));
+
   const pacedEvents: eventWithTime[] = [];
   const targets: GuidedTarget[] = [];
   let delay = 0;
   let subtitleIndex = 0;
+  let lastTypedAt = -Infinity;
   for (const [index, event] of events.entries()) {
     while (
       subtitleIndex < subtitles.length &&
@@ -120,7 +266,38 @@ function prepareChapter(recording: Recording, chapter: Chapter, subtitles: reado
       });
       targets.push({ id: targetId, point: approach, resumeAt: pressAt - origin });
     }
-    pacedEvents.push({ ...event, timestamp: event.timestamp + delay });
+    const typingStart = typingStarts.get(index);
+    if (typingStart !== undefined) {
+      // Give the replay cursor time to reach the textbox before any input is applied.
+      pacedEvents.push(typingHighlightEvent(typingStart, "approach", event.timestamp + delay));
+      delay += approachAndHoldMs;
+      pacedEvents.push(typingHighlightEvent(typingStart, "active", event.timestamp + delay));
+      lastTypedAt = -Infinity;
+    }
+
+    const previousValue = previousValues.get(index);
+    if (
+      previousValue !== undefined &&
+      event.type === EventType.IncrementalSnapshot &&
+      event.data.source === IncrementalSource.Input
+    ) {
+      // rrweb can report a complete fill as one input snapshot. Replay the
+      // intermediate values before applying any recorded UI changes that follow.
+      for (const text of typingFrames(previousValue, event.data.text)) {
+        const timestamp = Math.max(event.timestamp + delay, lastTypedAt + typingCharacterMs);
+        delay = timestamp - event.timestamp;
+        pacedEvents.push({ ...event, data: { ...event.data, text }, timestamp });
+        lastTypedAt = timestamp;
+      }
+    } else {
+      pacedEvents.push({ ...event, timestamp: event.timestamp + delay });
+    }
+    const typingEnd = typingEnds.get(index);
+    if (typingEnd !== undefined) {
+      // Rapid fills still need enough screen time to show which field was typed into.
+      delay += typingHoldMs;
+      pacedEvents.push(typingHighlightEvent(typingEnd, null, event.timestamp + delay));
+    }
   }
   const end = chapterEnd + delay + finalHoldMs;
   pacedEvents.push({
@@ -143,9 +320,9 @@ const copy = {
     completed: "പൂർത്തിയായി",
     playing: "പ്ലേ ചെയ്യുന്നു",
     clickAlong: "ക്ലിക്ക് ചെയ്ത് പഠിക്കാം",
+    subtitles: "സബ്‌ടൈറ്റിലുകൾ",
     transcript: "വീഡിയോയുടെ എഴുത്തുരൂപം",
     showTranscript: "എഴുത്തുരൂപം കാണിക്കുക",
-    hideTranscript: "എഴുത്തുരൂപം മറയ്ക്കുക",
     tapTarget: "തുടരാൻ ഹൈലൈറ്റ് ചെയ്ത ഭാഗത്ത് അമർത്തൂ.",
     activateTarget: "ഹൈലൈറ്റ് ചെയ്ത ഭാഗത്ത് അമർത്തുക",
     loading: "വീഡിയോ ലോഡ് ചെയ്യുന്നു…",
@@ -163,9 +340,9 @@ const copy = {
     completed: "Completed",
     playing: "Playing",
     clickAlong: "Click along",
+    subtitles: "Subtitles",
     transcript: "Transcript",
     showTranscript: "Show transcript",
-    hideTranscript: "Hide transcript",
     tapTarget: "Tap the highlighted spot to continue.",
     activateTarget: "Activate highlighted target",
     loading: "Loading replay…",
@@ -181,6 +358,7 @@ type DemoStep = {
 };
 
 type DemoPlayerProps = {
+  title: TourText;
   step: DemoStep;
   steps: readonly DemoStep[];
   completedSteps: ReadonlySet<string>;
@@ -189,41 +367,29 @@ type DemoPlayerProps = {
   onClose?: () => void;
 };
 
-const stepButtonClass = "flex h-[30px] w-full items-center gap-2 whitespace-nowrap border-r border-primary-100 px-3 text-left text-xs font-medium leading-snug focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-950";
-const controlButtonClass = "size-8 lg:size-11";
+const stepButtonClass = "flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium leading-snug focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-800";
+const controlButtonClass = "size-7 rounded-full border-0 bg-transparent text-gray-700 shadow-none hover:bg-primary-100/60 hover:text-primary-950 focus-visible:ring-primary-300";
 
 export default function DemoPlayer(props: DemoPlayerProps) {
-  const { step, lang, onClose, onStepChange } = props;
+  const { title, step, lang, onClose, onStepChange } = props;
   const { recordingUrl, chapterId } = step.demo;
-  const [optionsOpen, setOptionsOpen] = useState(false);
-  const [transcriptOpen, setTranscriptOpen] = useState(true);
+  const [showSubtitles, setShowSubtitles] = useState(true);
+  const [showTranscripts, setShowTranscripts] = useState(false);
   const [playOnLoad, setPlayOnLoad] = useState(true);
-
-  useEffect(() => {
-    if (!onClose) return;
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-    };
-    document.addEventListener("keydown", onEscape, true);
-    return () => document.removeEventListener("keydown", onEscape, true);
-  }, [onClose]);
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose?.(); }}>
       <DialogContent
-        aria-label={step.label[lang]}
-        className="inset-0 h-dvh w-full max-w-none translate-x-0 translate-y-0 rounded-none shadow-none"
+        aria-label={title[lang]}
+        className="inset-0 h-dvh w-full max-w-none translate-x-0 translate-y-0 rounded-none bg-[#f7f8f4] shadow-none"
       >
         <DemoPlayback
           key={JSON.stringify([step.id, recordingUrl, chapterId])}
           {...props}
-          optionsOpen={optionsOpen}
-          onToggleOptions={() => setOptionsOpen((open) => !open)}
-          transcriptOpen={transcriptOpen}
-          onToggleTranscript={() => setTranscriptOpen((open) => !open)}
+          showSubtitles={showSubtitles}
+          onShowSubtitlesChange={setShowSubtitles}
+          showTranscripts={showTranscripts}
+          onShowTranscriptsChange={setShowTranscripts}
           playOnLoad={playOnLoad}
           onNavigate={(id, play) => {
             if (id === step.id) return;
@@ -237,22 +403,23 @@ export default function DemoPlayer(props: DemoPlayerProps) {
 }
 
 function DemoPlayback({
+  title,
   step,
   steps,
   completedSteps,
   lang,
   onClose,
-  optionsOpen,
-  onToggleOptions,
-  transcriptOpen,
-  onToggleTranscript,
+  showSubtitles,
+  onShowSubtitlesChange,
+  showTranscripts,
+  onShowTranscriptsChange,
   playOnLoad,
   onNavigate,
 }: Omit<DemoPlayerProps, "onStepChange"> & {
-  optionsOpen: boolean;
-  onToggleOptions: () => void;
-  transcriptOpen: boolean;
-  onToggleTranscript: () => void;
+  showSubtitles: boolean;
+  onShowSubtitlesChange: (show: boolean) => void;
+  showTranscripts: boolean;
+  onShowTranscriptsChange: (show: boolean) => void;
   playOnLoad: boolean;
   onNavigate: (stepId: string, play: boolean) => void;
 }) {
@@ -263,26 +430,29 @@ function DemoPlayback({
   const nextStep = steps[activeStepIndex + 1];
   const viewport = useRef<HTMLDivElement>(null);
   const screen = useRef<HTMLDivElement>(null);
-  const stepStrip = useRef<HTMLOListElement>(null);
-  const transcript = useRef<HTMLOListElement>(null);
-  const transcriptId = useId();
-  const focusActiveCard = useRef(optionsOpen);
+  const optionsButton = useRef<HTMLButtonElement>(null);
+  const optionsWasOpen = useRef(false);
   const hotspot = useRef<HTMLButtonElement>(null);
   const player = useRef<Replayer | null>(null);
   const timeline = useRef<ReturnType<typeof prepareChapter> | null>(null);
   const position = useRef(0);
   const guideEnabled = useRef(false);
+  const titleFinished = useRef(false);
+  const [showStepTitle, setShowStepTitle] = useState(true);
   const [cursor, setCursor] = useState<HTMLElement | null>(null);
   const [subtitleIndex, setSubtitleIndex] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [playing, setPlaying] = useState(false);
   const [guided, setGuided] = useState(false);
-  const [waitingTarget, setWaitingTarget] = useState<{ x: number; y: number } | null>(null);
+  const [waitingTarget, setWaitingTarget] = useState<{ x: number; y: number; captionAtTop: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const subtitle = subtitles[subtitleIndex]?.[lang];
-  const transcriptVisible = transcriptOpen && subtitles.length > 0;
-  const transcriptToggleLabel = transcriptVisible ? labels.hideTranscript : labels.showTranscript;
-  const overlaySubtitle = optionsOpen ? undefined : subtitle;
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const activeSubtitle = subtitles[subtitleIndex]?.[lang];
+
+  const advanceAfterFinish = useEffectEvent(() => {
+    setPlaying(false);
+    if (nextStep) onNavigate(nextStep.id, true);
+  });
 
   useEffect(() => {
     const root = screen.current;
@@ -292,6 +462,19 @@ function DemoPlayback({
     const controller = new AbortController();
     let replayer: Replayer | undefined;
     let observer: ResizeObserver | undefined;
+
+    const startPlayback = () => {
+      if (controller.signal.aborted || !titleFinished.current || !replayer || !playOnLoad) return;
+      replayer.play(position.current);
+      setPlaying(true);
+    };
+
+    const titleTimer = titleFinished.current ? undefined : window.setTimeout(() => {
+      titleFinished.current = true;
+      setShowStepTitle(false);
+      startPlayback();
+    }, stepTitleDurationMs);
+
     async function load() {
       const response = await fetch(recordingUrl, { signal: controller.signal });
       if (!response.ok) throw new Error("Could not load the recording");
@@ -317,13 +500,25 @@ function DemoPlayback({
       observer.observe(container);
       resize();
 
+      let typingTargetId: number | undefined;
       replayer = new Replayer(prepared.events, {
         root,
         mouseTail: false,
         showWarning: false,
         triggerFocus: false,
+        insertStyleRules: [
+          '[data-tour-typing="active"] { outline: 3px solid #65a30d !important; outline-offset: -2px !important; box-shadow: 0 0 0 4px #65a30d55 !important; }',
+        ],
         plugins: [{
           handler(event, isSync, { replayer: replay }) {
+            if (event.type === EventType.IncrementalSnapshot && event.data.source === IncrementalSource.Mutation) {
+              const typingTarget = event.data.attributes.find(({ attributes }) => attributes["data-tour-typing"] !== undefined);
+              if (typingTarget) {
+                const phase = typingTarget.attributes["data-tour-typing"];
+                typingTargetId = phase === null ? undefined : typingTarget.id;
+                if (!isSync && phase === "approach") moveCursorToTextbox(replay, typingTarget.id);
+              }
+            }
             if (isSync || event.type !== EventType.Custom || typeof event.data.payload !== "number") return;
             const index = event.data.payload;
             if (event.data.tag === subtitleEvent) {
@@ -341,27 +536,29 @@ function DemoPlayback({
               setWaitingTarget({
                 x: Math.min(width, Math.max(0, point.x)),
                 y: Math.min(height, Math.max(0, point.y)),
+                captionAtTop: point.y > height / 2,
               });
             }
           },
         }],
+      });
+      replayer.on(ReplayerEvents.Flush, () => {
+        if (replayer && typingTargetId !== undefined) moveCursorToTextbox(replayer, typingTargetId);
       });
       replayer.wrapper.inert = true;
       player.current = replayer;
       timeline.current = prepared;
       position.current = prepared.start;
       replayer.on(ReplayerEvents.Finish, () => {
+        if (controller.signal.aborted) return;
         position.current = prepared.end;
-        setPlaying(false);
+        advanceAfterFinish();
       });
       setCursor(replayer.wrapper.querySelector<HTMLElement>(".replayer-mouse"));
+      // Prepare the opening frame while the step title is displayed.
+      replayer.pause(prepared.start);
       setStatus("ready");
-      if (playOnLoad) {
-        replayer.play(prepared.start);
-        setPlaying(true);
-      } else {
-        replayer.pause(prepared.start);
-      }
+      startPlayback();
     }
 
     load().catch(() => {
@@ -370,6 +567,7 @@ function DemoPlayback({
 
     return () => {
       controller.abort();
+      window.clearTimeout(titleTimer);
       observer?.disconnect();
       replayer?.destroy();
       player.current = null;
@@ -378,32 +576,8 @@ function DemoPlayback({
   }, [attempt, recordingUrl, chapterId, subtitles, playOnLoad]);
 
   useEffect(() => {
-    const strip = stepStrip.current;
-    const activeItem = strip?.children[activeStepIndex];
-    if (activeItem instanceof HTMLElement && strip) {
-      const left = activeItem.offsetLeft - (strip.clientWidth - activeItem.offsetWidth) / 2;
-      strip.scrollTo({
-        left,
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-      });
-      if (focusActiveCard.current) {
-        focusActiveCard.current = false;
-        activeItem.querySelector("button")?.focus({ preventScroll: true });
-      }
-    }
-  }, [optionsOpen, activeStepIndex]);
-
-  useEffect(() => {
-    const list = transcript.current;
-    const activeLine = list?.children[subtitleIndex];
-    if (list && activeLine instanceof HTMLElement && transcriptVisible) {
-      list.scrollTop = activeLine.offsetTop - (list.clientHeight - activeLine.offsetHeight) / 2;
-    }
-  }, [optionsOpen, subtitleIndex, transcriptVisible]);
-
-  useEffect(() => {
-    if (waitingTarget) hotspot.current?.focus({ preventScroll: true });
-  }, [waitingTarget]);
+    if (waitingTarget && !optionsOpen) hotspot.current?.focus({ preventScroll: true });
+  }, [waitingTarget, optionsOpen]);
 
   const playFromPosition = () => {
     const replayer = player.current;
@@ -438,40 +612,31 @@ function DemoPlayback({
     if (!enabled) setWaitingTarget(null);
   };
 
-  const navigate = (item: DemoStep) => onNavigate(item.id, playing || waitingTarget !== null);
+  const navigate = (item: DemoStep) => onNavigate(item.id, playing || waitingTarget !== null || (showStepTitle && playOnLoad));
 
   return (
     <section
-      aria-label={step.label[lang]}
+      aria-label={title[lang]}
       lang={lang === "ml" ? "ml" : "en"}
-      className={cn("relative grid h-full min-h-0 overflow-hidden", optionsOpen
-        ? "grid-rows-[minmax(0,1fr)_180px] bg-linear-to-br from-[#e6f1d9] via-[#faf7ed] to-[#dbeaf2] pb-[env(safe-area-inset-bottom)] lg:grid-cols-2 lg:grid-rows-1 lg:pb-0"
-        : "grid-rows-[minmax(0,1fr)]")}
+      className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-linear-to-b from-[#f1f5ed] via-[#f7f8f4] to-[#fafaf7] text-gray-900 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-30 flex gap-2">
-        <Button
-          type="button"
-          size="icon"
-          variant="outline"
-          aria-label={labels.options}
-          aria-expanded={optionsOpen}
-          className="rounded-full bg-white/95 text-primary-950 shadow-md"
-          onClick={onToggleOptions}
-        >
-          <Ellipsis aria-hidden="true" className="size-5" />
-        </Button>
+      <header className="mx-auto flex w-full max-w-lg items-center justify-between gap-4 px-4 py-2 sm:px-6">
+        <h2 className="min-w-0 text-base font-semibold tracking-tight sm:text-lg">{title[lang]}</h2>
         {onClose && (
-          <Button type="button" size="icon" variant="outline" aria-label={labels.close} className="rounded-full bg-white/95 text-primary-950 shadow-md" onClick={onClose}>
-            <X aria-hidden="true" className="size-5" />
-          </Button>
+          <button type="button"  aria-label={labels.close}   onClick={onClose}>
+            <X aria-hidden="true" className="size-4" />
+          </button>
         )}
-      </div>
+      </header>
 
-      <div className="flex min-h-0 min-w-0 flex-col  p-3 sm:p-4 lg:p-6">
+      <div className="flex min-h-0 min-w-0 flex-col px-3 py-1 sm:px-6">
         <div ref={viewport} className="relative grid min-h-0 flex-1 place-items-center">
           <div
             data-slot="demo-frame"
-            className={cn("relative isolate h-[var(--demo-frame-height)] w-[var(--demo-frame-width)] overflow-hidden rounded-2xl bg-white shadow-[0_10px_28px_-9px_#243f3a66] ring-5 ring-white sm:rounded-3xl", status !== "ready" && "invisible")}
+            className={cn(
+              "relative isolate h-[var(--demo-frame-height)] w-[var(--demo-frame-width)] overflow-hidden rounded-xl bg-white ring-1 ring-primary-950/10 shadow-[0_12px_36px_-12px_#20382026] sm:rounded-2xl",
+              status !== "ready" || showStepTitle ? "invisible" : styles.stepReplayReveal,
+            )}
           >
             <div ref={screen} className={`${styles.screen} absolute top-0 left-0 origin-top-left [&_iframe]:!max-w-none`}>
               {waitingTarget && (
@@ -485,129 +650,190 @@ function DemoPlayback({
                 />
               )}
             </div>
+            <div
+              role="status"
+              aria-atomic="true"
+              className={cn(
+                "pointer-events-none absolute inset-x-2 z-10 flex justify-center text-center",
+                waitingTarget?.captionAtTop ? "top-[12%]" : "bottom-[22%]",
+              )}
+            >
+              {showSubtitles && activeSubtitle && (
+                <p className="max-w-md text-xs font-semibold leading-[1.65] text-white sm:text-sm">
+                  <span className="box-decoration-clone bg-black/80 px-1.5 py-0.5">
+                    {activeSubtitle}
+                  </span>
+                </p>
+              )}
+            </div>
           </div>
           {cursor && createPortal(
             <Pointer aria-hidden="true" className={styles.hand} fill="white" strokeWidth={1.75} />,
             cursor,
           )}
-          {status === "loading" && <p role="status" className="absolute inset-0 grid place-items-center text-sm text-gray-700">{labels.loading}</p>}
-          {status === "error" && (
+          {showStepTitle && (
+            <div data-slot="demo-step-title" className="absolute inset-0 z-30 grid place-items-center px-6">
+              <h3
+                className={cn(styles.stepTitleMotion, "max-w-md text-balance text-center text-3xl font-semibold leading-tight tracking-tight text-primary-950 sm:text-4xl")}
+                style={{ animationDuration: `${stepTitleDurationMs}ms` }}
+              >
+                {step.label[lang]}
+              </h3>
+            </div>
+          )}
+          {!showStepTitle && status === "loading" && <p role="status" className="absolute inset-0 grid place-items-center text-sm text-gray-600">{labels.loading}</p>}
+          {!showStepTitle && status === "error" && (
             <div className="absolute inset-0 grid place-content-center justify-items-center gap-2 px-6 text-center">
               <p role="status" className="text-sm text-gray-700">{labels.error}</p>
               <Button type="button" size="sm" variant="outline" onClick={() => { setStatus("loading"); setAttempt(attempt + 1); }}>{labels.retry}</Button>
             </div>
           )}
-          {status === "ready" && !optionsOpen && !playing && !waitingTarget && (
+          {!showStepTitle && status === "ready" && !playing && !waitingTarget && (
             <Button
               type="button"
               size="icon-lg"
               aria-label={labels.play}
               onClick={togglePlayback}
-              className="absolute top-1/2 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-lg"
+              className="absolute top-1/2 left-1/2 z-20 size-16 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/85 text-primary-950 shadow-lg ring-1 ring-primary-950/10 backdrop-blur-sm hover:bg-white"
             >
-              <Play aria-hidden="true" className="size-5" />
+              <Play aria-hidden="true" className="ml-0.5 size-7 fill-current" />
             </Button>
-          )}
-          {status === "ready" && (overlaySubtitle || waitingTarget) && (
-            <div
-              role="status"
-              aria-atomic="true"
-              className="pointer-events-none absolute inset-x-3 top-[max(3.75rem,calc(env(safe-area-inset-top)+3rem))] z-20 flex flex-col items-center gap-1.5 text-center text-sm leading-snug text-white lg:top-4"
-            >
-              {overlaySubtitle && <span className="max-w-lg rounded-sm bg-black px-2 py-1">{overlaySubtitle}</span>}
-              {waitingTarget && <span className="max-w-lg rounded-sm bg-black px-2 py-1">{labels.tapTarget}</span>}
-            </div>
           )}
         </div>
       </div>
 
-      {optionsOpen && (
-        <aside aria-label={labels.options} className="min-h-0 min-w-0   lg:pt-20 lg:pb-4">
-          <div className="mx-auto flex h-full w-full max-w-xl flex-col gap-1.5 lg:gap-3">
-           <ol
-              ref={transcript}
-              id={transcriptId}
-              aria-label={labels.transcript}
-              tabIndex={0}
-              hidden={!transcriptVisible}
-              className="relative mx-2 min-h-0   "
-            >
-              {subtitles.map((line, index) => (
-                index === subtitleIndex&&<li key={index} aria-current={index === subtitleIndex ? true : undefined} className="px-2.5 py-1 text-sm text-center  aria-current:font-medium aria-current:text-primary-950 lg:px-3 lg:py-2">
-                  {line[lang]}
-                </li>
-              ))}
-            </ol>
-           
-            <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] mt-[40px] items-center px-2 lg:px-4">
-              <Button
-                type="button"
-                size="icon-sm"
-                className={cn(controlButtonClass, "justify-self-start")}
-                variant={transcriptVisible ? "default" : "outline"}
-                aria-label={transcriptToggleLabel}
-                title={transcriptToggleLabel}
-                aria-expanded={transcriptVisible}
-                aria-controls={transcriptId}
-                disabled={subtitles.length === 0}
-                onClick={onToggleTranscript}
-              >
-                {transcriptVisible ? <Captions aria-hidden="true" /> : <CaptionsOff aria-hidden="true" />}
-              </Button>
-              <div className="flex items-center gap-1.5 lg:gap-2.5">
-                <Button type="button" size="icon-sm" className={controlButtonClass} variant="outline" aria-label={labels.previous} disabled={!previousStep} onClick={() => previousStep && navigate(previousStep)}>
-                  <SkipBack aria-hidden="true" />
-                </Button>
-                <Button type="button" size="icon-sm" className={controlButtonClass} aria-label={playing ? labels.pause : labels.play} disabled={status !== "ready" || waitingTarget !== null} onClick={togglePlayback}>
-                  {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-                </Button>
-                <Button type="button" size="icon-sm" className={controlButtonClass} variant="outline" aria-label={labels.next} disabled={!nextStep} onClick={() => nextStep && navigate(nextStep)}>
-                  <SkipForward aria-hidden="true" />
-                </Button>
-              </div>
-              <Button type="button" size="icon-sm" className={cn(controlButtonClass, "justify-self-end")} variant={guided ? "default" : "outline"} aria-label={labels.clickAlong} title={labels.clickAlong} aria-pressed={guided} disabled={status !== "ready" || !timeline.current?.targets.length} onClick={toggleGuided}>
-                <Pointer aria-hidden="true" />
-              </Button>
-            </div>
-
-            {steps.length > 0 && (
-              <div className="relative shrink-0 mt-3">
-                <ol
-                  ref={stepStrip}
-                  aria-label={labels.steps}
-                  className="relative flex snap-x snap-proximity scroll-px-3 overflow-x-auto overscroll-x-contain border-y border-primary-100 bg-primary-50 px-3 [scrollbar-width:none] lg:[scrollbar-width:thin]"
-                >
-                  {steps.map((item, index) => {
-                    const active = index === activeStepIndex;
-                    const done = completedSteps.has(item.id);
-                    const stateClass = active ? "bg-primary-700 text-white" : "text-primary-950 hover:bg-primary-100";
-                    return (
-                      <li key={item.id} className="min-w-40 shrink-0 snap-center sm:min-w-48">
-                        <button type="button" aria-current={active ? "step" : undefined} className={cn(stepButtonClass, stateClass)} onClick={() => navigate(item)}>
-                          <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center">
-                            {active && playing ? <Play className="size-4 fill-current" /> : done ? <Check className="size-4" /> : index + 1}
-                          </span>
-                          <span>
-                            {item.label[lang]}
-                            {active && playing && <span className="sr-only"> · {labels.playing}</span>}
-                            {done && <span className="sr-only"> · {labels.completed}</span>}
-                          </span>
-                          {active && playing && done && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-                <div aria-hidden="true" className="pointer-events-none absolute inset-y-px left-0 w-3 bg-linear-to-r from-white to-transparent" />
-                <div aria-hidden="true" className="pointer-events-none absolute inset-y-px right-0 w-3 bg-linear-to-l from-white to-transparent" />
-              </div>
-            )}
-
-            
-            {/* {transcriptVisible && status === "ready" && <span role="status" className="sr-only">{subtitle}</span>} */}
+      <footer className="mx-auto w-full max-w-lg px-4 pt-3 pb-2 sm:px-6">
+        <div className={cn("flex items-baseline justify-between gap-3", showStepTitle && "invisible")}>
+          <h3 className="min-w-0 text-sm font-semibold leading-snug sm:text-base">{step.label[lang]}</h3>
+          <span className="shrink-0 text-xs tabular-nums text-gray-500" aria-label={labels.steps}>
+            {activeStepIndex + 1} / {steps.length}
+          </span>
+        </div>
+        {waitingTarget && (
+          <p role="status" className="mt-1 text-sm font-medium leading-relaxed text-primary-900">{labels.tapTarget}</p>
+        )}
+        <div className="mt-1.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-gray-900/10 pt-1.5">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className={cn(controlButtonClass, "justify-self-start", guided && "bg-primary-100 text-primary-950 hover:bg-primary-200 hover:text-primary-950")}
+            aria-label={labels.clickAlong}
+            title={labels.clickAlong}
+            aria-pressed={guided}
+            disabled={showStepTitle || status !== "ready" || !timeline.current?.targets.length}
+            onClick={toggleGuided}
+          >
+            <Pointer aria-hidden="true" className="size-4" />
+          </Button>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <Button type="button" size="icon" className={controlButtonClass} variant="ghost" aria-label={labels.previous} disabled={!previousStep} onClick={() => previousStep && navigate(previousStep)}>
+              <SkipBack aria-hidden="true" className="size-4 fill-current" />
+            </Button>
+            <Button type="button" size="icon" className="size-8 rounded-full bg-primary-800 text-white shadow-none hover:bg-primary-900 focus-visible:ring-primary-300" aria-label={playing ? labels.pause : labels.play} disabled={showStepTitle || status !== "ready" || waitingTarget !== null} onClick={togglePlayback}>
+              {playing ? <Pause aria-hidden="true" className="size-4 fill-current" /> : <Play aria-hidden="true" className="ml-0.5 size-4 fill-current" />}
+            </Button>
+            <Button type="button" size="icon" className={controlButtonClass} variant="ghost" aria-label={labels.next} disabled={!nextStep} onClick={() => nextStep && navigate(nextStep)}>
+              <SkipForward aria-hidden="true" className="size-4 fill-current" />
+            </Button>
           </div>
-        </aside>
-      )}
+          <div className="flex items-center justify-self-end gap-1">
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className={cn(controlButtonClass, showSubtitles && "bg-primary-100 text-primary-950 hover:bg-primary-200")}
+              aria-label={labels.subtitles}
+              title={labels.subtitles}
+              aria-pressed={showSubtitles}
+              onClick={() => onShowSubtitlesChange(!showSubtitles)}
+            >
+              {showSubtitles ? <Captions aria-hidden="true" className="size-4" /> : <CaptionsOff aria-hidden="true" className="size-4" />}
+            </Button>
+            <Button
+              ref={optionsButton}
+              type="button"
+              size="icon"
+              variant="ghost"
+              className={controlButtonClass}
+              aria-label={labels.options}
+              title={labels.options}
+              aria-haspopup="dialog"
+              aria-expanded={optionsOpen}
+              // The popover can dismiss on pointer down before the button's click fires.
+              onPointerDown={() => { optionsWasOpen.current = optionsOpen; }}
+              onClick={(event) => setOptionsOpen(!(event.detail > 0 ? optionsWasOpen.current : optionsOpen))}
+            >
+              <Ellipsis aria-hidden="true" className="size-5" />
+            </Button>
+          </div>
+        </div>
+
+        <ResponsivePopover
+          open={optionsOpen}
+          onOpenChange={setOptionsOpen}
+          title={labels.steps}
+          popoverAnchor={optionsButton}
+          popoverSide="top"
+          compact
+          className="border-primary-100 bg-white text-gray-900 ring-primary-950/10 shadow-xl md:w-80 md:max-w-[calc(100vw-2rem)]"
+          contentClassName="md:max-h-[min(70dvh,32rem)]"
+        >
+          <div className="px-1 pb-2 pt-1">
+            <div className="mb-2 border-b border-gray-200 px-2 pb-3">
+              <h3 className="mb-2 hidden text-sm font-semibold text-gray-900 md:block">{labels.steps}</h3>
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={showTranscripts}
+                  onChange={(event) => onShowTranscriptsChange(event.target.checked)}
+                  className="size-4 accent-primary-700"
+                />
+                {labels.showTranscript}
+              </label>
+            </div>
+            <ol aria-label={labels.steps} className="space-y-1">
+              {steps.map((item, index) => {
+                const active = index === activeStepIndex;
+                const done = completedSteps.has(item.id);
+                const stateClass = active ? "bg-primary-50 text-primary-950" : "text-gray-700 hover:bg-gray-50";
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      aria-current={active ? "step" : undefined}
+                      className={cn(stepButtonClass, stateClass)}
+                      onClick={() => {
+                        setOptionsOpen(false);
+                        navigate(item);
+                      }}
+                    >
+                      <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center">
+                        {active && playing ? <Play className="size-4 fill-current" /> : done ? <Check className="size-4" /> : index + 1}
+                      </span>
+                      <span>
+                        {item.label[lang]}
+                        {active && playing && <span className="sr-only"> · {labels.playing}</span>}
+                        {done && <span className="sr-only"> · {labels.completed}</span>}
+                      </span>
+                      {active && playing && done && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+                    </button>
+                    {showTranscripts && item.demo.subtitles.length > 0 && (
+                      <ul aria-label={labels.transcript} className="ml-8 space-y-1 px-2 py-2 text-xs leading-relaxed text-gray-600">
+                        {item.demo.subtitles.map((line, lineIndex) => (
+                          <li key={lineIndex} aria-current={active && lineIndex === subtitleIndex ? true : undefined} className="aria-current:font-semibold aria-current:text-primary-950">
+                            {line[lang]}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </ResponsivePopover>
+      </footer>
     </section>
   );
 }

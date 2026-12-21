@@ -20,6 +20,10 @@ import {
   School, Plus, Loader2, BookOpen, Users, Trash2, Search, ChevronRight, GraduationCap,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminTour } from "@/components/admin/tour/AdminTour";
+import { adminClassTour } from "@/components/admin/tour/adminTours";
+import { useAdminTourScope } from "@/lib/admin-tour-progress";
+import { markAdminClassTourStep, type AdminClassTourStep } from "@/lib/admin-class-tour";
 
 const DIVISION_OPTIONS = ["A", "B", "C", "D"];
 
@@ -51,6 +55,7 @@ export default function AdminClassesPage() {
   const isAdmin = user?.actorType === "CLIENT_ADMIN" || user?.actorType === "SUPER_ADMIN";
 
   const qc = useQueryClient();
+  const tourScope = useAdminTourScope();
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedClass, setSelectedClass] = useState<ClassRecord | null>(null);
@@ -96,6 +101,11 @@ export default function AdminClassesPage() {
   );
 
   const classes = classesData ?? [];
+  useEffect(() => {
+    if (!classesData || classesError) return;
+    markAdminClassTourStep(tourScope, "classes/view-list");
+    if (searchQuery) markAdminClassTourStep(tourScope, "classes/search");
+  }, [classesData, classesError, searchQuery, tourScope]);
   const gradeLevels = gradeLevelsData ?? [];
   const teachers = teachersData?.data ?? [];
   const [actionError, setActionError] = useState<string | null>(null);
@@ -138,6 +148,7 @@ export default function AdminClassesPage() {
           classTeacherId: form.classTeacherId || null,
           status: form.status,
         } as UpdateClassPayload);
+        markAdminClassTourStep(tourScope, "classes/edit");
         toast.success("Class updated successfully");
       } else {
         await createClass(cid, token, {
@@ -147,6 +158,7 @@ export default function AdminClassesPage() {
           classTeacherId: form.classTeacherId || null,
           accademicYearId: user?.defaultAcademicYearId ?? undefined,
         } as CreateClassPayload);
+        markAdminClassTourStep(tourScope, "classes/add");
         toast.success("Class created successfully");
       }
       qc.invalidateQueries({ queryKey: queryKeys.classes.all });
@@ -164,6 +176,7 @@ export default function AdminClassesPage() {
     setActionError(null);
     try {
       await deleteClass(cid, token, deleteTarget.id);
+      markAdminClassTourStep(tourScope, "classes/deactivate");
       toast.success("Class deleted successfully");
       qc.invalidateQueries({ queryKey: queryKeys.classes.all });
       setShowDeleteConfirm(false);
@@ -176,6 +189,25 @@ export default function AdminClassesPage() {
     }
   };
 
+  const goToTourStep = (step: AdminClassTourStep) => {
+    const needsClass = step === "classes/view-details" || step === "classes/edit" || step === "classes/deactivate";
+    let target = needsClass ? "classes/view-details" : step;
+    if (needsClass && !classes.length) {
+      if (searchInput) {
+        setSearchInput("");
+        setSearchQuery("");
+        target = "classes/search";
+      } else {
+        target = "classes/add";
+      }
+    }
+    requestAnimationFrame(() => {
+      const element = document.querySelector<HTMLElement>(`[data-class-tour-target="${target}"]`);
+      element?.scrollIntoView({ block: "nearest" });
+      element?.focus({ preventScroll: true });
+    });
+  };
+
   const stats = [
     { label: searchQuery ? "Matching classes" : "Classes", value: classes.length, icon: School },
     { label: "Students", value: classes.reduce((total, item) => total + (item.studentCount ?? 0), 0), icon: Users },
@@ -185,7 +217,12 @@ export default function AdminClassesPage() {
 
   return (
     <DashboardLayout>
-      <PageHeader title="Classes" />
+      <PageHeader title="Classes" showActionOnMobile action={
+        <AdminTour tour={adminClassTour} iconOnly getStepAction={(step, lang) => ({
+          label: lang === "ml" ? "ഈ ഘട്ടം ചെയ്യൂ" : "Try this step",
+          onClick: () => goToTourStep(step),
+        })} />
+      } />
 
       <div className="space-y-5 pb-24 lg:pb-20">
         {error && <ApiErrorBanner message={error} onRetry={() => qc.invalidateQueries({ queryKey: queryKeys.classes.all })} />}
@@ -195,6 +232,7 @@ export default function AdminClassesPage() {
           <Input
             type="search"
             aria-label="Search classes"
+            data-class-tour-target="classes/search"
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
             placeholder="Search classes…"
@@ -218,7 +256,7 @@ export default function AdminClassesPage() {
         )}
 
         <section aria-labelledby="classes-list-title">
-          <h2 id="classes-list-title" className="mb-2 px-1 text-sm font-semibold text-gray-700">All classes</h2>
+          <h2 id="classes-list-title" tabIndex={-1} data-class-tour-target="classes/view-list" className="mb-2 px-1 text-sm font-semibold text-gray-700">All classes</h2>
           <div className="divide-y divide-gray-100 overflow-hidden rounded-2xl bg-white">
             {loadingClasses ? Array.from({ length: 4 }, (_, index) => (
               <div key={index} className="flex items-center gap-3 px-4 py-4">
@@ -232,7 +270,12 @@ export default function AdminClassesPage() {
                 key={classRecord.id}
                 type="button"
                 aria-haspopup="dialog"
-                onClick={() => { setStudentPage(1); setSelectedClass(classRecord); }}
+                data-class-tour-target="classes/view-details"
+                onClick={() => {
+                  setStudentPage(1);
+                  setSelectedClass(classRecord);
+                  markAdminClassTourStep(tourScope, "classes/view-details");
+                }}
                 className="flex w-full items-center gap-3 px-4 py-4 text-left transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500"
               >
                 <span className="min-w-0 flex-1">
@@ -251,7 +294,7 @@ export default function AdminClassesPage() {
       </div>
 
       {isAdmin && (
-        <Button type="button" size="lg" onClick={openAdd} className="fixed bottom-[92px] left-1/2 z-40 -translate-x-1/2 rounded-xl shadow-lg lg:bottom-6">
+        <Button type="button" size="lg" data-class-tour-target="classes/add" onClick={openAdd} className="fixed bottom-[92px] left-1/2 z-40 -translate-x-1/2 rounded-xl shadow-lg lg:bottom-6">
           <Plus aria-hidden="true" className="size-4" /> Add Class
         </Button>
       )}

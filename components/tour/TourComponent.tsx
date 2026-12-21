@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from "react";
-import { ArrowRight, CirclePlay, X } from "lucide-react";
+import { ArrowRight, BookOpen, CirclePlay, Dot, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ResponsivePopover } from "@/components/ui/responsivePopover";
@@ -28,7 +28,7 @@ const copy = {
   },
 };
 
-const ribbonSegment = "grid min-w-0 place-items-center px-1 py-1 text-[11px]  font-semibold leading-tight";
+const ribbonSegment = "grid w-max shrink-0 place-items-center whitespace-nowrap px-1 py-1 text-[11px] font-semibold leading-tight";
 
 export type TourStep<StepId extends string> = {
   id: StepId;
@@ -48,6 +48,7 @@ type TourComponentProps<StepId extends string> = {
   completionMessage: TourText;
   steps: readonly TourStep<StepId>[];
   completedSteps: ReadonlySet<StepId>;
+  iconOnly?: boolean;
   introSeen: boolean;
   lang: TourLanguage;
   onLanguageChange: (lang: TourLanguage) => void;
@@ -63,6 +64,7 @@ export function TourComponent<StepId extends string>({
   completionMessage,
   steps,
   completedSteps,
+  iconOnly = false,
   introSeen,
   lang,
   onLanguageChange,
@@ -103,15 +105,26 @@ export function TourComponent<StepId extends string>({
       <Button
         ref={setAnchor}
         type="button"
-        size="sm"
-        variant="outline"
-        className="gap-2 rounded-full border-primary-200 bg-primary-50 text-primary-900 shadow-none"
+        size={iconOnly ? "icon-xs" : "sm"}
+        variant={iconOnly ? "ghost" : "outline"}
+        className={cn(
+          "shadow-none",
+          iconOnly ? "size-8 rounded-md" : "gap-2 rounded-full border-primary-200 bg-primary-50 text-primary-900",
+        )}
+        aria-label={iconOnly ? `${title[lang]} · ${percent}% · ${progressSummary}` : undefined}
+        title={iconOnly ? `${title[lang]} · ${percent}%` : undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => changeOpen(!open)}
       >
-        {title[lang]}
-        <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-xs font-semibold tabular-nums">{percent}%</span>
+        {iconOnly ? (
+          <BookOpen aria-hidden="true" className="size-4" style={{ color: `hsl(${percent * 1.2} 85% 37%)` }} />
+        ) : (
+          <>
+            {title[lang]}
+            <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-xs font-semibold tabular-nums">{percent}%</span>
+          </>
+        )}
       </Button>
 
       <ResponsivePopover
@@ -126,8 +139,9 @@ export function TourComponent<StepId extends string>({
       >
         <div lang={lang === "ml" ? "ml" : "en"} className="relative isolate px-4 pt-2 pb-6 text-center">
           <div aria-hidden="true" className="absolute inset-0 -z-20 hidden rounded-[2rem] bg-primary-50/85 backdrop-blur-sm md:block" />
-          <div aria-hidden="true" className="absolute inset-x-0 top-[7.25rem] bottom-0 -z-10 rounded-t-[2rem] bg-white md:rounded-[2rem]" />
-          <div className="relative z-10 flex items-start justify-between gap-2">
+       
+           <div aria-hidden="true" className="absolute inset-x-0 top-[7.25rem] bottom-0 -z-10 rounded-t-[2rem] bg-white md:rounded-[2rem]" />
+          {/* <div className="relative z-10 flex items-start justify-between gap-2">
             <div className="flex gap-0.5 rounded-full bg-white/95 p-0.5 shadow-sm" role="group" aria-label={labels.language}>
               {(["ml", "eng"] as const).map((language) => (
                 <button
@@ -153,7 +167,7 @@ export function TourComponent<StepId extends string>({
             >
               <X aria-hidden="true" className="size-4" />
             </button>
-          </div>
+          </div> */}
 
           <div className="relative mx-auto -mt-3 w-[clamp(10rem,59vw,15rem)]">
             <img src={coverImage} alt="" width={800} height={800} className="block aspect-square w-full object-contain" />
@@ -181,22 +195,27 @@ export function TourComponent<StepId extends string>({
 
           {activeStep && (
             <div className="mt-6 w-full">
-              <div className="w-full max-w-full -rotate-[2deg] overflow-hidden border-y border-primary-200 bg-primary-50 text-primary-900">
-                <div className={cn(styles.ribbonTrack, "flex w-[200%]")}>
+              <div className="relative w-full max-w-full -rotate-[2deg] overflow-hidden border-y border-primary-200 text-primary-900">
+                <div className={cn(styles.ribbonTrack, "flex w-max min-w-[200%]")}>
                   {(["original", "repeat"] as const).map((copy) => (
                     <div
                       key={copy}
                       aria-hidden={copy === "repeat" || undefined}
-                      className="grid min-h-8 w-1/2 shrink-0 grid-cols-[1fr_1.22fr_1fr]"
+                      className="flex min-h-8 min-w-max flex-1 items-center justify-around gap-1"
                     >
                       <span className={ribbonSegment}>{stepsLabel?.[lang] ?? title[lang]}</span>
-                      <span aria-current={copy === "original" ? "step" : undefined} className={cn(ribbonSegment, "bg-primary text-primary-foreground")}>
+                      <Dot aria-hidden="true" className="size-4 shrink-0 text-primary-400" />
+                      <span aria-current={copy === "original" ? "step" : undefined} className={cn(ribbonSegment, "rounded-full bg-primary-100/60 px-2")}>
                         {activeStep.label[lang]}
                       </span>
+                      <Dot aria-hidden="true" className="size-4 shrink-0 text-primary-400" />
                       <span className={ribbonSegment}>{progressSummary}</span>
+                      <Dot aria-hidden="true" className="size-4 shrink-0 text-primary-400" />
                     </div>
                   ))}
                 </div>
+                <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-linear-to-r from-white to-transparent" />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-linear-to-l from-white to-transparent" />
               </div>
 
               <div className="mt-6">
@@ -237,6 +256,7 @@ export function TourComponent<StepId extends string>({
       {open && selectedStep && (
         <Suspense fallback={<p role="status" className="fixed inset-0 z-50 grid place-items-center bg-white text-sm text-gray-600">{labels.loading}</p>}>
           <DemoPlayer
+            title={title}
             step={selectedStep}
             steps={steps}
             completedSteps={completedSteps}

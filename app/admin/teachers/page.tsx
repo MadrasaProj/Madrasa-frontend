@@ -1,3 +1,6 @@
+import { AdminModuleTour } from "@/components/admin/tour/AdminModuleTour";
+import { adminTeachersTour } from "@/components/admin/tour/moduleTours";
+import { markAdminTourStep, useAdminTourScope } from "@/lib/admin-tour-progress";
 import { FormSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { DatePickerDrawer } from "@/components/DatePickerDrawer";
@@ -60,6 +63,7 @@ function paginationItems(current: number, total: number): Array<number | "ellips
 export default function AdminTeachersPage() {
  const { user, accessToken, activeClientId } = useAuthStore();
  const { lang } = useLanguageStore();
+ const tourScope = useAdminTourScope();
  const cid = activeClientId ?? "";
  const token = accessToken ?? "";
  const isPeriodBased = user?.attendanceMode === "PERIOD_BASED";
@@ -133,12 +137,14 @@ export default function AdminTeachersPage() {
  });
  setTeachers(data.data ?? []);
  setTotal(data.total ?? data.data?.length ?? 0);
+ markAdminTourStep(tourScope, "teachers/view-list");
+ if (srch.trim()) markAdminTourStep(tourScope, "teachers/search");
  } catch (e) {
  setError((e as Error).message);
  } finally {
  setLoading(false);
  }
- }, [cid, token]);
+ }, [cid, token, tourScope]);
 
  useEffect(() => {
  load(search, page, DEFAULT_PAGE_SIZE, sortBy, sortDir);
@@ -173,6 +179,7 @@ export default function AdminTeachersPage() {
     setDeleting(true);
     try {
       await deleteTeacher(cid, token, editTarget.id);
+      markAdminTourStep(tourScope, "teachers/delete");
       toast.success("Teacher deleted successfully");
       setShowDeleteConfirm(false);
       setShowDrawer(false);
@@ -271,6 +278,7 @@ export default function AdminTeachersPage() {
   if (fNewPassword.trim()) payload.password = fNewPassword.trim();
   if (isPeriodBased) payload.subjectIds = [...fSubjectIds];
   await updateTeacher(cid, token, editTarget.id, payload);
+  markAdminTourStep(tourScope, "teachers/edit");
   toast.success("Teacher updated successfully");
   } else {
   const payload: CreateTeacherPayload = {
@@ -290,6 +298,7 @@ export default function AdminTeachersPage() {
   if (fEmergencyName.trim()) payload.emergencyContactName = fEmergencyName.trim();
   if (fEmergencyPhone.trim()) payload.emergencyContactPhone = fEmergencyPhone.trim();
   await createTeacher(cid, token, payload);
+  markAdminTourStep(tourScope, "teachers/add");
   toast.success("Teacher created successfully");
   }
   setShowDrawer(false);
@@ -373,13 +382,14 @@ export default function AdminTeachersPage() {
      }),
     createBulk: async (rows) => {
      const res = await bulkUpsertTeachers(cid, token, rows);
+     if (res.created + res.updated > 0) markAdminTourStep(tourScope, "teachers/import");
      return {
       imported: (res.results ?? []).map((r) => ({ rowIndex: r.rowIndex, action: r.action })),
       failed: (res.errors ?? []).map((e) => ({ rowIndex: e.rowIndex, message: e.message })),
      };
     },
   }),
-  [cid, token],
+  [cid, token, tourScope],
  ); // eslint-disable-line
 
  // ── Subjects grouped by class ───────────────────────────────────────────────
@@ -418,7 +428,14 @@ export default function AdminTeachersPage() {
 
  return (
   <DashboardLayout>
-   <PageHeader title={t("adminPages", "teachersTitle", lang)} />
+   <PageHeader title={t("adminPages", "teachersTitle", lang)} showActionOnMobile action={<AdminModuleTour tour={adminTeachersTour} onGoToStep={(step) => {
+     if (step === "teachers/add") openAdd();
+     else if (step === "teachers/import") setShowImport(true);
+     else if (["teachers/view-profile", "teachers/edit", "teachers/delete"].includes(step) && teachers.length) {
+       setSelectedTeacher(teachers[0]);
+       markAdminTourStep(tourScope, "teachers/view-profile");
+     } else document.querySelector<HTMLElement>('[aria-label="Search teachers"]')?.focus();
+   }} />} />
 
    <div className="space-y-5 pb-20">
     {error && <ApiErrorBanner message={error} onRetry={() => load(search, page, DEFAULT_PAGE_SIZE, sortBy, sortDir)} />}
@@ -491,7 +508,7 @@ export default function AdminTeachersPage() {
         type="button"
         variant="ghost"
         aria-haspopup="dialog"
-        onClick={() => setSelectedTeacher(teacher)}
+        onClick={() => { setSelectedTeacher(teacher); markAdminTourStep(tourScope, "teachers/view-profile"); }}
         className="h-auto w-full justify-start gap-3 whitespace-normal px-4 py-4 text-left shadow-none transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500"
        >
         <span className="min-w-0 flex-1">

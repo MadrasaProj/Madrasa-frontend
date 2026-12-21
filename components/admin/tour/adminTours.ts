@@ -1,3 +1,6 @@
+import { adminSubjectsTour, adminTeachersTour, adminTeacherCheckinTour, adminAttendanceTour } from "./moduleTours";
+import { adminClassTourActions, adminClassTourSteps, type AdminClassTourStep } from "@/lib/admin-class-tour";
+import { classTourSubtitles } from "./classTourSubtitles";
 import { adminStudentTourActions, adminStudentTourSteps, type AdminStudentTourStep } from "@/lib/admin-student-tour";
 import type { AdminTourDefinition } from "./AdminTour";
 import { studentTourSubtitles } from "./studentTourSubtitles";
@@ -32,4 +35,24 @@ export const adminStudentTour: AdminTourDefinition<AdminStudentTourStep> = {
   }),
 };
 
-export const adminTours: readonly AdminTourDefinition<string>[] = [adminStudentTour];
+export const adminClassTour: AdminTourDefinition<AdminClassTourStep> = {
+  id: "classes",
+  title: { ml: "ക്ലാസ് ഗൈഡ്", eng: "Classes guide" },
+  stepsLabel: { ml: "ക്ലാസ് വിവരങ്ങൾ", eng: "Class records" },
+  headline: { ml: "ക്ലാസുകൾ കൈകാര്യം ചെയ്യാൻ തയ്യാറാണോ?", eng: "Ready to manage your classes?" },
+  modulePath: "/admin/classes",
+  moduleAction: { ml: "ക്ലാസുകൾ തുറക്കുക", eng: "Open Classes" },
+  coverImage: `${assetBase}imgs/onboarding/admin_ico.webp`,
+  completionMessage: { ml: "ക്ലാസ് ഗൈഡിലെ എല്ലാ ഘട്ടങ്ങളും പൂർത്തിയായി.", eng: "You’ve completed the Classes guide." },
+  steps: adminClassTourSteps.map((id) => ({
+    id,
+    ...adminClassTourActions[id],
+    demo: {
+      recordingUrl: `${assetBase}tour/admin/classes.json`,
+      chapterId: id,
+      subtitles: classTourSubtitles[id],
+    },
+  })),
+};
+
+export const adminTours: readonly AdminTourDefinition<string>[] = [adminStudentTour, adminClassTour, adminSubjectsTour, adminTeachersTour, adminTeacherCheckinTour, adminAttendanceTour];

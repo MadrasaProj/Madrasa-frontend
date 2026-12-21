@@ -32,5 +32,5 @@ export function AdminStudentTour({ onGoToStep, profileRecovery }: Props) {
     };
   };
 
-  return <AdminTour tour={adminStudentTour} getStepAction={getStepAction} />;
+  return <AdminTour tour={adminStudentTour} getStepAction={getStepAction} iconOnly />;
 }

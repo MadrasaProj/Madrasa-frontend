@@ -19,6 +19,7 @@ export type AdminTourDefinition<StepId extends string> = {
 
 type AdminTourProps<StepId extends string> = {
   tour: AdminTourDefinition<StepId>;
+  iconOnly?: boolean;
   allowIntro?: boolean;
   getStepAction?: (step: StepId, lang: TourLanguage) => TourAction;
 };
@@ -31,6 +32,7 @@ export function AdminTour<StepId extends string>(props: AdminTourProps<StepId>) 
 function ScopedAdminTour<StepId extends string>({
   scope,
   tour,
+  iconOnly,
   allowIntro = true,
   getStepAction,
 }: AdminTourProps<StepId> & { scope: string }) {
@@ -53,8 +55,9 @@ function ScopedAdminTour<StepId extends string>({
       completionMessage={tour.completionMessage}
       steps={tour.steps}
       completedSteps={completedSteps}
+      iconOnly={iconOnly}
       introSeen={!allowIntro || Boolean(readTourValue(introKey))}
-      lang={preference === "eng" ? "eng" : "ml"}
+      lang={preference === "eng" ? "eng" : "eng"}
       onLanguageChange={(lang) => writeTourValue(languageKey, lang)}
       onDismiss={() => writeTourValue(introKey, "1")}
       getStepAction={getStepAction ?? ((_, lang) => ({ href: moduleHref, label: tour.moduleAction[lang] }))}

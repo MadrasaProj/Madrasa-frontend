@@ -1,3 +1,6 @@
+import { AdminModuleTour } from "@/components/admin/tour/AdminModuleTour";
+import { getAdminSubjectsTour } from "@/components/admin/tour/moduleTours";
+import { markAdminTourStep, useAdminTourScope } from "@/lib/admin-tour-progress";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { BookOpen, ChevronRight, GraduationCap, Loader2, Plus, Search, Users } from "lucide-react";
@@ -35,6 +38,7 @@ function subjectToForm(subject: SubjectRecord): FormState {
 
 export default function AdminSubjectsPage() {
   const { user, accessToken, activeClientId } = useAuthStore();
+  const tourScope = useAdminTourScope();
   const clientId = activeClientId ?? "";
   const token = accessToken ?? "";
   const location = useLocation();
@@ -101,6 +105,13 @@ export default function AdminSubjectsPage() {
     return () => controller.abort();
   }, [filterClassId, searchQuery, load]);
 
+  useEffect(() => {
+    if (loading || error || !clientId || !token) return;
+    markAdminTourStep(tourScope, "subjects/view-list");
+    if (filterClassId) markAdminTourStep(tourScope, "subjects/filter");
+    if (searchQuery) markAdminTourStep(tourScope, "subjects/search");
+  }, [loading, error, clientId, token, filterClassId, searchQuery, tourScope]);
+
   const openAdd = () => {
     setEditTarget(null);
     setForm({ ...EMPTY_FORM, classId: filterClassId });
@@ -131,6 +142,7 @@ export default function AdminSubjectsPage() {
           teacherId: isPeriodBased ? (form.teacherId || null) : undefined,
           status: form.status,
         });
+        markAdminTourStep(tourScope, "subjects/edit");
         toast.success("Subject updated successfully");
       } else {
         await createSubject(clientId, token, {
@@ -138,6 +150,7 @@ export default function AdminSubjectsPage() {
           classId: form.classId,
           teacherId: isPeriodBased && form.teacherId ? form.teacherId : undefined,
         });
+        markAdminTourStep(tourScope, "subjects/add");
         toast.success("Subject created successfully");
       }
       setShowDrawer(false);
@@ -165,6 +178,7 @@ export default function AdminSubjectsPage() {
       setBulkClassId("");
       setBulkTeacherId("");
       await load(filterClassId, searchQuery);
+      markAdminTourStep(tourScope, "subjects/sync-teacher");
       toast.success("Assigned teacher to " + result.updated + " subjects");
     } catch (cause) {
       const message = (cause as Error).message || "Failed to assign teacher";
@@ -187,6 +201,17 @@ export default function AdminSubjectsPage() {
     <DashboardLayout>
       <PageHeader
         title="Subjects"
+        showActionOnMobile
+        action={<AdminModuleTour tour={getAdminSubjectsTour(isPeriodBased)} onGoToStep={(step) => {
+          if (step === "subjects/add") openAdd();
+          else if (step === "subjects/sync-teacher" && isPeriodBased) { setBulkClassId(filterClassId); setShowBulkModal(true); }
+          else if (step === "subjects/filter") document.querySelector<HTMLElement>('[aria-label^="Filter by class"]')?.focus();
+          else if ((step === "subjects/edit" || step === "subjects/view-details") && subjects.length) {
+            setSelectedSubject(subjects[0]);
+            markAdminTourStep(tourScope, "subjects/view-details");
+          }
+          else document.querySelector<HTMLElement>('[aria-label="Search subjects"]')?.focus();
+        }} />}
         switcher={
           <ClassPicker
             title="Filter by class"
@@ -262,7 +287,7 @@ export default function AdminSubjectsPage() {
                 key={subject.id}
                 type="button"
                 aria-haspopup="dialog"
-                onClick={() => setSelectedSubject(subject)}
+                onClick={() => { setSelectedSubject(subject); markAdminTourStep(tourScope, "subjects/view-details"); }}
                 className="flex w-full items-center gap-3 px-4 py-4 text-left transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500"
               >
                 <span className="min-w-0 flex-1">
