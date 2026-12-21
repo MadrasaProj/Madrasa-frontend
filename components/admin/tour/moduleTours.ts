@@ -1,16 +1,20 @@
 import type { AdminTourDefinition } from "./AdminTour";
-import type { DemoSubtitle } from "@/components/tour/DemoPlayer";
+import type { DemoSource, DemoSubtitle } from "@/components/tour/DemoPlayer";
 import { subjectsTourSubtitles } from "./subjectsTourSubtitles";
+import { subjectsTourNarration } from "./subjectsTourNarration";
 import { teachersTourSubtitles } from "./teachersTourSubtitles";
+import { teachersTourNarration } from "./teachersTourNarration";
 import { teacherCheckinTourSubtitles } from "./teacherCheckinTourSubtitles";
+import { teacherCheckinTourNarration } from "./teacherCheckinTourNarration";
 import { attendanceTourSubtitles } from "./attendanceTourSubtitles";
+import { attendanceTourNarration } from "./attendanceTourNarration";
 
 const assetBase = import.meta.env.BASE_URL;
 
 type Copy = { ml: string; eng: string };
 type Step = { id: string; label: Copy; tourCommand: Copy; recording?: string };
 
-function defineTour(id: string, title: Copy, modulePath: string, subtitles: Record<string, readonly DemoSubtitle[]>, steps: Step[]): AdminTourDefinition<string> {
+function defineTour(id: string, title: Copy, modulePath: string, subtitles: Record<string, readonly DemoSubtitle[]>, narration: Record<string, NonNullable<DemoSource["narration"]>>, steps: Step[]): AdminTourDefinition<string> {
   return {
     id, title, modulePath,
     headline: { ml: title.ml + " തുടങ്ങാൻ തയ്യാറാണോ?", eng: `Ready to start the ${title.eng}?` },
@@ -19,12 +23,12 @@ function defineTour(id: string, title: Copy, modulePath: string, subtitles: Reco
     completionMessage: { ml: "ഗൈഡിലെ എല്ലാ ഘട്ടങ്ങളും പൂർത്തിയായി.", eng: `You’ve completed the ${title.eng}.` },
     steps: steps.map(({ recording = id, ...step }) => ({
       ...step, score: 1,
-      demo: { recordingUrl: `${assetBase}tour/admin/${recording}.json`, chapterId: step.id, subtitles: subtitles[step.id] ?? [] },
+      demo: { recordingUrl: `${assetBase}tour/admin/${recording}.json`, chapterId: step.id, subtitles: subtitles[step.id] ?? [], narration: narration[step.id] },
     })),
   };
 }
 
-export const adminSubjectsTour = defineTour("subjects", { ml: "വിഷയങ്ങൾ ഗൈഡ്", eng: "Subjects guide" }, "/admin/subjects", subjectsTourSubtitles, [
+export const adminSubjectsTour = defineTour("subjects", { ml: "വിഷയങ്ങൾ ഗൈഡ്", eng: "Subjects guide" }, "/admin/subjects", subjectsTourSubtitles, subjectsTourNarration, [
   { id: "subjects/view-list", label: { ml: "വിഷയങ്ങളുടെ പട്ടിക", eng: "View subjects" }, tourCommand: { ml: "വിഷയങ്ങളുടെ പട്ടികയും എണ്ണവും പരിശോധിക്കൂ.", eng: "Review the subject list and counts." } },
   { id: "subjects/filter", label: { ml: "ക്ലാസ് അനുസരിച്ച് തിരിക്കുക", eng: "Filter by class" }, tourCommand: { ml: "ഒരു ക്ലാസ് തിരഞ്ഞെടുത്ത് വിഷയങ്ങൾ പരിശോധിക്കൂ.", eng: "Choose a class to filter its subjects." } },
   { id: "subjects/search", label: { ml: "വിഷയം തിരയുക", eng: "Search subjects" }, tourCommand: { ml: "വിഷയത്തിന്റെ പേര് നൽകി തിരയൂ.", eng: "Search by subject name." } },
@@ -43,7 +47,7 @@ export function getAdminSubjectsTour(isPeriodBased: boolean) {
   return isPeriodBased ? adminSubjectsTour : classBasedSubjectsTour;
 }
 
-export const adminTeachersTour = defineTour("teachers", { ml: "അധ്യാപകർ ഗൈഡ്", eng: "Teachers guide" }, "/admin/teachers", teachersTourSubtitles, [
+export const adminTeachersTour = defineTour("teachers", { ml: "അധ്യാപകർ ഗൈഡ്", eng: "Teachers guide" }, "/admin/teachers", teachersTourSubtitles, teachersTourNarration, [
   { id: "teachers/view-list", label: { ml: "അധ്യാപകരുടെ പട്ടിക", eng: "View teachers" }, tourCommand: { ml: "അധ്യാപകരുടെ പട്ടിക പരിശോധിക്കൂ.", eng: "Review the teacher list." } },
   { id: "teachers/search", label: { ml: "അധ്യാപകനെ തിരയുക", eng: "Search teachers" }, tourCommand: { ml: "പേരോ യൂസർനെയിമോ നൽകി തിരയൂ.", eng: "Search by name or username." } },
   { id: "teachers/view-profile", label: { ml: "അധ്യാപകന്റെ വിവരങ്ങൾ", eng: "View a teacher profile" }, tourCommand: { ml: "ഒരു അധ്യാപകനെ തുറന്ന് വിവരങ്ങൾ പരിശോധിക്കൂ.", eng: "Open a teacher to review their profile." } },
@@ -53,14 +57,14 @@ export const adminTeachersTour = defineTour("teachers", { ml: "അധ്യാ�
   { id: "teachers/import", recording: "teachers-import", label: { ml: "അധ്യാപകരെ ഇംപോർട്ട് ചെയ്യുക", eng: "Import teachers" }, tourCommand: { ml: "ടെംപ്ലേറ്റ് ഉപയോഗിച്ച് അധ്യാപകരെ ചേർക്കൂ.", eng: "Use the import template to add teacher accounts." } },
 ]);
 
-export const adminTeacherCheckinTour = defineTour("teacher-checkin", { ml: "അധ്യാപക ഹാജർ ഗൈഡ്", eng: "Teacher Check-in guide" }, "/admin/teacher-attendance", teacherCheckinTourSubtitles, [
+export const adminTeacherCheckinTour = defineTour("teacher-checkin", { ml: "അധ്യാപക ഹാജർ ഗൈഡ്", eng: "Teacher Check-in guide" }, "/admin/teacher-attendance", teacherCheckinTourSubtitles, teacherCheckinTourNarration, [
   { id: "teacher-checkin/view-day", label: { ml: "ദിവസത്തെ ഹാജർ", eng: "View daily check-ins" }, tourCommand: { ml: "ഇന്നത്തെ അധ്യാപകരുടെ ചെക്ക് ഇൻ, ചെക്ക് ഔട്ട് പരിശോധിക്കൂ.", eng: "Review today’s teacher check-ins and check-outs." } },
   { id: "teacher-checkin/change-date", label: { ml: "തീയതി തിരഞ്ഞെടുക്കുക", eng: "Choose a date" }, tourCommand: { ml: "ഹാജർ പരിശോധിക്കാൻ മറ്റൊരു തീയതി തിരഞ്ഞെടുക്കൂ.", eng: "Choose another day to review attendance." } },
   { id: "teacher-checkin/search-teacher", label: { ml: "അധ്യാപകനെ തിരയുക", eng: "Search by teacher" }, tourCommand: { ml: "അധ്യാപകൻ അനുസരിച്ച് തിരഞ്ഞ് പേര് നൽകൂ.", eng: "Switch to By Teacher and search by name." } },
   { id: "teacher-checkin/view-history", label: { ml: "ഹാജർ ചരിത്രം പരിശോധിക്കുക", eng: "Review check-in history" }, tourCommand: { ml: "അധ്യാപകന്റെ ഹാജർ ചരിത്രം തുറക്കൂ.", eng: "Open a teacher’s check-in history." } },
 ]);
 
-export const adminAttendanceTour = defineTour("attendance", { ml: "ഹാജർ ഗൈഡ്", eng: "Attendance guide" }, "/admin/attendance", attendanceTourSubtitles, [
+export const adminAttendanceTour = defineTour("attendance", { ml: "ഹാജർ ഗൈഡ്", eng: "Attendance guide" }, "/admin/attendance", attendanceTourSubtitles, attendanceTourNarration, [
   { id: "attendance/overview", label: { ml: "ഹാജർ അവലോകനം", eng: "View attendance overview" }, tourCommand: { ml: "എല്ലാ ക്ലാസുകളുടെയും ഹാജർ പരിശോധിക്കൂ.", eng: "Review attendance across classes." } },
   { id: "attendance/select-class", label: { ml: "ക്ലാസിന്റെ ഹാജർ", eng: "View class attendance" }, tourCommand: { ml: "ഹാജർ പരിശോധിക്കാൻ ക്ലാസ് തിരഞ്ഞെടുക്കൂ.", eng: "Select a class to view its attendance." } },
   { id: "attendance/daily", label: { ml: "ദൈനംദിന ഹാജർ", eng: "View daily attendance" }, tourCommand: { ml: "ദൈനംദിന ഹാജർ തുറന്ന് വിവരങ്ങൾ പരിശോധിക്കൂ.", eng: "Open Daily and review recorded statuses." } },

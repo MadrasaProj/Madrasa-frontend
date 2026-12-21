@@ -17,10 +17,9 @@ export const subjectsTourSubtitles: Record<string, readonly DemoSubtitle[]> = {
     { atMs: 1050, ml: "ക്ലാസ്, അധ്യാപകൻ, നില എന്നിവ പരിശോധിക്കൂ.", eng: "Review the class, teacher and status." },
   ],
   "subjects/add": [
-    { atMs: 0, ml: "വിവരങ്ങൾ അടച്ച് തിരയൽ ഒഴിവാക്കൂ.", eng: "Close the details and clear the search." },
-    { atMs: 2837, ml: "‘Add Subject’ അമർത്തി പേര് നൽകൂ.", eng: "Select Add Subject and enter a name." },
-    { atMs: 6262, ml: "അധ്യാപകനെ തിരഞ്ഞെടുക്കൂ.", eng: "Choose an assigned teacher." },
-    { atMs: 8739, ml: "പുതിയ വിഷയം സേവ് ചെയ്യൂ.", eng: "Save the new subject." },
+    { atMs: 0, ml: "‘Add Subject’ അമർത്തി പേര് നൽകൂ.", eng: "Select Add Subject and enter a name." },
+    { atMs: 3425, ml: "അധ്യാപകനെ തിരഞ്ഞെടുക്കൂ.", eng: "Choose an assigned teacher." },
+    { atMs: 5902, ml: "പുതിയ വിഷയം സേവ് ചെയ്യൂ.", eng: "Save the new subject." },
   ],
   "subjects/edit": [
     { atMs: 0, ml: "പുതിയ വിഷയം തുറന്ന് ‘Edit subject’ അമർത്തൂ.", eng: "Open the new subject and select Edit subject." },

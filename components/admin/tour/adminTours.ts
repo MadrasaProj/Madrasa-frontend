@@ -1,6 +1,7 @@
 import { adminSubjectsTour, adminTeachersTour, adminTeacherCheckinTour, adminAttendanceTour } from "./moduleTours";
 import { adminClassTourActions, adminClassTourSteps, type AdminClassTourStep } from "@/lib/admin-class-tour";
 import { classTourSubtitles } from "./classTourSubtitles";
+import { classTourNarration } from "./classTourNarration";
 import { adminStudentTourActions, adminStudentTourSteps, type AdminStudentTourStep } from "@/lib/admin-student-tour";
 import type { AdminTourDefinition } from "./AdminTour";
 import { studentTourSubtitles } from "./studentTourSubtitles";
@@ -53,6 +54,7 @@ export const adminClassTour: AdminTourDefinition<AdminClassTourStep> = {
       recordingUrl: `${assetBase}tour/admin/classes.json`,
       chapterId: id,
       subtitles: classTourSubtitles[id],
+      narration: classTourNarration[id],
     },
   })),
 };

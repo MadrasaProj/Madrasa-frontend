@@ -13,11 +13,10 @@ export const teachersTourSubtitles: Record<string, readonly DemoSubtitle[]> = {
     { atMs: 1062, ml: "യൂസർനെയിം, നില, ക്ലാസുകൾ പരിശോധിക്കൂ.", eng: "Review username, status and assigned classes." },
   ],
   "teachers/add": [
-    { atMs: 0, ml: "വിവരങ്ങൾ അടച്ച് തിരയൽ ഒഴിവാക്കൂ.", eng: "Close details and clear the search." },
-    { atMs: 2766, ml: "‘Add Teacher’ അമർത്തൂ.", eng: "Select Add Teacher." },
-    { atMs: 3819, ml: "അധ്യാപകന്റെ മുഴുവൻ പേര് നൽകൂ.", eng: "Enter the teacher’s full name." },
-    { atMs: 6414, ml: "യൂസർനെയിമും പാസ്‌വേഡും നൽകൂ.", eng: "Enter a username and a password." },
-    { atMs: 11200, ml: "അധ്യാപക അക്കൗണ്ട് ചേർക്കൂ.", eng: "Create the teacher account." },
+    { atMs: 0, ml: "‘Add Teacher’ അമർത്തൂ.", eng: "Select Add Teacher." },
+    { atMs: 1053, ml: "അധ്യാപകന്റെ മുഴുവൻ പേര് നൽകൂ.", eng: "Enter the teacher’s full name." },
+    { atMs: 3648, ml: "യൂസർനെയിമും പാസ്‌വേഡും നൽകൂ.", eng: "Enter a username and a password." },
+    { atMs: 8434, ml: "അധ്യാപക അക്കൗണ്ട് ചേർക്കൂ.", eng: "Create the teacher account." },
   ],
   "teachers/edit": [
     { atMs: 0, ml: "പുതിയ അധ്യാപകനെ തുറന്ന് ‘Edit teacher’ അമർത്തൂ.", eng: "Open the new teacher and select Edit teacher." },

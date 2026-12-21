@@ -47,6 +47,7 @@ const stepTitleDurationMs = 3000;
 const approachAndHoldMs = 850;
 const pressWindowMs = 200;
 const subtitleLeadMs = 1400;
+const narrationGapMs = 2000;
 const finalHoldMs = 1100;
 const typingHoldMs = 650;
 const typingCharacterMs = 90;
@@ -257,7 +258,7 @@ function prepareChapter(recording: Recording, chapter: Chapter, subtitles: reado
         timestamp,
       });
       const cue = narration?.cues[subtitleIndex];
-      const narrationLeadMs = cue ? Math.ceil((cue.end - cue.start) * 1000) + 150 : 0;
+      const narrationLeadMs = cue ? Math.ceil((cue.end - cue.start) * 1000) + narrationGapMs : 0;
       subtitleIndex += 1;
       delay += Math.max(subtitleLeadMs, narrationLeadMs);
     }
