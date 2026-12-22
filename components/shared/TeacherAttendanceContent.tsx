@@ -183,8 +183,8 @@ export function TeacherAttendanceContent() {
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Teacher attendance view">
-          <TabsTrigger value="by-day">By Day</TabsTrigger>
-          <TabsTrigger value="by-teacher">By Teacher</TabsTrigger>
+          <TabsTrigger data-practice-target="checkin-day" value="by-day">By Day</TabsTrigger>
+          <TabsTrigger data-practice-target="checkin-teacher" value="by-teacher">By Teacher</TabsTrigger>
         </TabsList>
 
         <TabsContent value="by-day">
@@ -197,7 +197,7 @@ export function TeacherAttendanceContent() {
           ) : dayError ? (
             <ApiErrorBanner message={dayError} onRetry={loadDay} />
           ) : (
-            <div className="space-y-4">
+            <div data-practice-target="checkin-summary" className="space-y-4">
               <AttendanceStats
                 firstLabel="Teachers present"
                 firstValue={dayByTeacher.length}
@@ -244,7 +244,7 @@ export function TeacherAttendanceContent() {
                 const sessions = sessionsByTeacher[teacher.id] ?? [];
                 const days = new Set(sessions.map((session) => dateKey(session.date))).size;
                 return (
-                  <button key={teacher.id} type="button" onClick={() => { setSelectedTeacherId(teacher.id); markAdminTourStep(tourScope, "teacher-checkin/view-history"); }} className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition-colors hover:bg-gray-50">
+                  <button key={teacher.id} type="button" data-practice-target="checkin-profile" onClick={() => { setSelectedTeacherId(teacher.id); markAdminTourStep(tourScope, "teacher-checkin/view-history"); }} className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition-colors hover:bg-gray-50">
                     <span className="min-w-0 truncate text-sm font-semibold text-gray-900">{teacher.name}</span>
                     <span className="shrink-0 text-right text-xs font-medium tabular-nums text-gray-500">{days} / {totalTrackedDays} days</span>
                   </button>
@@ -255,7 +255,7 @@ export function TeacherAttendanceContent() {
 
           <ResponsivePopover open={!!selectedTeacherId} onOpenChange={(open) => { if (!open) setSelectedTeacherId(""); }} title={selectedTeacherName} fullHeight >
             <AttendanceStats firstLabel="Attendance days" firstValue={selectedTeacherGrouped.length} secondLabel="Total sessions" secondValue={selectedTeacherSessions.length} />
-            <div className="divide-y divide-gray-100 overflow-hidden rounded-2xl bg-white">
+            <div data-practice-target="checkin-history" className="divide-y divide-gray-100 overflow-hidden rounded-2xl bg-white">
               {selectedTeacherGrouped.length === 0 ? (
                 <p className="px-4 py-10 text-center text-sm text-gray-500">No attendance records found</p>
               ) : selectedTeacherGrouped.map(({ date, sessions }) => (

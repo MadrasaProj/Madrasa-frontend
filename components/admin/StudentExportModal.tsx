@@ -399,7 +399,7 @@ export function StudentExportModal({
                 {/* Excel Option */}
                 <button
                   type="button"
-                  onClick={() => setFormat("xlsx")}
+                  data-practice-target="student-export-format" onClick={() => setFormat("xlsx")}
                   disabled={isExporting}
                   className={cn(
                     "flex items-start gap-3 p-3.5 rounded-2xl border text-left transition-all",
@@ -499,7 +499,7 @@ export function StudentExportModal({
             </Button>
             <Button
               type="button"
-              onClick={handleExport}
+              data-practice-target="student-export" onClick={handleExport}
               disabled={isExporting}
               className="gap-2 shadow-none min-w-[130px]"
             >

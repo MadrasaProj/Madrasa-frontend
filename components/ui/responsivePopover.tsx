@@ -93,6 +93,14 @@ export function ResponsivePopover({
   const isBottom = swipeDirection === "down";
 
   const renderClose = !showBackButton && showCloseButton;
+  const handleOpenChange = (nextOpen: boolean, details: { event: Event; cancel: () => void }) => {
+    if (!nextOpen && details.event.target instanceof Element &&
+        details.event.target.closest(".madrasa-tour-popover")) {
+      details.cancel();
+      return;
+    }
+    onOpenChange(nextOpen);
+  };
   const lastInteraction = React.useRef<Element | null>(
     typeof document !== "undefined" && document.activeElement instanceof Element && document.activeElement !== document.body
       ? document.activeElement
@@ -209,7 +217,7 @@ export function ResponsivePopover({
 
     if (isDesktop) {
       return (
-        <BaseDrawer open={open} onOpenChange={onOpenChange} swipeDirection="right" showSwipeHandle={false}>
+        <BaseDrawer open={open} onOpenChange={handleOpenChange} swipeDirection="right" showSwipeHandle={false}>
           <DrawerContent
             className={cn("h-full max-h-dvh w-full max-w-[650px] bg-white text-gray-900 shadow-2xl", className)}
             style={{ "--drawer-content-width": fullHeightWidth } as React.CSSProperties}
@@ -237,7 +245,7 @@ export function ResponsivePopover({
 
   if (isDesktopPopover) {
     return (
-      <Popover open={open} onOpenChange={onOpenChange}>
+      <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverContent
           anchor={popoverAnchor ?? (lastInteraction.current?.isConnected ? lastInteraction.current : viewportAnchor)}
           side={popoverSide}
@@ -258,7 +266,7 @@ export function ResponsivePopover({
   }
 
   return (
-    <BaseDrawer open={open} onOpenChange={onOpenChange} swipeDirection={swipeDirection} showSwipeHandle={false}>
+    <BaseDrawer open={open} onOpenChange={handleOpenChange} swipeDirection={swipeDirection} showSwipeHandle={false}>
       <DrawerContent
         className={cn(
           "bg-white text-gray-900 shadow-2xl",

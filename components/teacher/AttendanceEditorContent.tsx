@@ -470,7 +470,7 @@ export function AttendanceEditorContent(props: AttendanceEditorContentProps) {
             {hasDirty && (
               <Button
                 type="button"
-                onClick={handleSave}
+                data-practice-target="attendance-save" onClick={handleSave}
                 disabled={saving}
                 size={undefined}
                 className="bg-primary-600 text-white hover:bg-primary-700"

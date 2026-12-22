@@ -372,8 +372,8 @@ export default function AdminClassesPage() {
             </section>
             {isAdmin && (
               <div className="flex gap-2">
-                <Button type="button" variant="outline" className="flex-1 shadow-none" onClick={() => openEdit(selectedClass)}>Edit class</Button>
-                <Button type="button" variant="destructive" className="flex-1 shadow-none" onClick={() => { setDeleteTarget(selectedClass); setSelectedClass(null); setShowDeleteConfirm(true); }}><Trash2 className="size-4" /> Deactivate</Button>
+                <Button type="button" variant="outline" className="flex-1 shadow-none" data-practice-target="class-edit" onClick={() => openEdit(selectedClass)}>Edit class</Button>
+                <Button type="button" variant="destructive" className="flex-1 shadow-none" data-practice-target="class-deactivate" onClick={() => { setDeleteTarget(selectedClass); setSelectedClass(null); setShowDeleteConfirm(true); }}><Trash2 className="size-4" /> Deactivate</Button>
               </div>
             )}
           </div>
@@ -391,7 +391,7 @@ export default function AdminClassesPage() {
         footer={
           <div className="flex gap-3 border-t border-gray-100 bg-white px-5 py-4">
             <Button type="button" variant="outline" disabled={saving} onClick={() => setShowDrawer(false)} className="flex-1 shadow-none">Cancel</Button>
-            <Button type="button" disabled={saving} onClick={handleSave} className="flex-1 shadow-none">
+            <Button type="button" disabled={saving} data-practice-target="class-save" onClick={handleSave} className="flex-1 shadow-none">
               {saving && <Loader2 className="size-4 animate-spin" />}
               {editTarget ? "Save Changes" : "Create Class"}
             </Button>
@@ -464,7 +464,7 @@ export default function AdminClassesPage() {
         footer={
           <div className="flex gap-3 border-t border-gray-100 bg-white px-5 py-4">
             <Button type="button" variant="outline" disabled={deleting !== null} onClick={() => setShowDeleteConfirm(false)} className="flex-1 shadow-none">Cancel</Button>
-            <Button type="button" variant="destructive" disabled={deleting !== null} onClick={handleDelete} className="flex-1 shadow-none">{deleting !== null && <Loader2 className="size-4 animate-spin" />} Deactivate</Button>
+            <Button type="button" variant="destructive" disabled={deleting !== null} data-practice-target="class-confirm" onClick={handleDelete} className="flex-1 shadow-none">{deleting !== null && <Loader2 className="size-4 animate-spin" />} Deactivate</Button>
           </div>
         }
       >

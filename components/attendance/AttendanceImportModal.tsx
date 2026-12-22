@@ -552,7 +552,7 @@ export function AttendanceImportModal({
               </span>
               <button
                 type="button"
-                onClick={handleDownloadTemplate}
+                data-practice-target="attendance-import-template" onClick={handleDownloadTemplate}
                 disabled={loadingStudents || importing}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
               >
@@ -570,7 +570,7 @@ export function AttendanceImportModal({
             </div>
 
             <div
-              onClick={() => !importing && fileInputRef.current?.click()}
+              data-practice-target="attendance-import-upload" onClick={() => !importing && fileInputRef.current?.click()}
               className={cn(
                 "border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all",
                 fileName
@@ -725,7 +725,7 @@ export function AttendanceImportModal({
           </button>
           <button
             type="button"
-            onClick={handleImport}
+            data-practice-target="attendance-import-submit" onClick={handleImport}
             disabled={importing || parsedDays.length === 0 || parseErrors.length > 0}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-sm font-semibold shadow-md shadow-emerald-600/20 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
           >

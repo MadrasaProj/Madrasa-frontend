@@ -428,17 +428,17 @@ export default function AdminAttendancePage() {
         else if (step === "attendance/select-class") document.querySelector<HTMLElement>('[aria-label^="Select class"]')?.focus();
         else { setActiveTab("overview"); selectClass("all"); }
       }} />
-      <Button type="button" size="sm" className="hidden gap-2 rounded-full sm:inline-flex" onClick={() => setEditorOpen(true)}>
+      <Button type="button" size="sm" data-practice-target="attendance-mark" className="hidden gap-2 rounded-full sm:inline-flex" onClick={() => setEditorOpen(true)}>
         <UserCheck aria-hidden="true" className="size-4" />
         {t("teacherPages", "markAttendanceDesc", lang)}
       </Button>
       <ResponsivePopover open={reportOpen} onOpenChange={setReportOpen} title="Attendance options" compact>
         <div className="space-y-1 p-2">
-          <Button type="button" variant="ghost" className="w-full justify-start shadow-none" disabled={!classes.length || downloadingReport} onClick={() => {  setReportChoicesOpen(true); }}>
+          <Button type="button" variant="ghost" className="w-full justify-start shadow-none" disabled={!classes.length || downloadingReport} data-practice-target="attendance-report" onClick={() => {  setReportChoicesOpen(true); }}>
             {downloadingReport ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4 " />}
             {downloadingReport ? "Preparing report…" : "Download report"}
           </Button>
-          <Button type="button" variant="ghost" className="w-full justify-start shadow-none" onClick={() => { setReportOpen(false); setShowImport(true); }}>
+          <Button type="button" variant="ghost" className="w-full justify-start shadow-none" data-practice-target="attendance-import" onClick={() => { setReportOpen(false); setShowImport(true); }}>
             <FileSpreadsheet className="size-4 " /> Import previous month
           </Button>
         </div>
@@ -449,7 +449,7 @@ export default function AdminAttendancePage() {
             {new Date(`${date}T00:00:00`).toLocaleDateString(lang === "ml" ? "ml-IN" : "en-GB", { day: "numeric", month: "long", year: "numeric" })}
             {" · "}Saved attendance
           </p>
-          <Button type="button" variant="outline" className="w-full justify-start shadow-none" onClick={() => { void downloadReport("collective"); setReportChoicesOpen(false); }}>
+          <Button type="button" variant="outline" className="w-full justify-start shadow-none" data-practice-target="attendance-download" onClick={() => { void downloadReport("collective"); setReportChoicesOpen(false); }}>
             <Download className="size-4" /> All classes
           </Button>
           {activeClass && <Button type="button" variant="outline" className="w-full justify-start shadow-none" onClick={() => { void downloadReport("class"); setReportChoicesOpen(false); }}>
@@ -480,8 +480,8 @@ export default function AdminAttendancePage() {
         {!activeClassId ? (
           <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); if (value === "daily") markAdminTourStep(tourScope, "attendance/daily"); }}>
             <TabsList className="mb-4 grid w-max grid-cols-2">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="daily">Daily</TabsTrigger>
+              <TabsTrigger data-practice-target="attendance-overview" value="overview">Overview</TabsTrigger>
+              <TabsTrigger data-practice-target="attendance-daily" value="daily">Daily</TabsTrigger>
             </TabsList>
             <div className="mb-4">
               {activeTab === "daily" ? (
@@ -502,8 +502,8 @@ export default function AdminAttendancePage() {
           </Tabs>
         ) : <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); if (value === "daily") markAdminTourStep(tourScope, "attendance/daily"); }}>
           <TabsList className="mb-4 w-max grid grid-cols-2">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="daily">Daily</TabsTrigger>
+            <TabsTrigger data-practice-target="attendance-overview" value="overview">Overview</TabsTrigger>
+            <TabsTrigger data-practice-target="attendance-daily" value="daily">Daily</TabsTrigger>
           </TabsList>
           <TabsContent value="overview">
         <div className="mb-3 rounded-2xl  ">
@@ -691,7 +691,7 @@ export default function AdminAttendancePage() {
 
       {!editorOpen && (
         <ButtonGroup aria-label="Attendance actions" className="fixed bottom-[92px]  left-1/2 z-40 w-max -translate-x-1/2   p-0!   lg:bottom-6 sm:hidden">
-          <Button type="button" size="lg" className="gap-2 rounded-full shadow-lg shadow-primary-900/20" onClick={() => setEditorOpen(true)}>
+          <Button type="button" size="lg" data-practice-target="attendance-mark" className="gap-2 rounded-full shadow-lg shadow-primary-900/20" onClick={() => setEditorOpen(true)}>
             <UserCheck aria-hidden="true" className="size-4" />
             {t("teacherPages", "markAttendanceDesc", lang)}
           </Button>
@@ -709,7 +709,7 @@ export default function AdminAttendancePage() {
         className="md:max-w-none shadow-none"
         
       >
-        <div className="mx-auto max-w-2xl pb-8">
+        <div data-practice-target="attendance-editor" className="mx-auto max-w-2xl pb-8">
           <div className="mb-6 space-y-3">
             <div className="flex min-w-0 items-center gap-3">
               <ScrollableDateNavigator date={date} onDateChange={setDate} pickerTitle="Choose attendance date" disabled={saving} hideCalendarButton />

@@ -362,7 +362,7 @@ function UploadScreen({
  <p className="text-xs text-primary-600 mt-0.5">Fill it in, then upload below</p>
  </div>
  <button
- onClick={() => downloadTemplate(config.columns, config.templateFilename, config.templateSamples)}
+ data-practice-target="import-template" onClick={() => downloadTemplate(config.columns, config.templateFilename, config.templateSamples)}
  className="flex items-center gap-2 bg-primary-600 text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-primary-700 transition-colors shrink-0"
  >
  <Download className="w-4 h-4" /> Template
@@ -371,7 +371,7 @@ function UploadScreen({
 
  {/* Drop zone */}
  <div
- onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+ data-practice-target="import-upload" onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
  onDragLeave={() => setDragging(false)}
  onDrop={handleDrop}
  onClick={() => fileInputRef.current?.click()}
@@ -511,7 +511,7 @@ function PreviewScreen({
 
  <button
  disabled={validCount === 0}
- onClick={onImport}
+ data-practice-target="import-submit" onClick={onImport}
  className="w-full bg-primary-600 text-white font-bold py-4 rounded-2xl text-base shadow-lg disabled:opacity-40 active:scale-[0.98] transition-transform"
  >
  Import {validCount} {validCount === 1 ? "row" : "rows"}

@@ -392,7 +392,7 @@ export default function StudentEditDrawer({
             {tab === "personal" ? (
               <>
                 <Button type="button" size="lg" variant="outline" disabled={submitting} onClick={closeDrawer}>Cancel</Button>
-                <Button type="button" size="lg" className="min-w-0 flex-1" disabled={submitting || !form.name.trim() || !form.adno.trim()} onClick={() => { if (validateTab1()) setTab("parent"); }}>
+                <Button type="button" size="lg" className="min-w-0 flex-1" disabled={submitting || !form.name.trim() || !form.adno.trim()} data-practice-target="student-next-parent" onClick={() => { if (validateTab1()) setTab("parent"); }}>
                   Next: Parent <ArrowRight aria-hidden="true" />
                 </Button>
               </>
@@ -401,7 +401,7 @@ export default function StudentEditDrawer({
                 <Button type="button" size="lg" variant="outline" onClick={() => setTab("personal")}>
                   <ArrowLeft aria-hidden="true" /> Back
                 </Button>
-                <Button type="button" size="lg" className="min-w-0 flex-1" disabled={submitting} onClick={() => { if (validateTab2()) setTab("emergency"); }}>
+                <Button type="button" size="lg" className="min-w-0 flex-1" disabled={submitting} data-practice-target="student-next-emergency" onClick={() => { if (validateTab2()) setTab("emergency"); }}>
                   Next: Emergency <ArrowRight aria-hidden="true" />
                 </Button>
               </>
@@ -410,7 +410,7 @@ export default function StudentEditDrawer({
                 <Button type="button" size="lg" variant="outline" disabled={submitting} onClick={() => setTab("parent")}>
                   <ArrowLeft aria-hidden="true" /> Back
                 </Button>
-                <Button type="button" size="lg" className="min-w-0 flex-1" disabled={submitting || !form.name.trim() || !form.adno.trim()} onClick={handleSubmit}>
+                <Button type="button" size="lg" className="min-w-0 flex-1" disabled={submitting || !form.name.trim() || !form.adno.trim()} data-practice-target="student-save" onClick={handleSubmit}>
                   {submitting ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Check aria-hidden="true" />}
                   {submitting ? "Saving…" : isEditing ? "Save changes" : t("adminPages", "admitStudent", lang)}
                 </Button>
@@ -505,7 +505,7 @@ export default function StudentEditDrawer({
                     { value: "FEMALE", label: t("adminPages", "female", lang) },
                   ]} onChange={(value) => setForm((current) => ({ ...current, gender: value as FormState["gender"] }))} />
                 </div>
-                <div className={fieldClass}>
+                <div data-practice-target="student-class" className={fieldClass}>
                   <span className={labelClass}>{t("adminPages", "classField", lang)}</span>
                   <DrawerSelector title={t("adminPages", "classField", lang)} value={form.classId} options={[
                     { value: "", label: "No class" },
@@ -689,7 +689,7 @@ export default function StudentEditDrawer({
         footer={
           <div className="flex gap-2 border-t border-gray-100 p-4">
             <Button type="button" variant="outline" className="flex-1" onClick={() => setShowPasswordConfirmModal(false)}>Cancel</Button>
-            <Button type="button" className="flex-1" disabled={submitting} onClick={async () => {
+            <Button type="button" className="flex-1" disabled={submitting} data-practice-target="student-confirm" onClick={async () => {
               setShowPasswordConfirmModal(false);
               await executeSave(true);
             }}>

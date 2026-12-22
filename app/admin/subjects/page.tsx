@@ -248,7 +248,7 @@ export default function AdminSubjectsPage() {
               type="button"
               variant="outline"
               className="shadow-none"
-              onClick={() => {
+              data-practice-target="subject-sync" onClick={() => {
                 setBulkClassId(filterClassId);
                 setShowBulkModal(true);
               }}
@@ -287,7 +287,7 @@ export default function AdminSubjectsPage() {
                 key={subject.id}
                 type="button"
                 aria-haspopup="dialog"
-                onClick={() => { setSelectedSubject(subject); markAdminTourStep(tourScope, "subjects/view-details"); }}
+                data-practice-target="subject-profile" onClick={() => { setSelectedSubject(subject); markAdminTourStep(tourScope, "subjects/view-details"); }}
                 className="flex w-full items-center gap-3 px-4 py-4 text-left transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500"
               >
                 <span className="min-w-0 flex-1">
@@ -312,7 +312,7 @@ export default function AdminSubjectsPage() {
           <Button
             type="button"
             size="lg"
-            onClick={openAdd}
+            data-practice-target="subject-add" onClick={openAdd}
             className="gap-2 rounded-full shadow-lg shadow-primary-900/20"
           >
             <Plus aria-hidden="true" className="size-5" />
@@ -331,14 +331,14 @@ export default function AdminSubjectsPage() {
         
       >
         {selectedSubject && (
-          <div className="space-y-5">
+          <div data-practice-target="subject-details" className="space-y-5">
             <div className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-100 bg-white text-sm">
               <div className="flex justify-between gap-4 px-4 py-3"><span className="text-gray-500">Class</span><span className="text-right font-medium text-gray-900">{selectedSubject.class?.name ?? "Unavailable"}</span></div>
               {isPeriodBased && <div className="flex justify-between gap-4 px-4 py-3"><span className="text-gray-500">Teacher</span><span className="text-right font-medium text-gray-900">{selectedSubject.teacher?.name ?? "Unassigned"}</span></div>}
               <div className="flex justify-between gap-4 px-4 py-3"><span className="text-gray-500">Status</span><span className="font-medium text-gray-900">{selectedSubject.status === "ACTIVE" ? "Active" : "Inactive"}</span></div>
               {selectedSubject.classSubject && <div className="flex justify-between gap-4 px-4 py-3"><span className="text-gray-500">Global subject</span><span className="text-right font-medium text-gray-900">{selectedSubject.classSubject.subjectName}</span></div>}
             </div>
-            {isAdmin && <Button type="button" variant="outline" className="w-full shadow-none" onClick={() => openEdit(selectedSubject)}>Edit subject</Button>}
+            {isAdmin && <Button type="button" variant="outline" className="w-full shadow-none" data-practice-target="subject-edit" onClick={() => openEdit(selectedSubject)}>Edit subject</Button>}
           </div>
         )}
       </ResponsivePopover>
@@ -354,7 +354,7 @@ export default function AdminSubjectsPage() {
         footer={
           <div className="flex gap-3 border-t border-gray-100 bg-white px-5 py-4">
             <Button type="button" variant="outline" disabled={saving} onClick={() => setShowDrawer(false)} className="flex-1 shadow-none">Cancel</Button>
-            <Button type="button" disabled={saving} onClick={handleSave} className="flex-1 shadow-none">
+            <Button type="button" disabled={saving} data-practice-target="subject-save" onClick={handleSave} className="flex-1 shadow-none">
               {saving && <Loader2 className="size-4 animate-spin" />}
               {editTarget ? "Save Changes" : "Create Subject"}
             </Button>
@@ -423,13 +423,13 @@ export default function AdminSubjectsPage() {
         footer={
           <div className="flex gap-3 border-t border-gray-100 bg-white px-5 py-4">
             <Button type="button" variant="outline" disabled={bulkSaving} onClick={() => setShowBulkModal(false)} className="flex-1 shadow-none">Cancel</Button>
-            <Button type="button" disabled={bulkSaving} onClick={handleBulkAssign} className="flex-1 shadow-none">
+            <Button type="button" disabled={bulkSaving} data-practice-target="sync-save" onClick={handleBulkAssign} className="flex-1 shadow-none">
               {bulkSaving && <Loader2 className="size-4 animate-spin" />} Assign
             </Button>
           </div>
         }
       >
-        <div className="space-y-1.5">
+        <div data-practice-target="sync-class" className="space-y-1.5">
           <label className="block text-xs font-semibold text-gray-600">Class</label>
           <DrawerSelector
             title="Select class"
@@ -439,7 +439,7 @@ export default function AdminSubjectsPage() {
             className="shadow-none"
           />
         </div>
-        <div className="space-y-1.5">
+        <div data-practice-target="sync-teacher" className="space-y-1.5">
           <label className="block text-xs font-semibold text-gray-600">Teacher</label>
           <DrawerSelector
             title="Select teacher"

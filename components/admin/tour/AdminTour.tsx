@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { useLocation } from "react-router-dom";
 import { TourComponent, type TourAction, type TourStep } from "@/components/tour/TourComponent";
+import { practiceSteps } from "./practiceSteps";
 import type { TourLanguage, TourText } from "@/components/tour/DemoPlayer";
 import { readTourValue, subscribeToAdminTour, useAdminTourScope, writeTourValue } from "@/lib/admin-tour-progress";
 import { getTenantSlugFromPath, withTenantPrefix } from "@/lib/tenant-routing";
@@ -60,7 +61,14 @@ function ScopedAdminTour<StepId extends string>({
       lang={preference === "ml" ? "ml" : "eng"}
       onLanguageChange={(lang) => writeTourValue(languageKey, lang)}
       onDismiss={() => writeTourValue(introKey, "1")}
-      getStepAction={getStepAction ?? ((_, lang) => ({ href: moduleHref, label: tour.moduleAction[lang] }))}
+      getStepAction={(step, lang) => {
+        const action = getStepAction?.(step, lang);
+        if (!action) return { href: moduleHref, label: tour.moduleAction[lang] };
+        if ("onClick" in action && action.label === (lang === "ml" ? "ഈ ഘട്ടം ചെയ്യൂ" : "Try this step")) {
+          return { ...action, practice: practiceSteps[step] };
+        }
+        return action;
+      }}
     />
   );
 }

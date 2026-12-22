@@ -844,7 +844,7 @@ export default function AdminStudentsPage() {
         
         footer={canWrite && profileStudent ? (
           <div className="flex gap-2 border-t border-gray-100 bg-white p-4">
-            <Button type="button" variant="outline" size="lg" className="flex-1 shadow-none" onClick={() => {
+            <Button type="button" variant="outline" size="lg" className="flex-1 shadow-none" data-practice-target="student-edit" onClick={() => {
               openEdit(profileData ?? profileStudent);
               setProfileStudent(null);
             }}>
@@ -860,7 +860,7 @@ export default function AdminStudentsPage() {
           </div>
         ) : undefined}
       >
-        {profileStudent && <AdminStudentProfileContent student={profileData ?? profileStudent} />}
+        {profileStudent && <div data-practice-target="student-profile"><AdminStudentProfileContent student={profileData ?? profileStudent} /></div>}
       </ResponsivePopover>
 
       <StudentEditDrawer

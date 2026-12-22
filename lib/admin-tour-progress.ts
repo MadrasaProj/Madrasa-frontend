@@ -34,7 +34,10 @@ export function writeTourValue(key: string, value: string) {
 }
 
 export function markAdminTourStep(scope: string | null, step: string) {
-  if (scope) writeTourValue(`${scope}:${step}`, "1");
+  if (scope) {
+    writeTourValue(`${scope}:${step}`, "1");
+    window.dispatchEvent(new CustomEvent("admin-tour:step-performed", { detail: step }));
+  }
 }
 
 export function subscribeToAdminTour(callback: () => void) {

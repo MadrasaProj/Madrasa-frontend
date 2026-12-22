@@ -508,7 +508,7 @@ export default function AdminTeachersPage() {
         type="button"
         variant="ghost"
         aria-haspopup="dialog"
-        onClick={() => { setSelectedTeacher(teacher); markAdminTourStep(tourScope, "teachers/view-profile"); }}
+        data-practice-target="teacher-profile" onClick={() => { setSelectedTeacher(teacher); markAdminTourStep(tourScope, "teachers/view-profile"); }}
         className="h-auto w-full justify-start gap-3 whitespace-normal px-4 py-4 text-left shadow-none transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500"
        >
         <span className="min-w-0 flex-1">
@@ -571,11 +571,11 @@ export default function AdminTeachersPage() {
 
   <div className="p-0!">
      <ButtonGroup aria-label="Teacher actions" className="fixed bottom-[92px] left-1/2 z-40 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl bg-white p-1 shadow-lg lg:bottom-6">
-    <Button type="button" size="lg" variant="outline" className="border-gray-200 bg-white shadow-none" onClick={() => setShowImport(true)}>
+    <Button type="button" size="lg" variant="outline" className="border-gray-200 bg-white shadow-none" data-practice-target="teacher-import" onClick={() => setShowImport(true)}>
      <Upload aria-hidden="true" />
      {t("adminPages", "importBtn", lang)}
     </Button>
-    <Button type="button" size="lg" className="shadow-none" onClick={openAdd}>
+    <Button type="button" size="lg" className="shadow-none" data-practice-target="teacher-add" onClick={openAdd}>
      <Plus aria-hidden="true" />
      {t("adminPages", "addTeacher", lang)}
     </Button>
@@ -593,7 +593,7 @@ export default function AdminTeachersPage() {
     
    >
     {selectedTeacher && (
-     <div className="space-y-5">
+     <div data-practice-target="teacher-details" className="space-y-5">
       <div className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-100 bg-white text-sm">
        <div className="flex justify-between gap-4 px-4 py-3"><span className="text-gray-500">Username</span><span className="font-medium text-gray-900">@{selectedTeacher.username}</span></div>
        <div className="flex justify-between gap-4 px-4 py-3"><span className="text-gray-500">Status</span><span className="font-medium text-gray-900">{selectedTeacher.status === "ACTIVE" ? "Active" : "Inactive"}</span></div>
@@ -601,8 +601,8 @@ export default function AdminTeachersPage() {
        {isPeriodBased && <div className="flex justify-between gap-4 px-4 py-3"><span className="text-gray-500">Subjects</span><span className="text-right font-medium text-gray-900">{selectedTeacher.subjects?.map((item) => item.name).join(", ") || "None"}</span></div>}
       </div>
       <div className="flex gap-2">
-       <Button type="button" variant="outline" className="flex-1 shadow-none" onClick={() => void openEdit(selectedTeacher)}>Edit teacher</Button>
-       <Button type="button" variant="destructive" className="flex-1 shadow-none" onClick={() => { setEditTarget(selectedTeacher); setSelectedTeacher(null); setShowDeleteConfirm(true); }}><Trash2 className="size-4" /> Delete</Button>
+       <Button type="button" variant="outline" className="flex-1 shadow-none" data-practice-target="teacher-edit" onClick={() => void openEdit(selectedTeacher)}>Edit teacher</Button>
+       <Button type="button" variant="destructive" className="flex-1 shadow-none" data-practice-target="teacher-delete" onClick={() => { setEditTarget(selectedTeacher); setSelectedTeacher(null); setShowDeleteConfirm(true); }}><Trash2 className="size-4" /> Delete</Button>
       </div>
      </div>
     )}
@@ -625,7 +625,7 @@ export default function AdminTeachersPage() {
        )}
        <Button
         type="button"
-        onClick={handleSave}
+        data-practice-target="teacher-save" onClick={handleSave}
         disabled={saving || !fName.trim() || !fUsername.trim() || (!editTarget && !fPassword) || (editTarget !== null && loadingAssign)}
         className="shadow-none"
        >
@@ -642,7 +642,7 @@ export default function AdminTeachersPage() {
  <div>
  <label className="block text-xs font-semibold text-gray-600 mb-1.5">Full Name *</label>
  <Input size="lg"
- type="text" value={fName} placeholder="Abdul Rahman"
+ data-practice-target="teacher-name" type="text" value={fName} placeholder="Abdul Rahman"
  onChange={(e) => setFName(e.target.value)}
  className="bg-gray-50 shadow-none"
  />
@@ -653,7 +653,7 @@ export default function AdminTeachersPage() {
  Username *{editTarget && " (cannot change)"}
  </label>
  <Input size="lg"
- type="text" value={fUsername} placeholder="abdulrahman"
+ data-practice-target="teacher-username" type="text" value={fUsername} placeholder="abdulrahman"
  disabled={!!editTarget}
  onChange={(e) => setFUsername(e.target.value)}
  className={cn(
@@ -1078,7 +1078,7 @@ export default function AdminTeachersPage() {
     footer={
      <div className="flex gap-3 border-t border-gray-100 bg-white px-5 py-4">
       <Button type="button" variant="outline" disabled={deleting} onClick={() => setShowDeleteConfirm(false)} className="flex-1 shadow-none">Cancel</Button>
-      <Button type="button" variant="destructive" disabled={deleting} onClick={handleDelete} className="flex-1 shadow-none">
+      <Button type="button" variant="destructive" disabled={deleting} data-practice-target="teacher-confirm" onClick={handleDelete} className="flex-1 shadow-none">
        {deleting && <Loader2 className="size-4 animate-spin" />} Delete
       </Button>
      </div>

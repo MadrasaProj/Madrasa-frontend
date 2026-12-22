@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowRight, BookOpen, CirclePlay, Dot, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -6,6 +6,7 @@ import { ResponsivePopover } from "@/components/ui/responsivePopover";
 import { cn } from "@/lib/utils";
 import type { DemoSource, TourLanguage, TourText } from "./DemoPlayer";
 import styles from "./TourComponent.module.css";
+import { startPracticeTour, stopPracticeTour, type PracticeStep } from "./practiceTour";
 
 const DemoPlayer = lazy(() => import("./DemoPlayer"));
 
@@ -38,7 +39,7 @@ export type TourStep<StepId extends string> = {
   demo: DemoSource;
 };
 
-export type TourAction = { label: string } & ({ href: string } | { onClick: () => void });
+export type TourAction = { label: string } & ({ href: string } | { onClick: () => void; practice?: readonly PracticeStep[] });
 
 type TourComponentProps<StepId extends string> = {
   title: TourText;
@@ -79,6 +80,8 @@ export function TourComponent<StepId extends string>({
   );
   const [replay, setReplay] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+
+  useEffect(() => () => stopPracticeTour(), []);
 
   const labels = copy[lang];
   const nextStep = steps.find(({ id }) => !completedSteps.has(id));
@@ -236,7 +239,11 @@ export function TourComponent<StepId extends string>({
                       className="flex-1 gap-2 rounded-xl"
                       onClick={() => {
                         changeOpen(false);
-                        action.onClick();
+                        if (action.practice?.length) {
+                          void startPracticeTour(action.practice, activeStep.label, lang, activeStep.id, action.onClick);
+                        } else {
+                          action.onClick();
+                        }
                       }}
                     >
                       {action.label}<ArrowRight aria-hidden="true" className="size-4" />
