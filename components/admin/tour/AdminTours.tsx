@@ -1,4 +1,4 @@
-import { useAdminTourScope, readTourValue } from "@/lib/admin-tour-progress";
+import { useAdminTourScope, useAdminTourReady, readTourValue } from "@/lib/admin-tour-progress";
 import { AdminTour } from "./AdminTour";
 import { adminTours } from "./adminTours";
 import { getAdminSubjectsTour } from "./moduleTours";
@@ -7,7 +7,8 @@ import { useAuthStore } from "@/store/auth";
 export function AdminTours() {
   const scope = useAdminTourScope();
   const isPeriodBased = useAuthStore((state) => state.user?.attendanceMode === "PERIOD_BASED");
-  if (!scope) return null;
+  const ready = useAdminTourReady(scope);
+  if (!scope || !ready) return null;
   const availableTours = adminTours.map((tour) => tour.id === "subjects" ? getAdminSubjectsTour(isPeriodBased) : tour);
 
   // Only one tour may open by default when the dashboard is mounted.

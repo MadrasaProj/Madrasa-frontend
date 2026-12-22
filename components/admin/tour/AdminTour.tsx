@@ -3,7 +3,7 @@ import { useLocation } from "react-router-dom";
 import { TourComponent, type TourAction, type TourStep } from "@/components/tour/TourComponent";
 import { practiceSteps } from "./practiceSteps";
 import type { TourLanguage, TourText } from "@/components/tour/DemoPlayer";
-import { readTourValue, subscribeToAdminTour, useAdminTourScope, writeTourValue } from "@/lib/admin-tour-progress";
+import { readTourValue, subscribeToAdminTour, useAdminTourReady, useAdminTourScope, writeTourValue } from "@/lib/admin-tour-progress";
 import { getTenantSlugFromPath, withTenantPrefix } from "@/lib/tenant-routing";
 
 export type AdminTourDefinition<StepId extends string> = {
@@ -27,7 +27,8 @@ type AdminTourProps<StepId extends string> = {
 
 export function AdminTour<StepId extends string>(props: AdminTourProps<StepId>) {
   const scope = useAdminTourScope();
-  return scope ? <ScopedAdminTour key={`${scope}:${props.tour.id}`} scope={scope} {...props} /> : null;
+  const ready = useAdminTourReady(scope);
+  return scope && ready ? <ScopedAdminTour key={`${scope}:${props.tour.id}`} scope={scope} {...props} /> : null;
 }
 
 function ScopedAdminTour<StepId extends string>({

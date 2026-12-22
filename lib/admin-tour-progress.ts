@@ -1,50 +1,18 @@
-import { useAuthStore } from "@/store/auth";
+import { createDemoTourProgress } from "@/lib/demo-tour-progress";
 
-const changeEvent = "admin-tour:change";
-const memory = new Map<string, string>();
+const adminTour = createDemoTourProgress("adminTour", {
+  storagePrefix: "madrasa:admin-tour",
+  actorTypes: ["CLIENT_ADMIN", "SUPER_ADMIN"],
+});
 
-export function useAdminTourScope() {
-  const user = useAuthStore((state) => state.user);
-  const clientId = useAuthStore((state) => state.activeClientId);
-
-  if (!user || !clientId || (user.actorType !== "CLIENT_ADMIN" && user.actorType !== "SUPER_ADMIN")) {
-    return null;
-  }
-
-  return `madrasa:admin-tour:${encodeURIComponent(clientId)}:${encodeURIComponent(user.id)}`;
-}
-
-export function readTourValue(key: string) {
-  try {
-    return memory.get(key) ?? window.localStorage.getItem(key);
-  } catch {
-    return memory.get(key);
-  }
-}
-
-export function writeTourValue(key: string, value: string) {
-  if (readTourValue(key) === value) return;
-  try {
-    window.localStorage.setItem(key, value);
-    memory.delete(key);
-  } catch {
-    memory.set(key, value);
-  }
-  window.dispatchEvent(new Event(changeEvent));
-}
+export const useAdminTourScope = adminTour.useScope;
+export const useAdminTourReady = adminTour.useReady;
+export const readTourValue = adminTour.read;
+export const writeTourValue = adminTour.write;
+export const subscribeToAdminTour = adminTour.subscribe;
 
 export function markAdminTourStep(scope: string | null, step: string) {
-  if (scope) {
-    writeTourValue(`${scope}:${step}`, "1");
+  if (adminTour.complete(scope, step)) {
     window.dispatchEvent(new CustomEvent("admin-tour:step-performed", { detail: step }));
   }
-}
-
-export function subscribeToAdminTour(callback: () => void) {
-  window.addEventListener(changeEvent, callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener(changeEvent, callback);
-    window.removeEventListener("storage", callback);
-  };
 }
