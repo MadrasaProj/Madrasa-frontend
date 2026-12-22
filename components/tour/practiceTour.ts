@@ -59,6 +59,25 @@ export async function startPracticeTour(
   let positionFrame: number | undefined;
   let lastPosition: DOMRect | undefined;
   let lastElement: Element | undefined;
+  let blurObserver: MutationObserver | undefined;
+
+  const syncOverlayBlur = () => {
+    const overlay = document.querySelector<SVGSVGElement>(".driver-overlay");
+    const path = overlay?.querySelector("path");
+    if (!overlay || !path) return;
+
+    blurObserver?.disconnect();
+    const syncClip = () => {
+      const shape = path.getAttribute("d")?.replace(/\s+/g, " ").trim();
+      if (!shape) return;
+      // Match the SVG spotlight so the highlighted control stays sharp.
+      overlay.style.clipPath = `path(evenodd, "${shape}")`;
+      overlay.setAttribute("data-practice-blur", "");
+    };
+    syncClip();
+    blurObserver = new MutationObserver(syncClip);
+    blurObserver.observe(path, { attributes: true, attributeFilter: ["d"] });
+  };
 
   const refreshMovedHighlight = (tour: Driver) => {
     const element = tour.getActiveElement();
@@ -95,6 +114,7 @@ export async function startPracticeTour(
     },
     focus: "none",
     onHighlighted: (element, _step, { driver: tour }) => {
+      syncOverlayBlur();
       // Drawers animate with CSS transforms, which do not trigger Driver.js's resize observer.
       trackOpeningAnimation(tour);
       if (step.action !== "input" || !(element instanceof HTMLElement)) return;
@@ -156,8 +176,9 @@ export async function startPracticeTour(
     allowScroll: true,
     allowKeyboardControl: false,
     overlayClickBehavior: "none",
+    overlayOpacity: 0.15,
     stagePadding: 6,
-    stageRadius: 8,
+    stageRadius: 14,
     popoverClass: "madrasa-tour-popover",
     onDestroyed: () => {
       window.removeEventListener("admin-tour:step-performed", complete);
@@ -165,6 +186,7 @@ export async function startPracticeTour(
       document.removeEventListener("keydown", onFieldEnter);
       if (watch !== undefined) window.clearInterval(watch);
       if (positionFrame !== undefined) window.cancelAnimationFrame(positionFrame);
+      blurObserver?.disconnect();
       if (active === flow) active = undefined;
     },
   });
