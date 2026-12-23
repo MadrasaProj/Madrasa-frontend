@@ -637,7 +637,7 @@ export default function AdminTeachersPage() {
     }
    >
  {/* Scrollable body */}
- <div className="space-y-4 px-5 py-4 pb-8">
+ <div className="space-y-4   py-4 pb-8">
  {/* ── Basic fields ── */}
  <div>
  <label className="block text-xs font-semibold text-gray-600 mb-1.5">Full Name *</label>
