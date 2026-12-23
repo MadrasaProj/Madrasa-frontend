@@ -62,7 +62,7 @@ export function FeeTypeList({ items, lang, selectedId, onSelect, title, action }
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-gray-950 sm:text-base">{feeType.name}</span>
                 <span className="mt-1 block text-xs text-gray-500">
-                  {kind}{frequency ? ` · ${frequency}` : ""} ·{" "}
+                  {kind}{frequency ? ` · ${frequency}` : ""}{feeType.isParentBased ? ` · ${lang === "ml" ? "രക്ഷിതാവിന് ഒന്ന്" : "Per parent"}` : ""} ·{" "}
                   <span className="font-semibold tabular-nums text-gray-800">
                     {feeType.isDonation
                       ? t("teacherPages", "feeTypeDonation", lang)

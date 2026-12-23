@@ -385,7 +385,8 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
       if (controller.signal.aborted) return;
       setFeeTypes(types.filter((type) =>
         (!feeTypeId || type.id === feeTypeId) &&
-        (!activeClassId || type.targetClassIds.length === 0 || type.targetClassIds.includes(activeClassId)),
+        (!activeClassId || type.targetClassIds.length === 0 || type.targetClassIds.includes(activeClassId) ||
+          (type.isParentBased && allPayments.some((payment) => payment.feeType.id === type.id))),
       ));
       setPayments(allPayments);
       setOverrides(feeOverrides);
@@ -438,8 +439,10 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
   const elapsedPeriodCount = Array.from(billingIntervals.values())
     .filter((interval) => toLocalDateOnly(interval.dueDate) <= today).length;
   const studentRows = students.filter((student) =>
-    !selectedFeeType || selectedFeeType.targetClassIds.length === 0 ||
-    (student.classId !== null && selectedFeeType.targetClassIds.includes(student.classId)),
+    !selectedFeeType || (selectedFeeType.isParentBased
+      ? selectedTypePayments.some((payment) => payment.student.id === student.id)
+      : selectedFeeType.targetClassIds.length === 0 ||
+        (student.classId !== null && selectedFeeType.targetClassIds.includes(student.classId))),
   ).map((student) => {
     const periods = selectedTypePayments
       .filter((payment) => payment.student.id === student.id)
@@ -641,7 +644,7 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
             : payment;
         }),
       );
-      toast.success("Payment cancelled successfully");
+      toast.success("Fee waived successfully");
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -765,7 +768,7 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
           disabled={cancellingSave}
           onClick={() => undoCancel(selectedPayment)}
         >
-          Undo cancel
+          Undo waiver
         </Button>
       ) : (
       <div className="space-y-3 rounded-xl border p-3">
@@ -1066,6 +1069,11 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
                           </span>
                         )}
                       </span>
+                      {selectedFeeType.isParentBased && row.student.guardianName?.trim() && (
+                        <span className="block truncate text-xs text-gray-600">
+                          {t("common", "parent", lang)}: {row.student.guardianName}
+                        </span>
+                      )}
                       <span className="block text-xs text-gray-500">{row.student.adno}</span>
                       {/* {selectedFeeType.kind === "RECURRING" && (
                         <span className="mt-1 block text-xs tabular-nums text-gray-600">
@@ -1320,6 +1328,11 @@ export function TeacherFeesContent({ classId, feeTypeId, inlineDetails = false, 
                     <div key={row.student.id} className="flex items-center justify-between gap-3 px-4 py-3">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-gray-900">{row.student.name}</p>
+                        {selectedFeeType?.isParentBased && row.student.guardianName?.trim() && (
+                          <p className="truncate text-xs text-gray-600">
+                            {t("common", "parent", lang)}: {row.student.guardianName}
+                          </p>
+                        )}
                         <p className="text-xs text-gray-500">{row.student.adno}</p>
                         <p className="mt-1 text-xs tabular-nums text-gray-500">
                           {formatCurrency(row.paidAmount)} / {formatCurrency(row.dueAmount)}

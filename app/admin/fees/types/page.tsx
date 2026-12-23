@@ -54,6 +54,7 @@ export default function AdminFeeTypesPage() {
     kind: "ONE_TIME",
     amount: 0,
     isDonation: false,
+    isParentBased: false,
   });
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -104,7 +105,7 @@ export default function AdminFeeTypesPage() {
       await createFeeType(cid, token, newFee as CreateFeeTypePayload);
       toast.success("Fee type created successfully");
       setShowCreate(false);
-      setNewFee({ kind: "ONE_TIME", amount: 0, isDonation: false });
+      setNewFee({ kind: "ONE_TIME", amount: 0, isDonation: false, isParentBased: false });
       load();
     } catch (e) {
       toast.error((e as Error).message || "Failed to create fee type");
@@ -120,6 +121,7 @@ export default function AdminFeeTypesPage() {
       description: ft.description ?? undefined,
       amount: Number(ft.amount),
       isDonation: ft.isDonation,
+      isParentBased: ft.isParentBased,
       kind: ft.kind,
       frequency: ft.frequency ?? undefined,
       dueDay: ft.dueDay ?? undefined,
@@ -225,6 +227,7 @@ export default function AdminFeeTypesPage() {
                     <span className="mt-1 block text-xs text-gray-500">
                       {feeType.kind === "RECURRING" ? feeType.frequency ?? "Recurring" : "One time"}
                       {" · "}{targetClasses.length ? targetClasses.map((item) => item.name).join(", ") : "All classes"}
+                      {" · "}{feeType.isParentBased ? "Per parent" : "Per student"}
                       {" · "}{feeType._count?.payments ?? 0} records
                     </span>
                     {feeType.kind === "RECURRING" && (feeType.startDate || feeType.endDate) && (
@@ -274,6 +277,10 @@ export default function AdminFeeTypesPage() {
                     <Checkbox checked={!!newFee.isDonation} onCheckedChange={(checked) => setNewFee((n) => ({ ...n, isDonation: checked === true, amount: checked === true ? 0 : (n.amount ?? 0) }))} />
                     <span><span className="block text-sm font-semibold text-amber-800">This is a donation</span><span className="block text-[11px] text-amber-700">No fixed amount; enter it when marking payment.</span></span>
                   </label>
+                  <div className="flex items-start gap-3 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3">
+                    <Checkbox id="create-parent-based" checked={!!newFee.isParentBased} onCheckedChange={(checked) => setNewFee((current) => ({ ...current, isParentBased: checked === true }))} aria-describedby="create-parent-based-help" />
+                    <div><label htmlFor="create-parent-based" className="block text-sm font-semibold text-gray-600">Parent-based fee</label><p id="create-parent-based-help" className="text-xs text-gray-500">One charge per family, assigned to the oldest active student.</p></div>
+                  </div>
                   <div>
                     <label className="text-xs font-semibold text-gray-600 mb-1.5 block">Description (optional)</label>
                     <Textarea value={newFee.description ?? ""} placeholder="Details…"
@@ -419,6 +426,10 @@ export default function AdminFeeTypesPage() {
                     <Checkbox checked={!!editFee.isDonation} onCheckedChange={(checked) => setEditFee((n) => ({ ...n, isDonation: checked === true, amount: checked === true ? 0 : (n.amount ?? 0) }))} />
                     <span><span className="block text-sm font-semibold text-amber-800">This is a donation</span><span className="block text-[11px] text-amber-700">No fixed amount; enter it when marking payment.</span></span>
                   </label>
+                  <div className="flex items-start gap-3 rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3">
+                    <Checkbox id="edit-parent-based" disabled={!!editingFee?._count?.payments} checked={!!editFee.isParentBased} onCheckedChange={(checked) => setEditFee((current) => ({ ...current, isParentBased: checked === true }))} aria-describedby="edit-parent-based-help" />
+                    <div><label htmlFor="edit-parent-based" className="block text-sm font-semibold text-gray-600">Parent-based fee</label><p id="edit-parent-based-help" className="text-xs text-gray-500">{editingFee?._count?.payments ? "The fee basis is fixed once payment records exist. Create a new fee type to change it." : "One charge per family, assigned to the oldest active student."}</p></div>
+                  </div>
                   <div>
                     <label className="text-xs font-semibold text-gray-600 mb-1.5 block">Description (optional)</label>
                     <Input size="lg"
