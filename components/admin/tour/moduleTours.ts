@@ -1,3 +1,4 @@
+import { academicTourSubtitles } from "./academicTourSubtitles";
 import type { AdminTourDefinition } from "./AdminTour";
 import type { DemoSource, DemoSubtitle } from "@/components/tour/DemoPlayer";
 import { subjectsTourSubtitles } from "./subjectsTourSubtitles";
@@ -73,3 +74,43 @@ export const adminAttendanceTour = defineTour("attendance", { ml: "ഹാജർ 
   { id: "attendance/import", recording: "attendance-reporting", label: { ml: "ഹാജർ ഇംപോർട്ട് ചെയ്യുക", eng: "Import previous attendance" }, tourCommand: { ml: "പഴയ ഹാജർ ഷീറ്റ് ഇംപോർട്ട് ചെയ്യൂ.", eng: "Import a previous month’s attendance spreadsheet." } },
 ]);
 
+
+export const adminExamsTour = defineTour("exams", { ml: "പരീക്ഷകൾ ഗൈഡ്", eng: "Exams guide" }, "/admin/exams", academicTourSubtitles, {}, [
+  { id: "exams/search", recording: "exams-search", label: { ml: "പരീക്ഷകൾ തിരയുകയും ക്രമീകരിക്കുകയും ചെയ്യുക", eng: "Search and sort exams" }, tourCommand: { ml: "പരീക്ഷയുടെ പേര് നൽകി തിരയുകയും സോർട്ടിംഗ് തിരഞ്ഞെടുക്കുകയും ചെയ്യൂ.", eng: "Search by exam name and choose how to sort the results." } },
+  { id: "exams/create", recording: "exams-create", label: { ml: "പരീക്ഷ ചേർക്കുക", eng: "Create an exam" }, tourCommand: { ml: "പരീക്ഷയുടെ പേരും ആവശ്യമായ തീയതികളും നൽകി പരീക്ഷ സൃഷ്ടിക്കൂ.", eng: "Enter the exam name and required dates, then create the exam." } },
+  { id: "exams/mark-entry", recording: "exams-mark-entry", label: { ml: "മാർക്ക് നൽകി സേവ് ചെയ്യുക", eng: "Enter and save marks" }, tourCommand: { ml: "പരീക്ഷ തുറന്ന് ക്ലാസും വിഷയവും തിരഞ്ഞെടുത്ത് മാർക്ക് നൽകി സേവ് ചെയ്യൂ.", eng: "Open an exam, select the class and subject, enter marks and save." } },
+  { id: "exams/result-sheet", recording: "exams-result-sheet", label: { ml: "റിസൾട്ട് ഷീറ്റ്", eng: "Reports · Result Sheet" }, tourCommand: { ml: "പരീക്ഷ തുറന്ന് റിപ്പോർട്ടിലെ ക്ലാസ് റിസൾട്ട് ഷീറ്റ് പരിശോധിക്കൂ.", eng: "Open the exam report to review class marks and export the result sheet." } },
+  { id: "exams/mark-cards", recording: "exams-mark-cards", label: { ml: "മാർക്ക് കാർഡുകൾ", eng: "Reports · Mark Cards" }, tourCommand: { ml: "Mark Cards തിരഞ്ഞെടുത്ത് ഒരു വിദ്യാർത്ഥിയുടെ മാർക്ക് കാർഡ് തുറക്കൂ.", eng: "Choose Mark Cards and select a student to view their individual mark card." } },
+  { id: "exams/final-status", recording: "exams-final-status", label: { ml: "അന്തിമ ഫലം", eng: "Reports · Final Status" }, tourCommand: { ml: "Final Status തുറന്ന് വിദ്യാർത്ഥികളുടെ ഫലവും ഗ്രേഡും പരിശോധിക്കൂ.", eng: "Open Final Status to review and update each student's result and grade." } },
+  { id: "exams/result-announcement", recording: "exams-result-announcement", label: { ml: "ഫലപ്രഖ്യാപനം", eng: "Reports · Result Announcement" }, tourCommand: { ml: "Result Announcement തിരഞ്ഞെടുത്ത് ഫലപ്രഖ്യാപന പോസ്റ്റർ പരിശോധിക്കൂ.", eng: "Choose Result Announcement to preview the results announcement poster." } },
+  { id: "exams/rank-posters", recording: "exams-rank-posters", label: { ml: "റാങ്ക് പോസ്റ്ററുകൾ", eng: "Reports · Rank Posters" }, tourCommand: { ml: "Rank Posters തുറന്ന് ക്ലാസിന്റെയും വിദ്യാർത്ഥിയുടെയും റാങ്ക് പോസ്റ്ററുകൾ പരിശോധിക്കൂ.", eng: "Choose Rank Posters to view the class and individual rank posters." } },
+]);
+
+export const adminClassTestsTour = defineTour("class-tests", { ml: "ക്ലാസ് ടെസ്റ്റുകൾ ഗൈഡ്", eng: "Class tests guide" }, "/admin/exams/class-test", academicTourSubtitles, {}, [
+  { id: "class-tests/search", recording: "class-tests-search", label: { ml: "ക്ലാസ് ടെസ്റ്റുകൾ തിരയുകയും ക്രമീകരിക്കുകയും ചെയ്യുക", eng: "Search and sort class tests" }, tourCommand: { ml: "ക്ലാസ് ടെസ്റ്റിന്റെ പേര് നൽകി തിരയുകയും സോർട്ടിംഗ് തിരഞ്ഞെടുക്കുകയും ചെയ്യൂ.", eng: "Search class tests by name and choose the sorting order." } },
+  { id: "class-tests/create", recording: "class-tests-create", label: { ml: "ക്ലാസ് ടെസ്റ്റ് ചേർക്കുക", eng: "Create a class test" }, tourCommand: { ml: "ടെസ്റ്റിന്റെ പേരും ക്ലാസും വിഷയവും മാർക്കും നൽകി ടെസ്റ്റ് സൃഷ്ടിക്കൂ.", eng: "Enter the test name, class, subject and marks, then create the test." } },
+  { id: "class-tests/details", recording: "class-tests-details", label: { ml: "ടെസ്റ്റിന്റെ വിവരങ്ങൾ പരിശോധിക്കുക", eng: "Review test details" }, tourCommand: { ml: "ക്ലാസ് ടെസ്റ്റ് തുറന്ന് വിവരങ്ങൾ പരിശോധിക്കൂ.", eng: "Open a class test to review its settings." } },
+  { id: "class-tests/mark-entry", recording: "class-tests-mark-entry", label: { ml: "ടെസ്റ്റ് മാർക്ക് സേവ് ചെയ്യുക", eng: "Enter and save test marks" }, tourCommand: { ml: "ടെസ്റ്റ് തുറന്ന് മാർക്ക് നൽകി സേവ് ചെയ്യൂ.", eng: "Open a test, enter marks and save them." } },
+  { id: "class-tests/result-sheet", recording: "class-tests-result-sheet", label: { ml: "റിസൾട്ട് ഷീറ്റ്", eng: "Reports · Result Sheet" }, tourCommand: { ml: "ക്ലാസ് ടെസ്റ്റിന്റെ റിപ്പോർട്ട് തുറന്ന് മാർക്കും എക്സ്പോർട്ട് ഓപ്ഷനുകളും പരിശോധിക്കൂ.", eng: "Open the class test report to review marks and the result sheet export options." } },
+]);
+
+export const adminLeaveRequestsTour = defineTour("leave-requests", { ml: "അവധി അപേക്ഷകൾ ഗൈഡ്", eng: "Leave requests guide" }, "/admin/leave-requests", academicTourSubtitles, {}, [
+  { id: "leave-requests/overview", recording: "leave-requests-overview", label: { ml: "അവധി അപേക്ഷകൾ പരിശോധിക്കുക", eng: "View pending requests" }, tourCommand: { ml: "തീരുമാനിക്കാത്ത അവധി അപേക്ഷകൾ പരിശോധിക്കൂ.", eng: "Review pending leave requests." } },
+  { id: "leave-requests/search", recording: "leave-requests-search", label: { ml: "അവധി അപേക്ഷകൾ തിരയുകയും ക്രമീകരിക്കുകയും ചെയ്യുക", eng: "Filter, search and sort requests" }, tourCommand: { ml: "അപേക്ഷയുടെ നില തിരഞ്ഞെടുക്കുക, പേരോ അഡ്മിഷൻ നമ്പറോ നൽകി തിരയുക, പട്ടിക ക്രമീകരിക്കുക.", eng: "Explore Pending, Approved and Rejected requests, search by name or admission number, and choose a sorting order." } },
+  { id: "leave-requests/details", recording: "leave-requests-details", label: { ml: "അപേക്ഷയുടെ വിവരങ്ങൾ", eng: "Review a request" }, tourCommand: { ml: "അപേക്ഷ തുറന്ന് കാരണവും അവധി കാലയളവും പരിശോധിക്കൂ.", eng: "Open a request to review the reason and leave period." } },
+  { id: "leave-requests/review", recording: "leave-requests-review", label: { ml: "അപേക്ഷ അംഗീകരിക്കുക അല്ലെങ്കിൽ നിരസിക്കുക", eng: "Approve or reject a request" }, tourCommand: { ml: "അപേക്ഷ തുറന്ന് കുറിപ്പ് നൽകി അംഗീകരിക്കുകയോ നിരസിക്കുകയോ ചെയ്യൂ.", eng: "Open a pending request, add a review note and choose Approve or Reject." } },
+]);
+
+export const adminIbadahTour = defineTour("ibadah", { ml: "ഇബാദത്ത് ഗൈഡ്", eng: "Ibadah guide" }, "/admin/ibadah", academicTourSubtitles, {}, [
+  { id: "ibadah/overview", recording: "ibadah-overview", label: { ml: "ഇബാദത്ത് അവലോകനവും തീയതി പരിധികളും", eng: "Overview and date ranges" }, tourCommand: { ml: "എല്ലാ തീയതി പരിധികളും തിരഞ്ഞെടുത്ത് ക്ലാസുകളുടെ ഇബാദത്ത് പ്രകടനം പരിശോധിക്കൂ.", eng: "Explore all overview date ranges and compare the performance of each class." } },
+  { id: "ibadah/daily", recording: "ibadah-daily", label: { ml: "ദിവസത്തെ ഇബാദത്ത് പ്രകടനം", eng: "Daily class performance" }, tourCommand: { ml: "Daily തുറന്ന് വ്യത്യസ്ത തീയതികളിലെ ക്ലാസുകളുടെ പ്രകടനം പരിശോധിക്കൂ.", eng: "Open Daily, choose different dates, and compare class performance." } },
+  { id: "ibadah/class-periods", recording: "ibadah-class-periods", label: { ml: "ക്ലാസും കാലയളവും തിരഞ്ഞെടുക്കുക", eng: "Class and period filters" }, tourCommand: { ml: "ക്ലാസ് മാറ്റി Weekly, Monthly, Custom എന്നിവ തിരഞ്ഞെടുത്ത് തീയതി മാറ്റൂ.", eng: "Change the class and explore weekly, monthly and custom date filters." } },
+  { id: "ibadah/student-reports", recording: "ibadah-student-reports", label: { ml: "വിദ്യാർത്ഥികളുടെ പ്രകടനവും റിപ്പോർട്ടുകളും", eng: "Student progress and report downloads" }, tourCommand: { ml: "വിദ്യാർത്ഥികളുടെ ദിവസത്തെ രേഖകൾ പരിശോധിച്ച് ആഴ്ച, മാസം, തിരഞ്ഞെടുക്കുന്ന കാലയളവ് എന്നിവയുടെ റിപ്പോർട്ടുകൾ ഡൗൺലോഡ് ചെയ്യൂ.", eng: "Inspect individual student records, change the day, and download weekly, monthly and custom reports." } },
+]);
+
+export const adminBestPerformanceTour = defineTour("best-performance", { ml: "മികച്ച പ്രകടനം ഗൈഡ്", eng: "Best performance guide" }, "/admin/best-performance", academicTourSubtitles, {}, [
+  { id: "best-performance/filters", recording: "best-performance-filters", label: { ml: "റാങ്കിംഗ് ഫിൽട്ടറുകൾ", eng: "Explore ranking filters" }, tourCommand: { ml: "Overall, Ibadah, ആൺകുട്ടികൾ, പെൺകുട്ടികൾ, എല്ലാവരും, ക്ലാസ് എന്നീ ഫിൽട്ടറുകൾ പരിശോധിക്കൂ.", eng: "Compare Overall and Ibadah rankings using All, Boys, Girls and class filters." } },
+  { id: "best-performance/dates", recording: "best-performance-dates", label: { ml: "തീയതി പരിധി തിരഞ്ഞെടുക്കുക", eng: "Change the date range" }, tourCommand: { ml: "കഴിഞ്ഞ 7 ദിവസം, ഈ മാസം, കഴിഞ്ഞ മാസം, കഴിഞ്ഞ 90 ദിവസം എന്നിവയും ഇഷ്ടമുള്ള തീയതി പരിധിയും തിരഞ്ഞെടുക്കൂ.", eng: "Try Last 7 Days, This Month, Last Month, Last 90 Days and a custom date range." } },
+  { id: "best-performance/downloads", recording: "best-performance-downloads", label: { ml: "പോസ്റ്ററും റിപ്പോർട്ടും ഡൗൺലോഡ് ചെയ്യുക", eng: "Download posters and reports" }, tourCommand: { ml: "മികച്ച വിദ്യാർത്ഥികളുടെ പോസ്റ്ററും പ്രകടന റിപ്പോർട്ടും ഡൗൺലോഡ് ചെയ്യൂ.", eng: "Download PDF ranking reports and PNG top-student posters." } },
+  { id: "best-performance/student-details", recording: "best-performance-student-details", label: { ml: "വിദ്യാർത്ഥിയുടെ വിശദമായ റിപ്പോർട്ട്", eng: "View individual student reports" }, tourCommand: { ml: "Overall, Ibadah എന്നീ പട്ടികകളിൽ വിദ്യാർത്ഥിയുടെ വിശദമായ പ്രകടനം പരിശോധിക്കൂ.", eng: "Open an individual student's detailed report in both Overall and Ibadah." } },
+]);

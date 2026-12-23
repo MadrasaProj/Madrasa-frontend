@@ -1,4 +1,7 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { AdminModuleTour } from "@/components/admin/tour/AdminModuleTour";
+import { adminClassTestsTour } from "@/components/admin/tour/moduleTours";
+import { markAdminTourStep, useAdminTourScope } from "@/lib/admin-tour-progress";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { useSearchParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -95,6 +98,14 @@ async function getAllClassTests(clientId: string, token: string): Promise<ExamRe
 }
 
 export default function AdminClassTestsPage() {
+  const tourScope = useAdminTourScope();
+  const markTour = (step: string) => markAdminTourStep(tourScope, "class-tests/" + step);
+  const searchSortTour = useRef({ searched: false, sorted: false });
+  const markSearchSort = (action: "searched" | "sorted") => {
+    searchSortTour.current[action] = true;
+    if (searchSortTour.current.searched && searchSortTour.current.sorted) markTour("search");
+  };
+
   const { user, accessToken, activeClientId } = useAuthStore();
   const { lang } = useLanguageStore();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -388,6 +399,7 @@ export default function AdminClassTestsPage() {
           passMarks,
         });
         setExams((prev) => [...prev, created]);
+        markTour("create");
       }
       setShowDrawer(false);
       toast.success(editTarget ? "Class test updated successfully" : "Class test created successfully");
@@ -473,6 +485,7 @@ export default function AdminClassTestsPage() {
       });
       await loadMarkEntry(exam);
       toast.success("Marks saved successfully");
+      markTour("mark-entry");
       if (submit) setTimeout(() => closeMarkEntry(), 1500);
       return true;
     } catch (e) {
@@ -524,6 +537,11 @@ export default function AdminClassTestsPage() {
     });
     return () => { active = false; };
   }, [reportOpen, reportRequest, markEntryExam?.id, cid, token, meSubjectId]);
+  useEffect(() => {
+    if (reportOpen && !reportLoading && !reportError && reportData) {
+      markAdminTourStep(tourScope, "class-tests/result-sheet");
+    }
+  }, [reportOpen, reportLoading, reportError, reportData, tourScope]);
   const testSummary = [
     { label: "Tests", value: searchFiltered.length, icon: GraduationCap },
     { label: "Mark entry", value: searchFiltered.filter((exam) => exam.status === "ACTIVE").length, icon: ClipboardCheck },
@@ -534,7 +552,7 @@ export default function AdminClassTestsPage() {
   return (
     <DashboardLayout>
       <div className="p-0! pb-24! lg:pb-8!">
-        <PageHeader title={t("nav", "classTests", lang)} />
+        <PageHeader title={t("nav", "classTests", lang)} showActionOnMobile action={<AdminModuleTour tour={adminClassTestsTour} onGoToStep={(step) => { if (step === "class-tests/create") openAdd(); else if (step === "class-tests/details" && exams[0]) setSelectedExamId(exams[0].id); else if (step === "class-tests/search") setSearchText(""); else if ((step === "class-tests/mark-entry" || step === "class-tests/result-sheet") && exams[0]) openMarkEntry(exams[0]); }} />} />
 
         {!loading && exams.length === 0 && !error ? (
           <IllustratedEmptyState
@@ -542,7 +560,7 @@ export default function AdminClassTestsPage() {
             title={t("teacherPages", "noClassTestsHeading", lang)}
             description={t("teacherPages", "noClassTestsDescription", lang)}
             action={
-              <Button type="button" size="lg" onClick={openAdd} className="hidden rounded-full sm:inline-flex">
+              <Button type="button" size="lg" data-practice-target="class-test-create" onClick={openAdd} className="hidden rounded-full sm:inline-flex">
                 <Plus className="h-5 w-5" />
                 {t("teacherPages", "createTestBtn", lang)}
               </Button>
@@ -560,7 +578,7 @@ export default function AdminClassTestsPage() {
                 aria-label="Search class tests by name"
                 placeholder="Search class test by name..."
                 value={searchText}
-                onChange={(event) => setSearchText(event.target.value)}
+                onChange={(event) => { setSearchText(event.target.value); if (event.target.value.trim()) markSearchSort("searched"); }}
                 className="h-10 rounded-lg bg-white pl-9 text-sm"
               />
             </div>
@@ -574,11 +592,13 @@ export default function AdminClassTestsPage() {
                 { value: "status:asc", label: "Status A–Z" },
                 { value: "status:desc", label: "Status Z–A" },
               ]}
+              renderOption={(option) => <span data-practice-target={option.value === "name:asc" ? "class-test-sort-option" : undefined}>{option.label}</span>}
               value={`${sortBy}:${sortDir}`}
               onChange={(value) => {
                 const [field, direction] = value.split(":");
                 setSortBy(field as ClassTestSortField);
                 setSortDir(direction as ClassTestSortDirection);
+                markSearchSort("sorted");
               }}
               triggerIcon={<ArrowUpDown className="size-4" />}
               className="size-11 shadow-none"
@@ -593,7 +613,7 @@ export default function AdminClassTestsPage() {
               onChange={setSelectedClassId}
               className="w-44 shadow-none"
             />
-            <Button type="button" onClick={openAdd} className="hidden shadow-none sm:inline-flex">
+            <Button type="button" data-practice-target="class-test-create" onClick={openAdd} className="hidden shadow-none sm:inline-flex">
               <Plus className="size-4" /> {t("teacherPages", "newClassTestBtn", lang)}
             </Button>
           </div>
@@ -640,7 +660,10 @@ export default function AdminClassTestsPage() {
                   key={exam.id}
                   type="button"
                   variant="ghost"
-                  onClick={() => setSelectedExamId(exam.id)}
+                  data-practice-target="class-test-row"
+                  data-mark-entry-available={exam.status === "ACTIVE" && (!exam.markEntryLastDate || new Date(exam.markEntryLastDate) >= new Date())}
+                  data-report-available={(exam.status === "ACTIVE" && (!exam.markEntryLastDate || new Date(exam.markEntryLastDate) >= new Date())) || Boolean(exam.publishedDate && new Date(exam.publishedDate) <= new Date())}
+                  onClick={() => { setSelectedExamId(exam.id); markTour("details"); }}
                   aria-haspopup="dialog"
                   className="h-auto w-full justify-start rounded-none px-4 py-4 text-left whitespace-normal shadow-none hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500"
                 >
@@ -726,7 +749,7 @@ export default function AdminClassTestsPage() {
           showCloseButton
           headerAction={selectedExam?.status === "ACTIVE" &&
             (!selectedExam.markEntryLastDate || new Date(selectedExam.markEntryLastDate) >= new Date()) ? (
-              <Button size="sm" onClick={() => openMarkEntry(selectedExam)}>
+              <Button data-practice-target="class-test-mark-entry" size="sm" onClick={() => openMarkEntry(selectedExam)}>
                 {t("teacherPages", "markEntryBreadcrumb", lang)}
               </Button>
             ) : undefined}
@@ -737,7 +760,7 @@ export default function AdminClassTestsPage() {
                 <ExamStatusBadge exam={selectedExam} className="inline-flex rounded-full border px-2.5 py-1 text-xs font-medium normal-case tracking-normal" />
                 <p className="text-sm text-gray-500">{getExamStatusInfo(selectedExam).description}</p>
               </div>
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+              <dl data-practice-target="class-test-details" className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
                 {[
                   [t("teacherPages", "examTypeDetail", lang), selectedExam.type?.replace(/_/g, " ") ?? "—"],
                   [t("teacherPages", "academicYearDetail", lang), selectedExam.accademicYear?.name ?? "—"],
@@ -772,7 +795,7 @@ export default function AdminClassTestsPage() {
                   <Button onClick={() => handlePublish(selectedExam)}>{t("teacherPages", "publishBtn", lang)}</Button>
                 )}
                 {selectedExam.publishedDate && new Date(selectedExam.publishedDate) <= new Date() && (
-                  <Button onClick={() => openMarkEntry(selectedExam)}>{t("teacherPages", "viewResultsDetail", lang)}</Button>
+                  <Button data-practice-target="class-test-view-results" onClick={() => openMarkEntry(selectedExam)}>{t("teacherPages", "viewResultsDetail", lang)}</Button>
                 )}
               </ButtonGroup>
             </div>
@@ -790,12 +813,12 @@ export default function AdminClassTestsPage() {
           footer={isMarkEntryView && (
             <div className="border-t border-gray-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
               <ButtonGroup aria-label="Mark entry actions" className="ml-auto max-w-full overflow-x-auto">
-                <Button type="button" variant="outline" size="lg" className="shrink-0 shadow-none" disabled={!meSubjectId || meLoading || meSaving || hasInvalidMarks} onClick={() => { void openReport(); }}>
+                <Button type="button" variant="outline" size="lg" className="shrink-0 shadow-none" disabled={!meSubjectId || meLoading || meSaving || hasInvalidMarks} data-practice-target="class-test-report" onClick={() => { void openReport(); }}>
                   <FileText aria-hidden="true" className="size-4" /> {t("teacherPages", "report", lang)}
                 </Button>
                 <Button type="button" variant="outline" size="lg" className="shrink-0 shadow-none" disabled={isLocked || !meSubjectId} onClick={() => setImportOpen(true)}>Import</Button>
                 <Button type="button" variant="outline" size="lg" className="shrink-0 shadow-none" disabled={meSaving || meStudents.length === 0} onClick={resetScores}>Reset</Button>
-                <Button type="button" variant="outline" size="lg" className="shrink-0 shadow-none" disabled={meSaving || isLocked || hasInvalidMarks || meStudents.length === 0} onClick={() => handleMeSave(false)}>Save as Draft</Button>
+                <Button type="button" variant="outline" size="lg" className="shrink-0 shadow-none" disabled={meSaving || isLocked || hasInvalidMarks || meStudents.length === 0} data-practice-target="class-test-save-marks" onClick={() => handleMeSave(false)}>Save as Draft</Button>
                 <Button type="button" size="lg" className="shrink-0 shadow-none" disabled={meSaving || isLocked || hasInvalidMarks || meStudents.length === 0} onClick={() => handleMeSave(true)}>
                   {meSaving ? "Saving…" : "Save"}
                 </Button>
@@ -871,7 +894,7 @@ export default function AdminClassTestsPage() {
         <Button
           type="button"
           size="lg"
-          onClick={openAdd}
+          data-practice-target="class-test-create" onClick={openAdd}
           className="fixed bottom-[92px] left-1/2 z-40 -translate-x-1/2 rounded-full px-5 shadow-lg sm:hidden"
         >
           <Plus className="size-5" /> {t("teacherPages", "newClassTestBtn", lang)}

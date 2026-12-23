@@ -1,3 +1,7 @@
+import { AdminModuleTour } from "@/components/admin/tour/AdminModuleTour";
+import { adminIbadahTour } from "@/components/admin/tour/moduleTours";
+import { practiceSteps } from "@/components/admin/tour/practiceSteps";
+import { markAdminTourStep, useAdminTourScope } from "@/lib/admin-tour-progress";
 import { ScrollableRangeNavigator, commonRangePreset } from "@/components/ScrollableRangeNavigator";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -323,6 +327,7 @@ function StudentSummaryCard({
   return (
     <button
       type="button"
+      data-practice-target="ibadah-student"
       onClick={onClick}
       className="w-full rounded-none p-4 text-left transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500"
     >
@@ -388,6 +393,7 @@ function PeriodStudentSummaryCard({
   return (
     <button
       type="button"
+      data-practice-target="ibadah-student"
       onClick={onClick}
       className="w-full rounded-none p-4 text-left transition-colors hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500"
     >
@@ -469,7 +475,7 @@ function PeriodIbadahView({
           <p className="mt-1.5 text-xs leading-4 text-gray-600">
             Download a PDF of your class&apos;s ibadah records for the selected period.
           </p>
-          <Button type="button" onClick={onDownload} disabled={students.length === 0} size="sm" className="mt-3 h-8 w-auto px-3">
+          <Button type="button" data-practice-target="ibadah-download-report" onClick={onDownload} disabled={students.length === 0} size="sm" className="mt-3 h-8 w-auto px-3">
             <Download aria-hidden="true" className="h-3.5 w-3.5" />
             Download report
           </Button>
@@ -683,6 +689,32 @@ export default function TeacherIbadahPage({
   embedded = false,
   adminClassContext,
 }: { initialDate?: string; embedded?: boolean; adminClassContext?: IbadahClassContext } = {}) {
+  const tourScope = useAdminTourScope();
+  const isAdminView = Boolean(adminClassContext);
+  const markTour = useCallback((step: string) => {
+    if (isAdminView) markAdminTourStep(tourScope, "ibadah/" + step);
+  }, [isAdminView, tourScope]);
+  const periodTour = useRef({ modes: new Set<ViewMode>(), dateChanged: false });
+  const studentReportTour = useRef({ viewedStudent: false, downloads: new Set<Exclude<ViewMode, "daily">>() });
+  useEffect(() => {
+    periodTour.current = { modes: new Set<ViewMode>(), dateChanged: false };
+    studentReportTour.current = { viewedStudent: false, downloads: new Set<Exclude<ViewMode, "daily">>() };
+  }, [tourScope]);
+
+  const completePeriodTour = useCallback(() => {
+    const { modes, dateChanged } = periodTour.current;
+    if (dateChanged && modes.has("weekly") && modes.has("monthly") && modes.has("custom")) {
+      markTour("class-periods");
+    }
+  }, [markTour]);
+
+  const markStudentReportTour = useCallback((download?: Exclude<ViewMode, "daily">) => {
+    if (!isAdminView) return;
+    const progress = studentReportTour.current;
+    if (download) progress.downloads.add(download);
+    else progress.viewedStudent = true;
+    if (progress.viewedStudent && progress.downloads.size === 3) markTour("student-reports");
+  }, [isAdminView, markTour]);
   const navigate = useNavigate();
   const tenantPath = useTenantPath();
   const { user, accessToken, activeClientId } = useAuthStore();
@@ -702,6 +734,19 @@ export default function TeacherIbadahPage({
     if (initialDate) setDate(initialDate);
   }, [initialDate]);
   const [viewMode, setViewMode] = useState<ViewMode>("daily");
+  useEffect(() => {
+    if (!isAdminView || !activeClassId || viewMode === "daily") return;
+    periodTour.current.modes.add(viewMode);
+    completePeriodTour();
+  }, [isAdminView, activeClassId, viewMode, completePeriodTour]);
+
+  const changeClassPeriodDate = (value: string) => {
+    setDate(value);
+    if (isAdminView) {
+      periodTour.current.dateChanged = true;
+      completePeriodTour();
+    }
+  };
 
   // Daily view state
   const [rows, setRows] = useState<StudentRow[]>([]);
@@ -981,6 +1026,7 @@ export default function TeacherIbadahPage({
     pdf.save(
       `ibadah-weekly-${activeClass.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${weekDates[6]}.pdf`,
     );
+    markStudentReportTour("weekly");
   }, [
     activeClass,
     activePrayers,
@@ -988,6 +1034,7 @@ export default function TeacherIbadahPage({
     logMap,
     weekDates,
     periodStudents,
+    markStudentReportTour,
   ]);
 
   const periodStudentMetrics = useMemo(() => {
@@ -1117,7 +1164,8 @@ export default function TeacherIbadahPage({
       y += rowHeight;
     }
     pdf.save(`ibadah-${viewMode}-${activeClass.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${periodFrom}-to-${periodTo}.pdf`);
-  }, [activeClass, viewMode, periodFrom, periodTo, periodStudentMetrics]);
+    if (viewMode === "monthly" || viewMode === "custom") markStudentReportTour(viewMode);
+  }, [activeClass, viewMode, periodFrom, periodTo, periodStudentMetrics, markStudentReportTour]);
 
   const content = (
     <>
@@ -1133,23 +1181,53 @@ export default function TeacherIbadahPage({
                 .map((cls) => ({ value: cls.id, label: cls.name, disabled: loadingClasses }))]}
               value={activeClassId || "all"}
               onChange={(classId) => adminClassContext.onClassChange(classId === "all" ? null : classId)}
+              renderOption={(option) => <span data-practice-target={option.value === "all" ? "ibadah-picker-all" : "ibadah-picker-class"}>{option.label}</span>}
               placeholder={loadingClasses ? (lang === "ml" ? "ക്ലാസുകൾ ലോഡ് ചെയ്യുന്നു…" : "Loading classes…") : "Class"}
               disabled={loadingClasses}
             />
           ) : undefined}
-          action={
-            adminClassContext && (user?.actorType === "SUPER_ADMIN" || user?.actorType === "CLIENT_ADMIN" || user?.role === "admin") ? (
+          showActionOnMobile={!!adminClassContext}
+          action={<div className="flex items-center gap-2">
+            {adminClassContext && <AdminModuleTour
+              tour={adminIbadahTour}
+              getPractice={(step) => {
+                if (activeClassId && (step === "ibadah/overview" || step === "ibadah/daily")) {
+                  return [
+                    {
+                      selector: 'button[aria-label^="Active class:"], button[aria-label^="സജീവ ക്ലാസ്:"]',
+                      instruction: { eng: "Open the class selector.", ml: "ക്ലാസ് പട്ടിക തുറക്കൂ." },
+                      action: "click",
+                    },
+                    {
+                      selector: '[data-practice-target="ibadah-picker-all"]',
+                      instruction: { eng: "Choose All classes.", ml: "എല്ലാ ക്ലാസുകളും തിരഞ്ഞെടുക്കൂ." },
+                      action: "click",
+                    },
+                    ...practiceSteps[step],
+                  ];
+                }
+                if (activeClassId && step === "ibadah/student-reports") {
+                  return practiceSteps[step].slice(viewMode === "daily" ? 2 : 3);
+                }
+              }}
+              onGoToStep={(step) => {
+                if (step === "ibadah/overview" || step === "ibadah/daily") adminClassContext.onClassChange(null);
+                else if (!activeClassId && classes[0]) adminClassContext.onClassChange(classes[0].id);
+              }}
+            />}
+            {adminClassContext && (user?.actorType === "SUPER_ADMIN" || user?.actorType === "CLIENT_ADMIN" || user?.role === "admin") ? (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
+                className="hidden sm:inline-flex"
                 onClick={() => navigate(tenantPath("/admin/ibadah-config"))}
               >
                 <Settings className="h-4 w-4" />
                 Config & Scoring
               </Button>
-            ) : undefined
-          }
+            ) : undefined}
+          </div>}
         />
       )}
 
@@ -1186,7 +1264,16 @@ export default function TeacherIbadahPage({
         </div>
       ) : adminClassContext && !activeClassId ? (
         <div className="p-4 pb-24">
-          <IbadahOverview classes={classes} clientId={cid} token={token} academicYearId={user?.defaultAcademicYearId} date={date} onDateChange={setDate} onClassChange={(classId) => { setViewMode("daily"); adminClassContext.onClassChange(classId); }} />
+          <IbadahOverview
+            classes={classes}
+            clientId={cid}
+            token={token}
+            academicYearId={user?.defaultAcademicYearId}
+            date={date}
+            onRangeChange={() => markTour("overview")}
+            onDateChange={(value) => { setDate(value); markTour("daily"); }}
+            onClassChange={(classId) => { setViewMode("daily"); adminClassContext.onClassChange(classId); }}
+          />
         </div>
       ) : (
         <>
@@ -1204,13 +1291,13 @@ export default function TeacherIbadahPage({
               <TabsTrigger value="daily" className="flex-1 px-2 py-2 text-sm">
                 {t("teacherPages", "dailyView", lang)}
               </TabsTrigger>
-              <TabsTrigger value="weekly" className="flex-1 px-2 py-2 text-sm">
+              <TabsTrigger data-practice-target="ibadah-weekly" value="weekly" className="flex-1 px-2 py-2 text-sm">
                 {t("teacherPages", "weeklyView", lang)}
               </TabsTrigger>
-              <TabsTrigger value="monthly" className="flex-1 px-2 py-2 text-sm">
+              <TabsTrigger data-practice-target="ibadah-monthly" value="monthly" className="flex-1 px-2 py-2 text-sm">
                 {t("teacherPages", "monthlyView", lang)}
               </TabsTrigger>
-              <TabsTrigger value="custom" className="flex-1 px-2 py-2 text-sm">
+              <TabsTrigger data-practice-target="ibadah-custom" value="custom" className="flex-1 px-2 py-2 text-sm">
                 {t("teacherPages", "customSection", lang)}
               </TabsTrigger>
             </TabsList>
@@ -1224,7 +1311,14 @@ export default function TeacherIbadahPage({
                 ...commonRangePreset().slice(0, 3).map((preset, index) => ({ ...preset, label: index === 0 ? "This Week" : preset.label })),
                 { label: "Last 30 Days", from: new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 30), to: new Date() },
               ]}
-              onChange={({ from, to }) => { setCustomFrom(from); setCustomTo(to); }}
+              onChange={({ from, to }) => {
+                setCustomFrom(from);
+                setCustomTo(to);
+                if (isAdminView) {
+                  periodTour.current.dateChanged = true;
+                  completePeriodTour();
+                }
+              }}
               className=" mb-0"
             />
           ) : (
@@ -1233,9 +1327,9 @@ export default function TeacherIbadahPage({
                 {viewMode === "daily" ? (
                   <ScrollableDateNavigator date={date} hideCalendarButton onDateChange={setDate} pickerTitle="Choose ibadah date" />
                 ) : viewMode === "weekly" ? (
-                  <ScrollableWeekNavigator date={date} hideCalendarButton onDateChange={setDate} pickerTitle="Choose ibadah week" />
+                  <ScrollableWeekNavigator date={date} hideCalendarButton onDateChange={changeClassPeriodDate} pickerTitle="Choose ibadah week" />
                 ) : (
-                  <ScrollableMonthlyNavigator date={date} hideCalendarButton onDateChange={setDate} pickerTitle="Choose ibadah month" />
+                  <ScrollableMonthlyNavigator date={date} hideCalendarButton onDateChange={changeClassPeriodDate} pickerTitle="Choose ibadah month" />
                 )}
               </div>
             </div>
@@ -1317,9 +1411,7 @@ export default function TeacherIbadahPage({
                             activePrayers={activePrayers}
                             showQuran={config?.enableQuranPages !== false}
                             lang={lang}
-                            onClick={() =>
-                              setSelectedStudentId(student.studentId)
-                            }
+                            onClick={() => { setSelectedStudentId(student.studentId); markStudentReportTour(); }}
                           />
                         ))}
                       </div>
@@ -1341,6 +1433,7 @@ export default function TeacherIbadahPage({
                   onStudentClick={(studentId) => {
                     const latestRecordedDay = [...periodDates].reverse().find((day) => logMap.get(studentId)?.has(day));
                     setSelectedPeriodDay(latestRecordedDay ?? periodDates[periodDates.length - 1] ?? null);
+                    markStudentReportTour();
                     setSelectedStudentId(studentId);
                   }}
                 />
@@ -1364,6 +1457,7 @@ export default function TeacherIbadahPage({
                   </DrawerDescription>
                 </div>
                 <DrawerClose
+                  data-practice-target="ibadah-student-close"
                   aria-label={t("common", "close", lang)}
                   className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100"
                 >

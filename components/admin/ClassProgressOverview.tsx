@@ -267,7 +267,7 @@ export function ClassProgressOverview({
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={() => onClassChange(cls.id)}
+                  data-practice-target="ibadah-class" onClick={() => onClassChange(cls.id)}
                   className="block h-auto w-full whitespace-normal rounded-2xl p-4 text-left hover:bg-primary-50/40"
                 >
                   <div className="flex items-center gap-3">

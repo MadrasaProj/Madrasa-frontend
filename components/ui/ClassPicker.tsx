@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChevronDown, School } from "lucide-react";
 import { DrawerSelector, type DrawerSelectorOption } from "@/components/DrawerSelector";
 import { cn } from "@/lib/utils";
@@ -10,6 +11,7 @@ interface ClassPickerProps {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  renderOption?: (option: DrawerSelectorOption, selected: boolean) => ReactNode;
 }
 
 export function ClassPicker({
@@ -20,6 +22,7 @@ export function ClassPicker({
   placeholder = "Class",
   disabled = false,
   className,
+  renderOption,
 }: ClassPickerProps) {
   const selectedClass = options.find((option) => option.value === value);
 
@@ -31,6 +34,7 @@ export function ClassPicker({
       onChange={onChange}
       placeholder={placeholder}
       disabled={disabled}
+      renderOption={renderOption}
       triggerItem={
         <button
           type="button"
