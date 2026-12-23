@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowRight, BookOpen, CirclePlay, Dot, X } from "lucide-react";
 import { Link } from "react-router-dom";
+import { PolarAngleAxis, RadialBar, RadialBarChart } from "recharts";
+import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ResponsivePopover } from "@/components/ui/responsivePopover";
 import { cn } from "@/lib/utils";
@@ -28,6 +30,8 @@ const copy = {
     close: "Close",
   },
 };
+
+const tourChartConfig = { progress: { label: "Progress", color: "var(--color-primary-600)" } } satisfies ChartConfig;
 
 const ribbonSegment = "grid w-max shrink-0 place-items-center whitespace-nowrap px-1 py-1 text-[11px] font-semibold leading-tight";
 
@@ -105,15 +109,20 @@ export function TourComponent<StepId extends string>({
 
   return (
     <>
-      <Button
+      <div className={cn("relative inline-flex shrink-0", iconOnly && "size-8")}>
+        {iconOnly && (
+          <ChartContainer config={tourChartConfig} initialDimension={{ width: 32, height: 32 }} className="pointer-events-none absolute inset-0 !aspect-auto size-8" aria-hidden="true">
+            <RadialBarChart data={[{ progress: percent, fill: "var(--color-primary-600)" }]} startAngle={90} endAngle={-270} innerRadius={12} outerRadius={15}>
+              <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
+              <RadialBar dataKey="progress" background={{ fill: "var(--color-primary-100)" }} cornerRadius={2} isAnimationActive={false} />
+            </RadialBarChart>
+          </ChartContainer>
+        )}
+      <button
         ref={setAnchor}
         type="button"
-        size={iconOnly ? "icon-xs" : "sm"}
-        variant={iconOnly ? "ghost" : "outline"}
         className={cn(
-          "shadow-none",
-          iconOnly ? "size-8 rounded-md" : "gap-2 rounded-full border-primary-200 bg-primary-50 text-primary-900",
-        )}
+          "my-auto" )}
         aria-label={iconOnly ? `${title[lang]} · ${percent}% · ${progressSummary}` : undefined}
         title={iconOnly ? `${title[lang]} · ${percent}%` : undefined}
         aria-haspopup="dialog"
@@ -121,14 +130,15 @@ export function TourComponent<StepId extends string>({
         onClick={() => changeOpen(!open)}
       >
         {iconOnly ? (
-          <BookOpen aria-hidden="true" className="size-4" style={{ color: `hsl(${percent * 1.2} 85% 37%)` }} />
+          <BookOpen aria-hidden="true" className="size-5 relative  -left-[1px] -top-[3px] text-primary-700 m-auto" />
         ) : (
           <>
             {title[lang]}
             <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-xs font-semibold tabular-nums">{percent}%</span>
           </>
         )}
-      </Button>
+      </button>
+      </div>
 
       <ResponsivePopover
         open={open && !selectedStep}

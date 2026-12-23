@@ -1,3 +1,6 @@
+import { AdminModuleTour } from "@/components/admin/tour/AdminModuleTour";
+import { adminExamsTour } from "@/components/admin/tour/moduleTours";
+import { markAdminTourStep, useAdminTourScope } from "@/lib/admin-tour-progress";
 import { Skeleton, SkeletonGrid, TableSkeleton } from "@/components/ui/Skeleton";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -126,6 +129,13 @@ interface MarkEntryState {
 }
 
 type ReportTab = "table" | "marklist" | "status" | "announcement" | "posters";
+const reportTourSteps: Record<ReportTab, string> = {
+  table: "result-sheet",
+  marklist: "mark-cards",
+  status: "final-status",
+  announcement: "result-announcement",
+  posters: "rank-posters",
+};
 
 const DEFAULT_PAGE_SIZE = 10;
 
@@ -144,6 +154,14 @@ function paginationItems(current: number, total: number): Array<number | "ellips
 }
 
 export default function AdminExamsPage() {
+  const tourScope = useAdminTourScope();
+  const markTour = (step: string) => markAdminTourStep(tourScope, "exams/" + step);
+  const searchSortTour = useRef({ searched: false, sorted: false });
+  const markSearchSort = (action: "searched" | "sorted") => {
+    searchSortTour.current[action] = true;
+    if (searchSortTour.current.searched && searchSortTour.current.sorted) markTour("search");
+  };
+
   const { user, accessToken, activeClientId } = useAuthStore();
   const cid = activeClientId ?? "";
   const token = accessToken ?? "";
@@ -361,6 +379,7 @@ export default function AdminExamsPage() {
         const res = await createExam(cid, token, payload);
         setExams((prev) => [res, ...prev]);
         toast.success("Exam created successfully");
+        markTour("create");
       } else {
         if (!editTargetId) return;
         const res = await updateExam(cid, token, editTargetId, payload);
@@ -612,6 +631,7 @@ export default function AdminExamsPage() {
       setMarkEntry((p) => ({ ...p, saving: false }));
       setMarksDirty(false);
       toast.success("Marks saved successfully");
+      markTour("mark-entry");
       return true;
     } catch (e: any) {
       setMarkEntry((p) => ({ ...p, saving: false, error: e.message }));
@@ -790,11 +810,21 @@ export default function AdminExamsPage() {
     { label: "Published", value: publishedExams.length, icon: Trophy },
   ];
   const showExamList = loading || exams.length > 0;
+  useEffect(() => {
+    if (contentTab !== "report" || reportLoading || reportError || !reportData) return;
+    if (reportTab === "marklist" && !marklistStudId) return;
+    if (reportTab === "posters" && !posterStudentId) return;
+    markAdminTourStep(tourScope, `exams/${reportTourSteps[reportTab]}`);
+  }, [contentTab, reportLoading, reportError, reportData, reportTab, marklistStudId, posterStudentId, tourScope]);
 
   return (
     <DashboardLayout>
       <div className="p-0! pb-24! lg:pb-8!">
-        <PageHeader title="Exams" />
+        <PageHeader title="Exams" showActionOnMobile action={<AdminModuleTour tour={adminExamsTour} onGoToStep={(step) => {
+          if (step === "exams/create") openCreateDrawer();
+          else if (step === "exams/search") setSearchText("");
+          else if (exams[0]) openClassDrawer(exams[0].id);
+        }} />} />
 
         {pageError && (
           <ApiErrorBanner
@@ -814,7 +844,7 @@ export default function AdminExamsPage() {
               ? "Set a default academic year in madrasa settings to view or create exams."
               : "Create an exam to get started."}
             action={!missingAcademicYear ? (
-              <Button type="button" size="lg" onClick={openCreateDrawer} className="hidden rounded-full sm:inline-flex">
+              <Button type="button" size="lg" data-practice-target="exam-create" onClick={openCreateDrawer} className="hidden rounded-full sm:inline-flex">
                 <Plus className="h-5 w-5" /> Create Exam
               </Button>
             ) : undefined}
@@ -831,7 +861,7 @@ export default function AdminExamsPage() {
                     aria-label="Search exams by name"
                     placeholder="Search exam by name..."
                     value={searchText}
-                    onChange={(event) => setSearchText(event.target.value)}
+                    onChange={(event) => { setSearchText(event.target.value); if (event.target.value.trim()) markSearchSort("searched"); }}
                     className="h-full text-sm"
                   />
                   <InputGroupAddon align="inline-start">
@@ -852,17 +882,19 @@ export default function AdminExamsPage() {
                     { value: "publishedDate:asc", label: "Published: earliest" },
                     { value: "publishedDate:desc", label: "Published: latest" },
                   ]}
+                  renderOption={(option) => <span data-practice-target={option.value === "name:asc" ? "exam-sort-option" : undefined}>{option.label}</span>}
                   value={`${sortBy ?? "startDate"}:${sortDir}`}
                   onChange={(value) => {
                     const [key, direction] = value.split(":");
                     setSortBy(key);
                     setSortDir(direction as SortDir);
                     setPage(1);
+                    markSearchSort("sorted");
                   }}
                   triggerIcon={<ArrowUpDown className="size-4" />}
                   className="size-11 shadow-none"
                 />
-                <Button type="button" onClick={openCreateDrawer} className="hidden shadow-none sm:inline-flex">
+                <Button type="button" data-practice-target="exam-create" onClick={openCreateDrawer} className="hidden shadow-none sm:inline-flex">
                   <Plus className="size-4" /> Create Exam
                 </Button>
               </div>
@@ -908,7 +940,7 @@ export default function AdminExamsPage() {
                     type="button"
                     variant="ghost"
                     aria-haspopup="dialog"
-                    onClick={() => openClassDrawer(exam.id)}
+                    data-practice-target="exam-row" onClick={() => openClassDrawer(exam.id)}
                     className="h-auto w-full justify-start gap-3 rounded-none px-4 py-4 text-left whitespace-normal shadow-none hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-500"
                   >
                     <span className="min-w-0 flex-1">
@@ -977,7 +1009,7 @@ export default function AdminExamsPage() {
         <Button
           type="button"
           size="lg"
-          onClick={openCreateDrawer}
+          data-practice-target="exam-create" onClick={openCreateDrawer}
           className="fixed bottom-[92px] left-1/2 z-40 -translate-x-1/2 rounded-full px-5 shadow-lg sm:hidden"
         >
           <Plus className="size-5" /> Create Exam
@@ -1001,10 +1033,10 @@ export default function AdminExamsPage() {
         footer={classDrawerExam && selectedClass && contentTab === "markentry" ? (
           <div className="border-t border-gray-100 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
             <ButtonGroup aria-label="Mark entry actions" className="ml-auto w-full sm:w-auto">
-              <Button type="button" variant="outline" size="lg" className="flex-1 shadow-none sm:flex-none" disabled={markEntry.loading || markEntry.saving || hasInvalidScores} onClick={() => { void openClassReport(); }}>
+              <Button type="button" variant="outline" size="lg" className="flex-1 shadow-none sm:flex-none" disabled={markEntry.loading || markEntry.saving || hasInvalidScores} data-practice-target="exam-report" onClick={() => { void openClassReport(); }}>
                 <FileText aria-hidden="true" /> Report
               </Button>
-              <Button type="button" size="lg" className="flex-1 shadow-none sm:flex-none" disabled={markEntry.loading || markEntry.saving || !markEntry.subjectId || !hasEnteredScores || hasInvalidScores} onClick={() => { void handleMarkEntrySave(classDrawerExam.id); }}>
+              <Button type="button" size="lg" className="flex-1 shadow-none sm:flex-none" disabled={markEntry.loading || markEntry.saving || !markEntry.subjectId || !hasEnteredScores || hasInvalidScores} data-practice-target="exam-save-marks" onClick={() => { void handleMarkEntrySave(classDrawerExam.id); }}>
                 {markEntry.saving ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Save aria-hidden="true" />}
                 {markEntry.saving ? "Saving…" : "Save marks"}
               </Button>
@@ -1063,8 +1095,8 @@ export default function AdminExamsPage() {
 
 
                   {selectedClass && contentTab === "report" && (
-                    <div className=" lg:w-max  w-full   ">  <DrawerSelector
-
+                    <div className="lg:w-max w-full" data-practice-target="exam-report-sections">
+                    <DrawerSelector
                       title="Report sections"
                       options={[
                         { value: "table", label: "Result Sheet" },
@@ -1073,6 +1105,7 @@ export default function AdminExamsPage() {
                         { value: "announcement", label: "Result Announcement" },
                         { value: "posters", label: "Rank Posters" },
                       ]}
+                      renderOption={(option) => <span data-practice-target={`exam-report-${option.value}`}>{option.label}</span>}
                       value={reportTab}
                       onChange={(value) => { setReportTab(value as ReportTab); setMarklistStudId(null); setPosterStudentId(null); }}
                     />
@@ -1138,7 +1171,7 @@ export default function AdminExamsPage() {
                         )}
 
                         {contentTab === "report" && (
-                          <div className="space-y-4">
+                          <div className="space-y-4" data-practice-target={`exam-report-content-${reportTab}`}>
                             {/* Actions */}
 
                             {/* Report content */}

@@ -219,7 +219,7 @@ export default function AdminSubjectsPage() {
             value={filterClassId}
             onChange={setFilterClassId}
             placeholder="All classes"
-            className="w-36 max-w-full sm:w-44"
+            className="  max-w-full  "
           />
         }
       />

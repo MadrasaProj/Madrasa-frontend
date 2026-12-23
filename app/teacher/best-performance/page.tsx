@@ -1,3 +1,6 @@
+import { AdminModuleTour } from "@/components/admin/tour/AdminModuleTour";
+import { adminBestPerformanceTour } from "@/components/admin/tour/moduleTours";
+import { markAdminTourStep, useAdminTourScope } from "@/lib/admin-tour-progress";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useSearchParams } from "react-router-dom";
@@ -91,6 +94,31 @@ async function inlinePosterImages(svg: SVGSVGElement): Promise<void> {
       }
     }),
   );
+}
+
+function waitForPosterSvg(container: HTMLElement): Promise<SVGSVGElement> {
+  const existing = container.querySelector("svg");
+  if (existing) return Promise.resolve(existing);
+
+  return new Promise((resolve, reject) => {
+    const observer = new MutationObserver(() => {
+      const svg = container.querySelector("svg");
+      if (svg) {
+        window.clearTimeout(timeout);
+        observer.disconnect();
+        resolve(svg);
+      } else if (container.querySelector('[role="alert"]')) {
+        window.clearTimeout(timeout);
+        observer.disconnect();
+        reject(new Error("Poster design could not load"));
+      }
+    });
+    const timeout = window.setTimeout(() => {
+      observer.disconnect();
+      reject(new Error("Poster design took too long to load"));
+    }, 10000);
+    observer.observe(container, { childList: true, subtree: true });
+  });
 }
 
 async function downloadPosterPng(
@@ -232,6 +260,7 @@ function ReportCard({
             size="xs"
             onClick={onDownload}
             disabled={count === 0 || downloading}
+            data-practice-target="ranking-report"
             aria-label={isMalayalam ? "റിപ്പോർട്ട് ഡൗൺലോഡ്" : "Download report"}
             className="gap-1.5 px-3"
           >
@@ -247,6 +276,7 @@ function ReportCard({
             size="xs"
             variant="outline"
             onClick={onPosters}
+            data-practice-target="ranking-poster"
             disabled={count === 0}
             aria-label={
               isMalayalam ? "പോസ്റ്റർ തിരഞ്ഞെടുക്കുക" : "Choose poster"
@@ -367,6 +397,8 @@ export default function TeacherBestPerformancePage({
   scope?: "teacher" | "admin";
 }) {
   const isAdmin = scope === "admin";
+  const tourScope = useAdminTourScope();
+  const markTour = (step: string) => { if (isAdmin) markAdminTourStep(tourScope, "best-performance/" + step); };
   const { lang } = useLanguageStore();
   const { user, accessToken, activeClientId } = useAuthStore();
   const {
@@ -451,7 +483,7 @@ export default function TeacherBestPerformancePage({
     (isAdmin ? adminClassesError : classError) ??
     (isOverall ? errorOverall : errorIbadah);
   const overallData = overallResponse?.performers ?? [];
-  const details = useBestPerformanceDetails(lang, ibadahResponse?.customItems);
+  const details = useBestPerformanceDetails(lang, ibadahResponse?.customItems, () => markTour("student-details"));
   const ibadahData = ibadahResponse?.performers ?? [];
   const topOverall = overallData[0];
   const topIbadah = ibadahData[0];
@@ -507,7 +539,8 @@ export default function TeacherBestPerformancePage({
     return acc;
   }, []);
 
-  const selectCategory = (category: string) =>
+  const selectCategory = (category: string) => {
+    markTour("filters");
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -516,8 +549,10 @@ export default function TeacherBestPerformancePage({
       },
       { replace: true },
     );
+  };
 
-  const selectGender = (value: string) =>
+  const selectGender = (value: string) => {
+    markTour("filters");
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -527,8 +562,10 @@ export default function TeacherBestPerformancePage({
       },
       { replace: true },
     );
+  };
 
-  const selectClass = (value: string) =>
+  const selectClass = (value: string) => {
+    markTour("filters");
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -538,6 +575,7 @@ export default function TeacherBestPerformancePage({
       },
       { replace: true },
     );
+  };
 
   const handleDownload = async () => {
     if (!performerCount || downloading) return;
@@ -553,6 +591,7 @@ export default function TeacherBestPerformancePage({
         ibadah: ibadahData,
         customItems: ibadahResponse?.customItems,
       });
+      markTour("downloads");
     } catch (reportError) {
       console.error("Failed to create best performance report", reportError);
       toast.error(
@@ -574,13 +613,11 @@ export default function TeacherBestPerformancePage({
     setDownloadingPoster(key);
     try {
       flushSync(() => setSelectedPoster(poster));
-      const element = posterRef.current
-        ?.firstElementChild as HTMLElement | null;
+      const element = posterRef.current;
       if (!element) throw new Error("Poster is unavailable");
-      const svg = element.querySelector("svg");
-      if (!(svg instanceof SVGSVGElement))
-        throw new Error("Poster is unavailable");
+      const svg = await waitForPosterSvg(element);
       await downloadPosterPng(svg, filename);
+      markTour("downloads");
     } catch (posterError) {
       console.error("Failed to create best performance poster", posterError);
       toast.error(
@@ -631,6 +668,7 @@ export default function TeacherBestPerformancePage({
         showActionOnMobile
         action={
           <div className="flex items-center gap-3">
+            {isAdmin && <AdminModuleTour tour={adminBestPerformanceTour} onGoToStep={() => selectCategory("total")} />}
             <Tabs
               className="hidden lg:block"
               value={rankingCategory}
@@ -643,13 +681,13 @@ export default function TeacherBestPerformancePage({
                 className="h-auto bg-primary-50 p-1 text-primary-300 shadow-lg border-[0.5px] border-white"
               >
                 <TabsTrigger
-                  value="total"
+                  data-practice-target="ranking-overall" value="total"
                   className="px-5 py-2 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none"
                 >
                   {lang === "ml" ? "ആകെ സ്കോർ" : "Overall"}
                 </TabsTrigger>
                 <TabsTrigger
-                  value="ibadah"
+                  data-practice-target="ranking-ibadah" value="ibadah"
                   className="px-5 py-2 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none"
                 >
                   {lang === "ml" ? "ഇബാദത്ത്" : "Ibadah"}
@@ -673,6 +711,7 @@ export default function TeacherBestPerformancePage({
                     )
                     .map((item) => ({ value: item.id, label: item.name })),
                 ]}
+                renderOption={(option) => <span data-practice-target={option.value !== "all" ? "ranking-class-option" : undefined}>{option.label}</span>}
                 value={classId || "all"}
                 onChange={selectClass}
                 disabled={adminClassesLoading}
@@ -718,13 +757,13 @@ export default function TeacherBestPerformancePage({
               className="h-auto bg-primary-50 p-1 text-primary-300 shadow-lg border-[0.5px] border-white"
             >
               <TabsTrigger
-                value="total"
+                data-practice-target="ranking-overall" value="total"
                 className="px-5 py-2 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none"
               >
                 {lang === "ml" ? "ആകെ സ്കോർ" : "Overall"}
               </TabsTrigger>
               <TabsTrigger
-                value="ibadah"
+                data-practice-target="ranking-ibadah" value="ibadah"
                 className="px-5 py-2 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none"
               >
                 {lang === "ml" ? "ഇബാദത്ത്" : "Ibadah"}
@@ -738,20 +777,20 @@ export default function TeacherBestPerformancePage({
             >
               {isAdmin && (
                 <TabsTrigger
-                  value="all"
+                  data-practice-target="ranking-all" value="all"
                   className="px-5 py-1.5 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none"
                 >
                   {lang === "ml" ? "എല്ലാവരും" : "All"}
                 </TabsTrigger>
               )}
               <TabsTrigger
-                value="MALE"
+                data-practice-target="ranking-boys" value="MALE"
                 className="px-5 py-1.5 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none"
               >
                 {lang === "ml" ? "ആൺകുട്ടികൾ" : "Boys"}
               </TabsTrigger>
               <TabsTrigger
-                value="FEMALE"
+                data-practice-target="ranking-girls" value="FEMALE"
                 className="px-5 py-1.5 text-sm data-[state=active]:bg-white data-[state=active]:text-gray-950 data-[state=active]:shadow-none"
               >
                 {lang === "ml" ? "പെൺകുട്ടികൾ" : "Girls"}
@@ -762,7 +801,10 @@ export default function TeacherBestPerformancePage({
             <ScrollableRangeNavigator
               from={dates.from}
               to={dates.to}
-              onChange={setDates}
+              onChange={(range) => {
+                setDates(range);
+                markTour("dates");
+              }}
               presets={presets}
               title={lang === "ml" ? "കാലയളവ് തിരഞ്ഞെടുക്കുക" : "Choose period"}
             />
@@ -1024,6 +1066,7 @@ export default function TeacherBestPerformancePage({
                     <Button
                       type="button"
                       size="xs"
+                      data-practice-target="ranking-poster-download"
                       onClick={() => void handleFullPosterDownload()}
                       disabled={downloadingPoster !== null}
                       className="gap-1.5"
@@ -1139,7 +1182,7 @@ export default function TeacherBestPerformancePage({
               </div>
             )}
 
-            <section aria-label={listTitle} className="mb-10">
+            <section data-practice-target="ranking-students" aria-label={listTitle} className="mb-10">
               <div className="mb-3 flex items-center gap-3">
                 <h2 className="min-w-0 flex-1 text-base font-semibold text-gray-950">
                   {listTitle}

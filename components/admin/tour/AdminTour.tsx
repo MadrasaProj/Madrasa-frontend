@@ -66,7 +66,7 @@ function ScopedAdminTour<StepId extends string>({
         const action = getStepAction?.(step, lang);
         if (!action) return { href: moduleHref, label: tour.moduleAction[lang] };
         if ("onClick" in action && action.label === (lang === "ml" ? "ഈ ഘട്ടം ചെയ്യൂ" : "Try this step")) {
-          return { ...action, practice: practiceSteps[step] };
+          return { ...action, practice: action.practice ?? practiceSteps[step] };
         }
         return action;
       }}

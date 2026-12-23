@@ -130,7 +130,7 @@ export function PageHeader({
               )}
             </div>
             {action && (
-              <div className={cn("shrink-0", showActionOnMobile ? "block" : "hidden sm:block")}>
+              <div className={cn("shrink-0 h-8", showActionOnMobile ? "block" : "hidden sm:block")}>
                 {action}
               </div>
             )}

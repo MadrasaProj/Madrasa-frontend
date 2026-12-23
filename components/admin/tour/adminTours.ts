@@ -1,4 +1,4 @@
-import { adminSubjectsTour, adminTeachersTour, adminTeacherCheckinTour, adminAttendanceTour } from "./moduleTours";
+import { adminSubjectsTour, adminTeachersTour, adminTeacherCheckinTour, adminAttendanceTour, adminExamsTour, adminClassTestsTour, adminLeaveRequestsTour, adminIbadahTour, adminBestPerformanceTour } from "./moduleTours";
 import { adminClassTourActions, adminClassTourSteps, type AdminClassTourStep } from "@/lib/admin-class-tour";
 import { classTourSubtitles } from "./classTourSubtitles";
 import { classTourNarration } from "./classTourNarration";
@@ -59,4 +59,4 @@ export const adminClassTour: AdminTourDefinition<AdminClassTourStep> = {
   })),
 };
 
-export const adminTours: readonly AdminTourDefinition<string>[] = [adminStudentTour, adminClassTour, adminSubjectsTour, adminTeachersTour, adminTeacherCheckinTour, adminAttendanceTour];
+export const adminTours: readonly AdminTourDefinition<string>[] = [adminStudentTour, adminClassTour, adminSubjectsTour, adminTeachersTour, adminTeacherCheckinTour, adminAttendanceTour, adminExamsTour, adminClassTestsTour, adminLeaveRequestsTour, adminIbadahTour, adminBestPerformanceTour];

@@ -30,6 +30,7 @@ export function IbadahOverview({
   academicYearId,
   date,
   onDateChange,
+  onRangeChange,
   onClassChange,
 }: {
   classes: ClassRecord[];
@@ -38,6 +39,7 @@ export function IbadahOverview({
   academicYearId?: string | null;
   date: string;
   onDateChange: (date: string) => void;
+  onRangeChange?: () => void;
   onClassChange: (classId: string) => void;
 }) {
   const [view, setView] = useState("overview");
@@ -127,8 +129,8 @@ export function IbadahOverview({
   return (
     <Tabs value={view} onValueChange={setView}>
       <TabsList className="mb-4 grid w-max grid-cols-2">
-        <TabsTrigger value="overview">Overview</TabsTrigger>
-        <TabsTrigger value="daily">Daily</TabsTrigger>
+        <TabsTrigger data-practice-target="ibadah-overview-tab" value="overview">Overview</TabsTrigger>
+        <TabsTrigger data-practice-target="ibadah-daily-overview-tab" value="daily">Daily</TabsTrigger>
       </TabsList>
       <div className="mb-4">
         {view === "daily" ? (
@@ -141,7 +143,7 @@ export function IbadahOverview({
           <ScrollableRangeNavigator
             from={range.from}
             to={range.to}
-            onChange={setRange}
+            onChange={(nextRange) => { setRange(nextRange); onRangeChange?.(); }}
             allowAllTime
             title="Ibadah overview date range"
           />

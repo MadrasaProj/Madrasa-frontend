@@ -11,7 +11,7 @@ type DetailGroup = {
   explanation?: string;
 };
 
-export function useBestPerformanceDetails(lang: string, customItems?: { key: string; label: string }[]) {
+export function useBestPerformanceDetails(lang: string, customItems?: { key: string; label: string }[], onViewDetails?: () => void) {
   const [selection, setSelection] = useState<{
     performer: Performer;
     metric?: Metric;
@@ -45,6 +45,7 @@ export function useBestPerformanceDetails(lang: string, customItems?: { key: str
       "aria-label": `${performer.name} · ${name ?? metricName ?? detailLabel}`,
       onClick: (event: MouseEvent<HTMLButtonElement>) => {
         setSelection({ performer, metric, anchor: event.currentTarget });
+        onViewDetails?.();
       },
     };
   }
