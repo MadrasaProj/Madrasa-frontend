@@ -1796,7 +1796,7 @@ const translations = {
     searchStudentName: { en: "Search student name, adm no., or parent phone...", ml: "വിദ്യാർത്ഥിയുടെ പേര്, അഡ്‌മിഷൻ നമ്പർ, ഫോൺ നമ്പർ എന്നിവ നൽകി തിരയുക..." },
     noPaymentRecords: { en: "No payment records found", ml: "പേയ്‌മെന്റ് രേഖകളൊന്നും കണ്ടെത്തിയില്ല" },
     viewReceiptTitle: { en: "View receipt", ml: "രസീത് കാണുക" },
-    cancelFeeTitle: { en: "Cancel fee", ml: "ഫീസ് റദ്ദാക്കുക" },
+    cancelFeeTitle: { en: "Waive fee", ml: "ഫീസ് ഒഴിവാക്കുക" },
     markPaidTitle: { en: "Mark paid", ml: "അടച്ചതായി രേഖപ്പെടുത്തുക" },
     receiptRefPlc: { en: "Receipt / Ref no.", ml: "രസീത് / റഫ് നമ്പർ" },
     markPaidBtn: { en: "Mark Paid", ml: "അടച്ചതായി രേഖപ്പെടുത്തുക" },
@@ -1832,9 +1832,9 @@ const translations = {
     amountPaidLabel: { en: "Amount Paid", ml: "അടച്ച തുക" },
     cancelFeePaymentTitle: { en: "Cancel Fee Payment", ml: "ഫീസ് പേയ്‌മെന്റ് റദ്ദാക്കുക" },
     cancelFeeDesc: { en: "This action will mark the payment as waived", ml: "ഈ പ്രവർത്തനം പേയ്‌മെന്റ് ഒഴിവാക്കിയതായി അടയാളപ്പെടുത്തും" },
-    reasonForCancel: { en: "Reason for cancellation (optional)", ml: "റദ്ദാക്കാനുള്ള കാരണം (ഐച്ഛികം)" },
+    reasonForCancel: { en: "Reason for waiver (optional)", ml: "ഫീസ് ഒഴിവാക്കാനുള്ള കാരണം (ഐച്ഛികം)" },
     keepBtn: { en: "Keep", ml: "നിലനിർത്തുക" },
-    confirmCancelBtn: { en: "Confirm Cancel", ml: "റദ്ദാക്കൽ സ്ഥിരീകരിക്കുക" },
+    confirmCancelBtn: { en: "Confirm waiver", ml: "ഫീസ് ഒഴിവാക്കൽ സ്ഥിരീകരിക്കുക" },
 
     // Exams page
     confirmResetMarks: { en: "Reset entered marks?", ml: "നൽകിയ മാർക്ക് പുനഃസജ്ജമാക്കണോ?" },
