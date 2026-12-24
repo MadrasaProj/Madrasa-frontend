@@ -1211,7 +1211,11 @@ export default function TeacherIbadahPage({
                 }
               }}
               onGoToStep={(step) => {
-                if (step === "ibadah/overview" || step === "ibadah/daily") adminClassContext.onClassChange(null);
+                if (step === "ibadah/configuration" || step === "ibadah/activities") {
+                  navigate(tenantPath("/admin/ibadah-config"));
+                } else if (step === "ibadah/night-alert") {
+                  navigate(tenantPath("/admin/config?tab=ibadah"));
+                } else if (step === "ibadah/overview" || step === "ibadah/daily") adminClassContext.onClassChange(null);
                 else if (!activeClassId && classes[0]) adminClassContext.onClassChange(classes[0].id);
               }}
             />}

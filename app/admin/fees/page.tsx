@@ -1,3 +1,5 @@
+import { AdminModuleTour } from "@/components/admin/tour/AdminModuleTour";
+import { adminFeesTour } from "@/components/admin/tour/moduleTours";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import { toast } from "sonner";
 import { useState, useEffect, useCallback } from "react";
@@ -382,6 +384,14 @@ export default function AdminFeesPage() {
     <DashboardLayout>
       <PageHeader
         title="Fees & Payments"
+        showActionOnMobile
+        action={<AdminModuleTour tour={adminFeesTour} onGoToStep={(step) => {
+          const kind = step === "fees/one-time" ? "ONE_TIME" : step === "fees/recurring" ? "RECURRING" : null;
+          const fee = feeTypes.find((item) => item.kind === kind &&
+            (!filterClass || !item.targetClassIds.length || item.targetClassIds.includes(filterClass)));
+          if (fee) selectType(fee.id);
+          else setDrawerOpen(false);
+        }} />}
         switcher={
           <ClassPicker
             title="Class"
