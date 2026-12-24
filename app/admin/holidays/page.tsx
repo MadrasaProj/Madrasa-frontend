@@ -14,6 +14,8 @@ import { DatePickerDrawer } from '@/components/DatePickerDrawer';
 import { DrawerSelector } from '@/components/DrawerSelector';
 import { useAuthStore } from '@/store/auth';
 import { useLanguageStore } from '@/store/language';
+import { AdminModuleTour } from '@/components/admin/tour/AdminModuleTour';
+import { adminHolidaysTour } from '@/components/admin/tour/moduleTours';
 import { getClientCurrentAcademicYearId } from '@/lib/client-academic-year-api';
 import { getAllClasses, type ClassRecord } from '@/lib/classes-api';
 import { getHolidayCalendar, saveHolidayCalendar, WEEKDAYS, type HolidayEntry, type Weekday } from '@/lib/holidays-api';
@@ -310,7 +312,7 @@ export default function AdminHolidaysPage() {
   }: ComponentProps<typeof CalendarDayButton>) => {
     const info = holidayDayInfo.get(toLocalISO(day.date));
     if (!info) {
-      return <CalendarDayButton day={day} className={className} {...props}>{children}</CalendarDayButton>;
+      return <CalendarDayButton data-practice-target="holiday-free-date" day={day} className={className} {...props}>{children}</CalendarDayButton>;
     }
     return (
       <CalendarDayButton
@@ -456,12 +458,20 @@ export default function AdminHolidaysPage() {
   return (
     <DashboardLayout>
       <div className="p-0! pb-24! lg:pb-8!">
-        <PageHeader title={t('holidays', 'title', lang)} />
+        <PageHeader
+          title={t('holidays', 'title', lang)}
+          showActionOnMobile
+          action={<AdminModuleTour tour={adminHolidaysTour} onGoToStep={(step) => {
+            if (step === 'holidays/calendar') setView('calendar');
+            if (step === 'holidays/list') setView('list');
+          }} />}
+        />
 
         <div className="px-3 pb-3 pt-4">
           <div className="flex w-full items-center justify-end gap-2">
             <Button
               type="button"
+              data-practice-target="holiday-add"
               onClick={() => openCreate()}
               className="hidden shadow-none sm:inline-flex"
             >
@@ -488,7 +498,7 @@ export default function AdminHolidaysPage() {
                 <SyncBadge state={syncState} onRetry={retrySave} lang={lang} />
               </div>
 
-              <div role="group" aria-label={t('holidays', 'weeklyHolidays', lang)} className="flex flex-wrap gap-2">
+              <div data-practice-target="holiday-weekly" role="group" aria-label={t('holidays', 'weeklyHolidays', lang)} className="flex flex-wrap gap-2">
                 {WEEKDAYS.map((day) => {
                   const selected = weekly.includes(day);
                   return (
@@ -520,7 +530,7 @@ export default function AdminHolidaysPage() {
                     <TabsTrigger value="calendar" className="gap-1.5">
                       <CalendarDays className="size-4" /> {t('holidays', 'calendar', lang)}
                     </TabsTrigger>
-                    <TabsTrigger value="list" className="gap-1.5">
+                    <TabsTrigger value="list" data-practice-target="holiday-list" className="gap-1.5">
                       <List className="size-4" /> {t('holidays', 'list', lang)}
                     </TabsTrigger>
                   </TabsList>
@@ -683,7 +693,7 @@ export default function AdminHolidaysPage() {
               <Button type="button" variant="outline" size="lg" className="flex-1" onClick={() => setFormOpen(false)}>
                 {t('common', 'cancel', lang)}
               </Button>
-              <Button type="button" size="lg" className="flex-1" onClick={submitForm}>
+              <Button type="button" size="lg" className="flex-1" data-practice-target="holiday-save" onClick={submitForm}>
                 {t('holidays', editingId ? 'saveChanges' : 'addHoliday', lang)}
               </Button>
             </div>
@@ -692,7 +702,7 @@ export default function AdminHolidaysPage() {
           <div className="space-y-4 py-3">
             {formError && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{formError}</p>}
 
-            <div>
+            <div data-practice-target="holiday-presets">
               <p className="mb-1 text-xs font-semibold text-gray-600">{t('holidays', 'quickPresets', lang)}</p>
               <ScrollableTabs
                 options={HOLIDAY_PRESETS.map((preset) => ({
@@ -729,7 +739,7 @@ export default function AdminHolidaysPage() {
                   size="lg"
                   className="w-full justify-start gap-1.5 px-2.5 font-normal"
                   onClick={() => setDatePickerOpen(true)}
-                  aria-label={t('holidays', 'chooseHolidayDate', lang)}
+                  data-practice-target="holiday-start" aria-label={t('holidays', 'chooseHolidayDate', lang)}
                 >
                   <CalendarDays className="size-4 " />
                   <span className="truncate">
@@ -745,7 +755,7 @@ export default function AdminHolidaysPage() {
                   size="lg"
                   className="w-full justify-start gap-1.5 px-2.5 font-normal"
                   onClick={() => setEndDatePickerOpen(true)}
-                  aria-label={t('holidays', 'chooseEndDate', lang)}
+                  data-practice-target="holiday-end" aria-label={t('holidays', 'chooseEndDate', lang)}
                 >
                   <CalendarDays className="size-4 " />
                   <span className="truncate">
@@ -789,6 +799,7 @@ export default function AdminHolidaysPage() {
                 variant="outline"
                 size="lg"
                 className="w-full  justify-between gap-3 font-normal"
+                data-practice-target="holiday-classes"
                 disabled={classes.length === 0}
                 onClick={() => setClassPickerOpen(true)}
                 aria-haspopup="dialog"
@@ -896,6 +907,7 @@ export default function AdminHolidaysPage() {
           type="button"
           size="lg"
           onClick={() => openCreate()}
+          data-practice-target="holiday-add"
           className="fixed bottom-[92px] left-1/2 z-40 -translate-x-1/2 rounded-full px-5 shadow-lg sm:hidden"
         >
           <Plus className="size-5" /> {t('holidays', 'addHoliday', lang)}

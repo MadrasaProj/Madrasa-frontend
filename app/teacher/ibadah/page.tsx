@@ -1224,11 +1224,11 @@ export default function TeacherIbadahPage({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="hidden sm:inline-flex"
+                aria-label="Config & Scoring"
                 onClick={() => navigate(tenantPath("/admin/ibadah-config"))}
               >
                 <Settings className="h-4 w-4" />
-                Config & Scoring
+                <span className="hidden sm:inline">Config & Scoring</span>
               </Button>
             ) : undefined}
           </div>}

@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useTenantPath } from "@/hooks/useTenantPath";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { AdminModuleTour } from "@/components/admin/tour/AdminModuleTour";
+import { adminFeeTypesTour } from "@/components/admin/tour/moduleTours";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ApiErrorBanner } from "@/components/ui/ApiErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -189,7 +191,14 @@ export default function AdminFeeTypesPage() {
 
   return (
     <DashboardLayout>
-      <PageHeader title="Fee Type Management" />
+      <PageHeader
+        title="Fee Type Management"
+        showActionOnMobile
+        action={<AdminModuleTour tour={adminFeeTypesTour} onGoToStep={() => {
+          setCreateError(null);
+          setShowCreate(true);
+        }} />}
+      />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <Link to={tenantPath("/admin/fees")} className="inline-flex items-center gap-1 text-sm font-medium text-primary-700 hover:underline"><ArrowLeft className="size-4" /> All fees</Link>
         <Button type="button" onClick={() => { setShowCreate(true); setCreateError(null); }}><Plus className="size-4" /> New fee type</Button>

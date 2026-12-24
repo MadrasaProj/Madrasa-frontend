@@ -8,6 +8,8 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { ApiErrorBanner } from "@/components/ui/ApiErrorBanner";
 import { ResponsivePopover } from "@/components/ui/responsivePopover";
 import { DatePickerDrawer } from "@/components/DatePickerDrawer";
+import { AdminModuleTour } from "@/components/admin/tour/AdminModuleTour";
+import { adminAcademicYearTour } from "@/components/admin/tour/moduleTours";
 import {
   getClientCurrentAcademicYearId,
 } from "@/lib/client-academic-year-api";
@@ -390,6 +392,7 @@ export default function AdminAcademicYearPage() {
           size="lg"
           className="w-full"
           disabled={isEditingCurrent || saving || settingCurrent}
+          data-practice-target="year-current"
           onClick={() => void makeCurrent()}
         >
           <CalendarCheck2 className="size-4" />
@@ -416,6 +419,7 @@ export default function AdminAcademicYearPage() {
         <Button
           type="button"
           size="lg"
+          data-practice-target={confirmDelete ? "year-confirm" : "year-save"}
           variant={confirmDelete ? "destructive" : "default"}
           className="flex-1"
           disabled={saving || settingCurrent}
@@ -434,6 +438,7 @@ export default function AdminAcademicYearPage() {
           variant="ghost"
           size="lg"
           className="w-full text-red-600 hover:bg-red-50 hover:text-red-700"
+          data-practice-target="year-delete"
           onClick={() => setConfirmDelete(true)}
         >
           <Trash2 className="size-4" /> {t("common", "delete", lang)}
@@ -445,11 +450,25 @@ export default function AdminAcademicYearPage() {
   return (
     <DashboardLayout>
       <div className="p-0! pb-24! lg:pb-8!">
-        <PageHeader title={t("academicYears", "title", lang)} />
+        <PageHeader
+          title={t("academicYears", "title", lang)}
+          showActionOnMobile
+          action={
+            <AdminModuleTour
+              tour={adminAcademicYearTour}
+              onGoToStep={(step) => {
+                if (step === "academic-year/create") openCreate();
+                else if (step === "academic-year/search") document.getElementById("academic-year-search")?.focus();
+                else setSearch("");
+              }}
+            />
+          }
+        />
 
         <div className="px-3 pb-3 pt-4">
           <div className="flex w-full flex-wrap items-center gap-2">
             <Input
+              id="academic-year-search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t("academicYears", "searchPlaceholder", lang)}
@@ -458,6 +477,7 @@ export default function AdminAcademicYearPage() {
             />
             <Button
               type="button"
+              data-practice-target="year-add"
               onClick={openCreate}
               disabled={!clientId || !token}
               className="hidden shadow-none sm:inline-flex"
@@ -524,6 +544,7 @@ export default function AdminAcademicYearPage() {
                       <button
                         key={year.id}
                         type="button"
+                        data-practice-target={isCurrent ? "year-active" : "year-row"}
                         aria-haspopup="dialog"
                         onClick={() => openEdit(year)}
                         className={cn(
@@ -565,6 +586,7 @@ export default function AdminAcademicYearPage() {
         <Button
           type="button"
           size="lg"
+          data-practice-target="year-add"
           onClick={openCreate}
           disabled={!clientId || !token}
           className="fixed bottom-[92px] left-1/2 z-40 -translate-x-1/2 rounded-full px-5 shadow-lg sm:hidden"

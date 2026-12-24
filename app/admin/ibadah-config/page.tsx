@@ -573,7 +573,7 @@ export default function IbadahConfigPage() {
           )}
         </div>
       ) : (
-        <div className="space-y-5 pb-28">
+        <div className="space-y-5 pb-28!">
           <Link
             to={backHref}
             className="inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:text-primary-900 hover:underline"
@@ -884,7 +884,7 @@ export default function IbadahConfigPage() {
           </section>
 
           {/* Sticky save */}
-          <div className="sticky bottom-20 lg:bottom-6">
+          <div className="lg:sticky lg:bottom-6">
             <Button
               type="button"
               size="lg"

@@ -1,6 +1,30 @@
 import type { DemoSubtitle } from "@/components/tour/DemoPlayer";
 
 export const academicTourSubtitles: Record<string, readonly DemoSubtitle[]> = {
+  "academic-year/search": [
+    { atMs: 0, ml: "നിലവിലെ വർഷം മുകളിൽ കാണാം. വർഷം കണ്ടെത്താൻ പേര് നൽകൂ.", eng: "Check the current year above. Type a year to find it." },
+    { atMs: 2100, ml: "എല്ലാ വർഷങ്ങളും കാണാൻ തിരച്ചിൽ മായ്ക്കൂ.", eng: "Clear the search to see all years." },
+  ],
+  "academic-year/create": [
+    { atMs: 0, ml: "അക്കാദമിക് വർഷം ചേർക്കുക അമർത്തൂ.", eng: "Tap Add academic year." },
+    { atMs: 1450, ml: "നിർദേശിച്ച പേരും തീയതികളും പരിശോധിച്ച് ആവശ്യമെങ്കിൽ മാറ്റൂ.", eng: "Check the suggested name and dates. Edit them if needed." },
+    { atMs: 3950, ml: "പട്ടികയിൽ ചേർക്കാൻ വീണ്ടും അമർത്തൂ.", eng: "Tap Add academic year again to save." },
+  ],
+  "academic-year/edit": [
+    { atMs: 0, ml: "തിരുത്തേണ്ട വർഷം തുറക്കൂ.", eng: "Open the year you want to edit." },
+    { atMs: 1400, ml: "പേരോ ആരംഭ, അവസാന തീയതികളോ മാറ്റൂ.", eng: "Edit the name or the start and end dates." },
+    { atMs: 4100, ml: "മാറ്റങ്ങൾ സേവ് ചെയ്യൂ.", eng: "Save your changes." },
+  ],
+  "academic-year/current": [
+    { atMs: 0, ml: "നിലവിലെയാക്കേണ്ട വർഷം തുറക്കൂ.", eng: "Open the year you want to use." },
+    { atMs: 1400, ml: "നിലവിലെയാക്കുക അമർത്തൂ.", eng: "Tap Set as current." },
+    { atMs: 2800, ml: "പട്ടികയിലേക്ക് മടങ്ങി നിലവിലെ വർഷം പരിശോധിക്കൂ.", eng: "Return to the list and check the Current badge." },
+  ],
+  "academic-year/delete": [
+    { atMs: 0, ml: "നിലവിലെ വർഷം ഇല്ലാതാക്കാനാകില്ല. മറ്റൊരു വർഷം തുറക്കൂ.", eng: "Open another year. You can’t delete the current year." },
+    { atMs: 1400, ml: "ഇല്ലാതാക്കുക അമർത്തൂ.", eng: "Tap Delete." },
+    { atMs: 2800, ml: "വർഷത്തിന്റെ പേര് പരിശോധിച്ച് വീണ്ടും ഇല്ലാതാക്കുക അമർത്തൂ.", eng: "Check the year name, then tap Delete again to confirm." },
+  ],
   "exams/search": [
     { atMs: 0, ml: "പരീക്ഷയുടെ പേര് നൽകി തിരയൂ.", eng: "Search for term exams by name." },
     { atMs: 1916, ml: "സോർട്ടിംഗ് ഓപ്ഷനുകൾ തുറക്കൂ.", eng: "Open sorting options." },
@@ -94,6 +118,24 @@ export const academicTourSubtitles: Record<string, readonly DemoSubtitle[]> = {
     { atMs: 3100, ml: "Report അമർത്തൂ.", eng: "Open Report." },
     { atMs: 4791, ml: "ക്ലാസ് ടെസ്റ്റ് മാർക്ക് പരിശോധിക്കൂ. Print, PDF, PNG ഓപ്ഷനുകൾ ഉപയോഗിക്കാം.", eng: "Review the class test marks. Print or export the result sheet as PDF or PNG." },
   ],
+  "fee-types/create": [
+    { atMs: 32, ml: "New fee type അമർത്തൂ.", eng: "Click New fee type." },
+    { atMs: 1501, ml: "Library fee എന്ന പോലെ ഫീസിന് ഒരു പേര് നൽകൂ.", eng: "Enter a name, such as Library fee." },
+    { atMs: 3429, ml: "നിശ്ചിത തുക രൂപയിൽ നൽകൂ.", eng: "Enter the fixed amount in rupees." },
+    { atMs: 4391, ml: "സംഭാവനയ്ക്ക് This is a donation തിരഞ്ഞെടുക്കൂ.", eng: "For a donation, select This is a donation." },
+    { atMs: 7507, ml: "തുക മുൻകൂട്ടി നിശ്ചയിക്കേണ്ടതില്ല. പണം വാങ്ങുമ്പോൾ ഓരോ വിദ്യാർത്ഥിയുടെയും സംഭാവന രേഖപ്പെടുത്തൂ.", eng: "Amount is disabled. Enter each student’s donation when collecting it." },
+    { atMs: 11410, ml: "നിശ്ചിത ഫീസിന് Donation ഒഴിവാക്കി തുക വീണ്ടും നൽകൂ.", eng: "For a fixed fee, clear Donation and re-enter the amount." },
+    { atMs: 13810, ml: "രണ്ട് കുട്ടികളുണ്ടെങ്കിലും കുടുംബത്തിന് ഒരു ഫീസ് മാത്രം. അത് പഠിക്കുന്നവരിൽ ഏറ്റവും മുതിർന്ന കുട്ടിയുടെ പേരിൽ കാണും.", eng: "Parent-based fee charges a family once, even for two siblings. It appears under the oldest active student." },
+    { atMs: 18857, ml: "ആവശ്യമെങ്കിൽ വിവരണം ചേർക്കൂ.", eng: "Add a description if needed." },
+    { atMs: 21529, ml: "ഒരിക്കൽ മാത്രം ഈടാക്കാൻ One time, ആവർത്തിച്ച് ഈടാക്കാൻ Recurring തിരഞ്ഞെടുക്കൂ.", eng: "Choose One time for a single charge or Recurring for repeated charges." },
+    { atMs: 25162, ml: "മാസത്തിലോ മൂന്ന് മാസത്തിലോ വർഷത്തിലോ ഒരിക്കൽ എന്നിങ്ങനെ തിരഞ്ഞെടുക്കൂ.", eng: "Choose monthly, quarterly or yearly billing." },
+    { atMs: 28862, ml: "പണം അടയ്ക്കേണ്ട ദിവസം നൽകൂ. ഇവിടെ അഞ്ചാം തീയതിയാണ്.", eng: "Set the due day. Here, payment is due on the 5th." },
+    { atMs: 30624, ml: "ആവശ്യമെങ്കിൽ ആരംഭ തീയതിയും അവസാന തീയതിയും തിരഞ്ഞെടുക്കൂ.", eng: "Choose a start and end date if needed." },
+    { atMs: 35731, ml: "ക്ലാസുകളൊന്നും തിരഞ്ഞെടുത്തില്ലെങ്കിൽ എല്ലാ ക്ലാസുകൾക്കും ഫീസ് ബാധകമാണ്.", eng: "Leave all classes unselected to apply the fee to every class." },
+    { atMs: 39033, ml: "നിശ്ചിത ക്ലാസുകൾക്ക് മാത്രം ഫീസ് ബാധകമാക്കാൻ അവ തിരഞ്ഞെടുക്കൂ.", eng: "Select one or more classes to limit who pays." },
+    { atMs: 42257, ml: "സേവ് ചെയ്യാൻ Create Fee Type അമർത്തൂ.", eng: "Click Create Fee Type to save." },
+    { atMs: 44227, ml: "പുതിയ ഫീസ് തരം പട്ടികയിൽ കാണാം.", eng: "The new fee type appears in the list." },
+  ],
   "fees/overview": [
     { atMs: 0, eng: "Payment status shows how many payments are paid, overdue or pending.", ml: "അടച്ചതും കാലാവധി കഴിഞ്ഞതും ബാക്കിയുള്ളതുമായ പേയ്‌മെന്റുകളുടെ എണ്ണം ഇവിടെ കാണാം." },
     { atMs: 3200, eng: "Check how much you collected and what remains due. Each fee shows its own totals.", ml: "ലഭിച്ച തുകയും ബാക്കിയും പരിശോധിക്കൂ. ഓരോ ഫീസിനും പ്രത്യേകം കണക്കുണ്ട്." },
@@ -162,6 +204,37 @@ export const academicTourSubtitles: Record<string, readonly DemoSubtitle[]> = {
     { atMs: 9398, ml: "നിരസിക്കുന്നതിനുള്ള കാരണം നൽകൂ.", eng: "Enter the reason for declining." },
     { atMs: 13314, ml: "അപേക്ഷ പരിശോധിച്ച ശേഷം Reject അമർത്തൂ.", eng: "Select Reject after reviewing the request." },
     { atMs: 14591, ml: "നിരസിച്ച അപേക്ഷയും Pending പട്ടികയിൽ നിന്ന് നീങ്ങുന്നു.", eng: "The rejected request is also removed from Pending." },
+  ],
+  "ibadah/configuration": [
+    { atMs: 0, eng: "On Ibadah Records, tap the gear beside the tour button. On larger screens, choose Config & Scoring.", ml: "Ibadah Records ൽ ഗൈഡ് ബട്ടണിനടുത്തുള്ള ഗിയർ ചിഹ്നം അമർത്തൂ. വലിയ സ്ക്രീനിൽ Config & Scoring തിരഞ്ഞെടുക്കൂ." },
+    { atMs: 4100, eng: "Ibadah Configuration opens. Use Configure Alert to set the nightly parent reminder.", ml: "Ibadah Configuration തുറന്നു. രക്ഷിതാക്കൾക്കുള്ള രാത്രി ഓർമ്മപ്പെടുത്തൽ Configure Alert വഴി ക്രമീകരിക്കാം." },
+    { atMs: 6400, eng: "The summary shows active prayers, daily points, enabled activities, the Quran page limit and the highest prayer score.", ml: "സജീവമായ നമസ്കാരങ്ങൾ, ദിവസത്തെ പരമാവധി പോയിന്റ്, പ്രവർത്തനങ്ങൾ, ഖുർആൻ പേജ് പരിധി, ഉയർന്ന നമസ്കാര സ്കോർ എന്നിവ ഇവിടെ കാണാം." },
+    { atMs: 10236, eng: "Under Prayer Status Points, set the points for praying in congregation.", ml: "Prayer Status Points ൽ ജമാഅത്തായി നമസ്കരിക്കുന്നതിനുള്ള പോയിന്റ് നൽകൂ." },
+    { atMs: 14336, eng: "Set separate points for prayers offered on time, completed with a valid excuse or made up later.", ml: "സമയത്ത് നമസ്കരിച്ചതിനും ന്യായമായ കാരണത്താൽ വൈകി പൂർത്തിയാക്കിയതിനും ഖളാഅ് വീട്ടിയതിനും പ്രത്യേകം പോയിന്റ് നൽകാം." },
+    { atMs: 20454, eng: "Set the points per Quran page and the maximum pages counted each day.", ml: "ഖുർആനിലെ ഓരോ പേജിനും ലഭിക്കുന്ന പോയിന്റും ദിവസവും കണക്കാക്കുന്ന പരമാവധി പേജുകളും നിശ്ചയിക്കൂ." },
+    { atMs: 27819, eng: "The score is the percentage of available points earned in the selected period. Excused prayers count as completed.", ml: "തിരഞ്ഞെടുത്ത കാലയളവിൽ ലഭിക്കാവുന്ന മൊത്തം പോയിന്റിൽ നേടിയതിന്റെ ശതമാനമാണ് സ്കോർ. ഇളവോടെ പൂർത്തിയാക്കിയ നമസ്കാരവും കണക്കാക്കും." },
+    { atMs: 32137, eng: "Use Standard Ibadah Tracking to switch each of the five daily prayers on or off.", ml: "Standard Ibadah Tracking ൽ അഞ്ച് നമസ്കാരങ്ങളും പ്രത്യേകം ഓണാക്കുകയോ ഓഫാക്കുകയോ ചെയ്യാം." },
+    { atMs: 37937, eng: "The Quran Pages switch controls daily reading tracking.", ml: "Quran Pages വഴി ദിവസത്തെ ഖുർആൻ വായന രേഖപ്പെടുത്തുന്നത് നിയന്ത്രിക്കാം." },
+    { atMs: 41820, eng: "Review custom activities and choose Save Configuration & Scoring to apply your changes.", ml: "മറ്റ് പ്രവർത്തനങ്ങളും പരിശോധിച്ച് മാറ്റങ്ങൾ സൂക്ഷിക്കാൻ Save Configuration & Scoring അമർത്തൂ." },
+  ],
+  "ibadah/night-alert": [
+    { atMs: 0, eng: "From Ibadah Configuration, choose Configure Alert to open the nightly parent reminder.", ml: "Ibadah Configuration ൽ Configure Alert അമർത്തി രക്ഷിതാക്കൾക്കുള്ള ഓർമ്മപ്പെടുത്തൽ തുറക്കൂ." },
+    { atMs: 2700, eng: "Use the switch to turn the nightly notification off or on.", ml: "രാത്രിയിലെ അറിയിപ്പ് ഓഫാക്കാനും ഓണാക്കാനും ഈ സ്വിച്ച് ഉപയോഗിക്കൂ." },
+    { atMs: 5400, eng: "Choose the daily alert time in IST. Here we select 8 PM.", ml: "അറിയിപ്പ് അയയ്ക്കാനുള്ള ഇന്ത്യൻ സമയം തിരഞ്ഞെടുക്കൂ. ഇവിടെ രാത്രി എട്ട് മണിയാണ് തിരഞ്ഞെടുക്കുന്നത്." },
+    { atMs: 9200, eng: "Enter a notification title and message. Use {madrasaName} to insert your madrasa\u2019s name.", ml: "അറിയിപ്പിന് തലക്കെട്ടും സന്ദേശവും നൽകൂ. മദ്റസയുടെ പേര് ചേർക്കാൻ {madrasaName} ഉപയോഗിക്കാം." },
+    { atMs: 17300, eng: "Check how the message looks on a parent\u2019s phone, then save the alert settings.", ml: "രക്ഷിതാവിന്റെ ഫോണിൽ സന്ദേശം എങ്ങനെ കാണുമെന്ന് പരിശോധിച്ച് ക്രമീകരണങ്ങൾ സേവ് ചെയ്യൂ." },
+    { atMs: 21500, eng: "Preview Audience counts eligible parents without sending a message. Send Test Alert Now sends an alert immediately.", ml: "Preview Audience വഴി സന്ദേശം അയയ്ക്കാതെ എത്ര രക്ഷിതാക്കൾക്ക് ലഭിക്കുമെന്ന് അറിയാം. Send Test Alert Now അമർത്തിയാൽ ഉടൻ അറിയിപ്പ് അയയ്ക്കും." },
+  ],
+  "ibadah/activities": [
+    { atMs: 0, eng: "Under Custom Ibadah Activities, choose Add Item to track an additional deed.", ml: "മറ്റൊരു സൽപ്രവൃത്തി രേഖപ്പെടുത്താൻ Custom Ibadah Activities ൽ Add Item അമർത്തൂ." },
+    { atMs: 3200, eng: "Enter a label such as Tahajjud. The form generates a key. Keep it unique and start with a letter.", ml: "തഹജ്ജുദ് പോലൊരു പേര് നൽകൂ. അക്ഷരത്തിൽ തുടങ്ങുന്ന തനതായ കീ സ്വയം ലഭിക്കും." },
+    { atMs: 8200, eng: "Choose Change icon, search for a symbol and select it.", ml: "Change icon അമർത്തി ഇഷ്ടമുള്ള ചിഹ്നം തിരഞ്ഞെടുത്ത് ചേർക്കൂ." },
+    { atMs: 12100, eng: "Yes/No records whether the student completed the activity.", ml: "പ്രവർത്തനം പൂർത്തിയാക്കിയോ എന്ന് രേഖപ്പെടുത്താൻ Yes/No തിരഞ്ഞെടുക്കൂ." },
+    { atMs: 14100, eng: "Number records a quantity. Set the minimum and maximum allowed values.", ml: "എണ്ണം രേഖപ്പെടുത്താൻ Number തിരഞ്ഞെടുക്കൂ. ഏറ്റവും കുറഞ്ഞതും കൂടിയതുമായ മൂല്യങ്ങൾ നിശ്ചയിക്കൂ." },
+    { atMs: 17900, eng: "Enum lets the student choose from a list. Add an option with a label, icon and color.", ml: "പട്ടികയിൽ നിന്ന് തിരഞ്ഞെടുക്കാൻ Enum ഉപയോഗിക്കാം. ഓരോ ഓപ്ഷനും പേരും ചിഹ്നവും നിറവും നൽകൂ." },
+    { atMs: 24900, eng: "For Tahajjud, choose Yes/No, enter the points and select Add item.", ml: "തഹജ്ജുദിന് Yes/No തിരഞ്ഞെടുത്ത് പോയിന്റ് നൽകി Add item അമർത്തൂ." },
+    { atMs: 31300, eng: "Use the pencil to edit the activity. Change its points and select Save changes.", ml: "പെൻസിൽ ചിഹ്നം അമർത്തി പോയിന്റ് മാറ്റിയ ശേഷം Save changes തിരഞ്ഞെടുക്കൂ." },
+    { atMs: 39400, eng: "The bin removes the example. Select Save Configuration & Scoring to apply the list.", ml: "ബിൻ ചിഹ്നം അമർത്തി ഉദാഹരണം നീക്കാം. പട്ടിക സൂക്ഷിക്കാൻ Save Configuration & Scoring അമർത്തൂ." },
   ],
   "ibadah/overview": [
     { atMs: 0, ml: "എല്ലാ ക്ലാസുകളുടെയും Overview തുറക്കൂ.", eng: "Open Overview for all classes." },

@@ -141,6 +141,74 @@ export const practiceSteps: Record<string, readonly PracticeStep[]> = {
     step(target("class-test-report"), "Open Report.", "Report അമർത്തൂ.", "click"),
     step('[aria-label="Report export controls"]', "Review the report and export options.", "റിപ്പോർട്ടും എക്സ്പോർട്ട് ഓപ്ഷനുകളും പരിശോധിക്കൂ."),
   ],
+  "academic-year/search": [
+    step("#academic-year-search", "Type a year name to filter the list. Clear it to see every year.", "വർഷത്തിന്റെ പേര് നൽകി തിരയൂ. എല്ലാ വർഷങ്ങളും കാണാൻ തിരച്ചിൽ മായ്ക്കൂ."),
+  ],
+  "academic-year/create": [
+    step(target("year-add"), "Open Add academic year.", "അക്കാദമിക് വർഷം ചേർക്കുക അമർത്തൂ.", "click"),
+    step("#academic-year-name", "Check the suggested name and dates. Change them if needed.", "നിർദേശിച്ച പേരും തീയതികളും പരിശോധിച്ച് ആവശ്യമെങ്കിൽ മാറ്റൂ.", "input", true),
+    step(target("year-save"), "Tap Add academic year to save.", "സേവ് ചെയ്യാൻ അക്കാദമിക് വർഷം ചേർക്കുക അമർത്തൂ."),
+  ],
+  "academic-year/edit": [
+    step(target("year-row") + ", " + target("year-active"), "Open the year you want to edit.", "തിരുത്തേണ്ട വർഷം തുറക്കൂ.", "click"),
+    step("#academic-year-name", "Update the name or dates.", "പേരോ തീയതികളോ മാറ്റൂ.", "input", true),
+    step(target("year-save"), "Save the changes.", "മാറ്റങ്ങൾ സേവ് ചെയ്യൂ."),
+  ],
+  "academic-year/current": [
+    step(target("year-row"), "Open the year you want to set as current.", "നിലവിലെയാക്കേണ്ട വർഷം തുറക്കൂ.", "click"),
+    step(target("year-current"), "Tap Set as current and check the Current badge.", "നിലവിലെയാക്കുക അമർത്തി നിലവിലെ വർഷം പരിശോധിക്കൂ."),
+  ],
+  "academic-year/delete": [
+    step(target("year-row"), "Choose a year to remove. You can’t delete the current year.", "ഇല്ലാതാക്കേണ്ട വർഷം തിരഞ്ഞെടുക്കൂ. നിലവിലെ വർഷം ഇല്ലാതാക്കാനാകില്ല.", "click"),
+    step(target("year-delete"), "Tap Delete to review the year name.", "വർഷത്തിന്റെ പേര് പരിശോധിക്കാൻ ഇല്ലാതാക്കുക അമർത്തൂ.", "click"),
+    step(target("year-confirm"), "Check the name. Tap Delete to confirm or Back to cancel.", "പേര് പരിശോധിച്ച് ഇല്ലാതാക്കുക അമർത്തൂ. റദ്ദാക്കാൻ പിന്നോട്ട് പോകൂ."),
+  ],
+  "profile/overview": [
+    step('[aria-label="Profile summary"]', "Check your role, madrasa, phone and email.", "ചുമതല, മദ്‌റസ, ഫോൺ, ഇമെയിൽ എന്നിവ പരിശോധിക്കുക."),
+    step(target("profile-details"), "Review your account details. Use the copy icon beside a saved phone number or email.", "അക്കൗണ്ട് വിവരങ്ങൾ പരിശോധിക്കുക. ഫോൺ നമ്പറോ ഇമെയിലോ പകർത്താൻ അടുത്തുള്ള ഐക്കൺ അമർത്തുക."),
+    step(target("profile-links"), "Use Quick Links to open another section.", "മറ്റ് വിഭാഗങ്ങൾ തുറക്കാൻ ക്വിക്ക് ലിങ്കുകൾ ഉപയോഗിക്കുക."),
+  ],
+  "profile/edit": [
+    step(target("profile-edit"), "Open Update Profile.", "പ്രൊഫൈൽ അപ്‌ഡേറ്റ് ചെയ്യുക അമർത്തുക.", "click"),
+    step("#admin-profile-name", "Check your display name. This field is required.", "പേര് പരിശോധിക്കുക. ഇത് നിർബന്ധമാണ്."),
+    step("#admin-profile-phone", "Enter a phone number with 7 to 15 digits.", "7 മുതൽ 15 വരെ അക്കങ്ങളുള്ള ഫോൺ നമ്പർ നൽകുക."),
+    step("#admin-profile-email", "Check your email address.", "ഇമെയിൽ വിലാസം പരിശോധിക്കുക."),
+    step("#admin-profile-address", "Update your address if needed.", "ആവശ്യമെങ്കിൽ വിലാസം തിരുത്തുക."),
+    step(target("profile-save"), "Select Update Profile to save your changes.", "മാറ്റങ്ങൾ സേവ് ചെയ്യാൻ പ്രൊഫൈൽ അപ്‌ഡേറ്റ് ചെയ്യുക അമർത്തുക."),
+  ],
+  "profile/photo": [
+    step(target("profile-edit"), "Open Update Profile.", "പ്രൊഫൈൽ അപ്‌ഡേറ്റ് ചെയ്യുക അമർത്തുക.", "click"),
+    step(target("profile-photo"), "Choose Upload Photo or Change Photo. Select a PNG or JPG, adjust the crop and tap Apply to upload.", "ഫോട്ടോ അപ്‌ലോഡ് ചെയ്യുക അല്ലെങ്കിൽ മാറ്റുക അമർത്തുക. PNG അല്ലെങ്കിൽ JPG തിരഞ്ഞെടുത്ത് ക്രോപ്പ് ചെയ്ത് പ്രയോഗിക്കുക അമർത്തുക."),
+  ],
+  "profile/security": [
+    step(target("profile-security"), "Open Password.", "പാസ്‌വേഡ് തുറക്കുക.", "click"),
+    step("#admin-profile-current", "Enter your current password.", "നിലവിലെ പാസ്‌വേഡ് നൽകുക."),
+    step("#admin-profile-new", "Use at least eight characters, including uppercase and lowercase letters and a number. Avoid spaces at either end.", "വലിയക്ഷരം, ചെറിയക്ഷരം, അക്കങ്ങൾ എന്നിവ ഉൾപ്പെടുത്തി കുറഞ്ഞത് എട്ട് അക്ഷരങ്ങൾ നൽകുക. തുടക്കത്തിലും അവസാനത്തിലും സ്പേസ് ഒഴിവാക്കുക."),
+    step("#admin-profile-confirm", "Repeat your new password and check that both entries match.", "പുതിയ പാസ്‌വേഡ് വീണ്ടും നൽകി രണ്ടും ഒരുപോലെയാണെന്ന് ഉറപ്പാക്കുക."),
+    step(target("profile-save"), "Select Update Profile to save the new password.", "പുതിയ പാസ്‌വേഡ് സേവ് ചെയ്യാൻ പ്രൊഫൈൽ അപ്‌ഡേറ്റ് ചെയ്യുക അമർത്തുക."),
+  ],
+  "holidays/weekly": [
+    step(target("holiday-weekly"), "Friday is the default. Tap days to add or remove weekly holidays. Changes save automatically.", "വെള്ളിയാഴ്ചയാണ് പതിവ് അവധി. ദിവസങ്ങൾ അമർത്തി അവധി ചേർക്കുകയോ ഒഴിവാക്കുകയോ ചെയ്യാം. മാറ്റങ്ങൾ സ്വയം സേവ് ചെയ്യും."),
+  ],
+  "holidays/calendar": [
+    step('[aria-label="Choose month"]', "Select a month. The calendar highlights weekly holidays and scheduled holidays. The monthly list shows scheduled holidays.", "മാസം തിരഞ്ഞെടുക്കുക. കലണ്ടറിൽ പ്രതിവാര അവധികളും മറ്റ് അവധികളും കാണാം. മാസപ്പട്ടികയിൽ നിശ്ചയിച്ച അവധികൾ കാണാം."),
+    step('[aria-label="Choose year"]', "Select a year, then return to the calendar.", "വർഷം തിരഞ്ഞെടുത്ത് കലണ്ടറിലേക്ക് മടങ്ങുക."),
+    step(target("holiday-free-date"), "Tap any free date to open the form with its start date filled in. A date with one holiday opens that entry for editing.", "ഒഴിവുള്ള തീയതി അമർത്തിയാൽ ആരംഭ തീയതി പൂരിപ്പിച്ച ഫോം തുറക്കും. ഒരു അവധിയുള്ള തീയതി അമർത്തിയാൽ അത് തിരുത്താം."),
+  ],
+  "holidays/list": [
+    step(target("holiday-list"), "Review scheduled holidays by month. Tap an entry to edit it. An empty list also offers Add Holiday.", "അവധികൾ മാസം തിരിച്ച് കാണാം. തിരുത്താൻ അവധി അമർത്തുക. പട്ടിക ശൂന്യമാണെങ്കിൽ അവിടെയും അവധി ചേർക്കാം."),
+    step(target("holiday-add"), "Use Add Holiday from either view. On phones, find it at the bottom.", "രണ്ട് കാഴ്ചകളിലും അവധി ചേർക്കുക അമർത്താം. ഫോണിൽ ബട്ടൺ താഴെയാണ്."),
+  ],
+  "holidays/add": [
+    step(target("holiday-add"), "Open Add Holiday.", "അവധി ചേർക്കുക അമർത്തുക.", "click"),
+    step(target("holiday-presets"), "Rain · Red Alert and Range Meeting fill in the title and description. You can also write your own.", "മഴ · റെഡ് അലർട്ട് അല്ലെങ്കിൽ റേഞ്ച് മീറ്റിംഗ് തിരഞ്ഞെടുത്താൽ തലക്കെട്ടും വിവരണവും ലഭിക്കും. സ്വന്തമായും എഴുതാം."),
+    step(target("holiday-start"), "Choose the first day or confirm the date selected on the calendar.", "ആദ്യ ദിവസം തിരഞ്ഞെടുക്കുക അല്ലെങ്കിൽ കലണ്ടറിൽ തിരഞ്ഞെടുത്ത തീയതി പരിശോധിക്കുക."),
+    step(target("holiday-end"), "For one day, leave End Date blank. For several days, select the last day of the holiday.", "ഒരു ദിവസത്തേക്ക് അവസാന തീയതി ഒഴിച്ചിടുക. ഒന്നിലധികം ദിവസങ്ങൾക്ക് അവധിയുടെ അവസാന ദിവസം തിരഞ്ഞെടുക്കുക."),
+    step("#holiday-title", "Enter or revise the holiday title.", "അവധിയുടെ തലക്കെട്ട് നൽകുക അല്ലെങ്കിൽ തിരുത്തുക."),
+    step("#holiday-desc", "Add an optional description.", "ആവശ്യമെങ്കിൽ വിവരണം നൽകുക."),
+    step(target("holiday-classes"), "All Classes is the default. To limit the holiday, select one or more classes.", "എല്ലാ ക്ലാസുകൾക്കും അവധി ബാധകമാണ്. ചില ക്ലാസുകൾക്ക് മാത്രം നൽകാൻ അവ തിരഞ്ഞെടുക്കുക."),
+    step(target("holiday-save"), "Check the dates and classes, then select Add Holiday to save.", "തീയതികളും ക്ലാസുകളും പരിശോധിച്ച് അവധി ചേർക്കുക അമർത്തി സേവ് ചെയ്യുക."),
+  ],
   "leave-requests/overview": [step("h1", "Review pending requests.", "തീരുമാനിക്കാത്ത അപേക്ഷകൾ പരിശോധിക്കൂ.")],
   "leave-requests/search": [
     step(target("leave-approved"), "Select Approved to view accepted requests.", "അംഗീകരിച്ച അപേക്ഷകൾ കാണാൻ Approved തിരഞ്ഞെടുക്കൂ.", "click"),

@@ -2,6 +2,9 @@ import { useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { AdminModuleTour } from "@/components/admin/tour/AdminModuleTour";
+import { adminConfigTour, getConfigTourStep } from "@/components/admin/tour/configTour";
+import { markAdminTourStep, useAdminTourScope } from "@/lib/admin-tour-progress";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,7 +21,6 @@ import { triggerIbadahReminder } from "@/lib/ibadah-api";
 import { useAuthStore } from "@/store/auth";
 import {
   Save,
-  CheckCircle2,
   Loader2,
   AlertCircle,
   CalendarCheck,
@@ -131,6 +133,7 @@ const TABS = [
 ];
 
 export default function AdminConfigPage() {
+  const tourScope = useAdminTourScope();
   const { slug } = useParams<{ slug: string }>();
   const { accessToken, activeClientId, setAttendanceMode } =
     useAuthStore();
@@ -243,6 +246,7 @@ export default function AdminConfigPage() {
         logo: config.logo,
       });
       setConfig(updated);
+      markAdminTourStep(tourScope, activeTab === "general" ? "config/general" : "config/settings");
       toast.success("Settings saved successfully");
     } catch (e) {
       setError((e as Error).message);
@@ -260,6 +264,7 @@ export default function AdminConfigPage() {
       await updateClientConfig(cid, token, { attendanceMode: attMode });
       setConfig((prev) => ({ ...prev, attendanceMode: attMode }));
       setAttendanceMode(attMode);
+      markAdminTourStep(tourScope, "config/attendance");
       toast.success("Attendance mode updated successfully");
     } catch (e) {
       setAttError((e as Error).message);
@@ -278,6 +283,7 @@ export default function AdminConfigPage() {
       });
       setConfig((prev) => ({ ...prev, showCommitteeAttendance: showCommAtt }));
       toast.success("Committee attendance visibility updated successfully");
+      markAdminTourStep(tourScope, "config/committee");
     } catch (e) {
       toast.error((e as Error).message || "Failed to update committee attendance visibility");
     } finally {
@@ -291,6 +297,7 @@ export default function AdminConfigPage() {
     try {
       await updateClientConfig(cid, token, { disabledParentModules: disabledModules });
       toast.success("Parent module settings saved successfully");
+      markAdminTourStep(tourScope, "config/parents");
     } catch (e) {
       toast.error((e as Error).message || "Failed to save parent module settings");
     } finally { setSavingParentToggles(false); }
@@ -308,6 +315,7 @@ export default function AdminConfigPage() {
         showCommitteeTeacherCheckin: showCommTC,
       }));
       toast.success("Teacher check-in visibility updated successfully");
+      markAdminTourStep(tourScope, "config/committee");
     } catch (e) {
       toast.error((e as Error).message || "Failed to update teacher check-in visibility");
     } finally {
@@ -326,6 +334,7 @@ export default function AdminConfigPage() {
         return { ...prev, loginEmail: isEmail ? newUsername : null, loginPhone: isEmail ? null : newUsername };
       });
       toast.success("Admin username updated successfully");
+      markAdminTourStep(tourScope, "config/account");
     } catch (e) {
       setUsernameError((e as Error).message);
       toast.error((e as Error).message || "Failed to update admin username");
@@ -353,6 +362,7 @@ export default function AdminConfigPage() {
     try {
       await updateClientConfig(cid, token, { password: newPassword });
       toast.success("Admin password changed successfully");
+      markAdminTourStep(tourScope, "config/account");
       setNewPassword("");
       setConfirmPassword("");
     } catch (e) {
@@ -381,6 +391,8 @@ export default function AdminConfigPage() {
         ibadahReminderTime: updated.ibadahReminderTime,
       }));
       toast.success("Ibadah alert settings saved successfully");
+      markAdminTourStep(tourScope, "config/schedule");
+      markAdminTourStep(tourScope, "config/message");
     } catch (e) {
       toast.error((e as Error).message || "Failed to save ibadah settings");
     } finally {
@@ -393,6 +405,7 @@ export default function AdminConfigPage() {
     setTriggeringReminder(true);
     try {
       const res = await triggerIbadahReminder(cid, token, { dryRun, notifyAll: true });
+      markAdminTourStep(tourScope, "config/test");
       if (dryRun) {
         toast.info(
           `Dry Run: ${res.totalParentsNotified} parents eligible for notification today.`,
@@ -412,7 +425,17 @@ export default function AdminConfigPage() {
 
   return (
     <DashboardLayout>
-      <PageHeader title="Configuration" />
+      <PageHeader
+        title="Configuration"
+        action={<AdminModuleTour tour={adminConfigTour} onGoToStep={(id) => {
+          const step = getConfigTourStep(id);
+          if (!step) return;
+          setActiveTab(step.tab);
+          requestAnimationFrame(() => {
+            document.querySelector(step.target)?.scrollIntoView({ block: "center" });
+          });
+        }} />}
+      />
 
       {loading ? (
         <PageSkeleton />
@@ -424,7 +447,10 @@ export default function AdminConfigPage() {
             </div>
           )}
           <div className="pb-28">
-            <Tabs value={activeTab} onValueChange={setActiveTab} orientation="vertical">
+            <Tabs value={activeTab} onValueChange={(tab) => {
+              setActiveTab(tab);
+              if (tab === "management") markAdminTourStep(tourScope, "config/management");
+            }} orientation="vertical">
               <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
                 <div className="w-full lg:sticky lg:top-24 lg:w-60 lg:shrink-0">
                   <TabsList>
@@ -559,7 +585,7 @@ export default function AdminConfigPage() {
                   Attendance Mode
                 </p>
               </div>
-              <div className="mb-4">
+              <div className="mb-4" data-config-mode>
                 <DrawerSelector
                   title="Attendance Mode"
                   value={attMode}
@@ -870,6 +896,7 @@ export default function AdminConfigPage() {
                 <Button
                   type="button"
                   variant="outline"
+                  data-config-preview
                   onClick={() => handleTestTriggerReminder(true)}
                   disabled={triggeringReminder}
                 >

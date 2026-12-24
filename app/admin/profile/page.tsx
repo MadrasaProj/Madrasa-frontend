@@ -1,3 +1,5 @@
+import { AdminModuleTour } from "@/components/admin/tour/AdminModuleTour";
+import { adminProfileTour } from "@/components/admin/tour/moduleTours";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -207,7 +209,11 @@ export default function AdminProfilePage() {
 
   return (
     <DashboardLayout>
-      <PageHeader title={t("nav", "profile", lang)} />
+      <PageHeader
+        title={t("nav", "profile", lang)}
+        showActionOnMobile
+        action={<AdminModuleTour tour={adminProfileTour} onGoToStep={() => {}} />}
+      />
       <div className="space-y-6 pb-24 pt-6">
         {error && !drawerOpen && <ApiErrorBanner message={error} onRetry={() => setError(null)} />}
 
@@ -232,8 +238,8 @@ export default function AdminProfilePage() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 sm:self-start">
-              <Button type="button" variant="outline" size="sm" className="rounded-xl" onClick={() => openDrawer("security")}><KeyRound className="h-3.5 w-3.5" />{t("login", "password", lang)}</Button>
-              <Button type="button" size="sm" className="rounded-xl shadow-none" onClick={() => openDrawer("account")}><Pencil className="h-3.5 w-3.5" />{t("common", "updateProfile", lang)}</Button>
+              <Button type="button" variant="outline" size="sm" className="rounded-xl" data-practice-target="profile-security" onClick={() => openDrawer("security")}><KeyRound className="h-3.5 w-3.5" />{t("login", "password", lang)}</Button>
+              <Button type="button" size="sm" className="rounded-xl shadow-none" data-practice-target="profile-edit" onClick={() => openDrawer("account")}><Pencil className="h-3.5 w-3.5" />{t("common", "updateProfile", lang)}</Button>
             </div>
           </div>
         </section>
@@ -251,7 +257,7 @@ export default function AdminProfilePage() {
         </section>
 
         <section>
-          <div className="mb-2 flex items-center justify-between px-1">
+          <div data-practice-target="profile-details" className="mb-2 flex items-center justify-between px-1">
             <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500">{t("common", "accountDetails", lang)}</h2>
             <Button type="button" variant="ghost" size="xs" onClick={() => openDrawer("account")}><Pencil className="h-3 w-3" />{t("common", "updateProfile", lang)}</Button>
           </div>
@@ -275,7 +281,7 @@ export default function AdminProfilePage() {
         </section>
 
         <section>
-          <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-gray-500">{t("common", "quickLinks", lang)}</h2>
+          <h2 data-practice-target="profile-links" className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-gray-500">{t("common", "quickLinks", lang)}</h2>
           <div className="divide-y divide-gray-100 overflow-hidden rounded-2xl bg-white">
             {config.quickLinks.map((item) => {
               const Icon = item.icon;
@@ -302,7 +308,7 @@ export default function AdminProfilePage() {
         footer={(
           <div className="flex gap-2 border-t border-gray-100 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <Button type="button" variant="outline" size="lg" className="flex-1" disabled={saving} onClick={closeDrawer}>{t("common", "cancel", lang)}</Button>
-            <Button type="button" size="lg" className="flex-1 shadow-none" disabled={saving} onClick={handleSave}>{saving && <Loader2 className="h-4 w-4 animate-spin" />}{saving ? t("common", "updating", lang) : t("common", "updateProfile", lang)}</Button>
+            <Button type="button" size="lg" className="flex-1 shadow-none" disabled={saving} data-practice-target="profile-save" onClick={handleSave}>{saving && <Loader2 className="h-4 w-4 animate-spin" />}{saving ? t("common", "updating", lang) : t("common", "updateProfile", lang)}</Button>
           </div>
         )}
       >
@@ -325,7 +331,7 @@ export default function AdminProfilePage() {
                   <p className="mt-0.5 text-xs text-muted-foreground">{t("common", "photoHint", lang)}</p>
                   <Input ref={fileInputRef} type="file" accept="image/*" className="hidden" tabIndex={-1} onChange={handlePicFile} disabled={uploadingPhoto} />
                   <div className="mt-2.5 flex flex-wrap gap-2">
-                    <Button type="button" size="sm" disabled={uploadingPhoto} onClick={() => fileInputRef.current?.click()}><Camera className="h-3.5 w-3.5" />{picPreview ? t("common", "changePhoto", lang) : t("common", "uploadPhoto", lang)}</Button>
+                    <Button type="button" size="sm" disabled={uploadingPhoto} data-practice-target="profile-photo" onClick={() => fileInputRef.current?.click()}><Camera className="h-3.5 w-3.5" />{picPreview ? t("common", "changePhoto", lang) : t("common", "uploadPhoto", lang)}</Button>
                     {picPreview && <Button type="button" size="sm" variant="outline" disabled={uploadingPhoto} onClick={handleRemovePhoto}>{t("common", "remove", lang)}</Button>}
                   </div>
                 </div>

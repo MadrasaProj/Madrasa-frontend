@@ -1,11 +1,11 @@
-import { adminSubjectsTour, adminTeachersTour, adminTeacherCheckinTour, adminAttendanceTour, adminExamsTour, adminClassTestsTour, adminFeesTour, adminLeaveRequestsTour, adminIbadahTour, adminBestPerformanceTour } from "./moduleTours";
+import { adminTourNarration } from "./adminTourNarration";
+import { adminConfigTour } from "./configTour";
+import { adminSubjectsTour, adminTeachersTour, adminTeacherCheckinTour, adminAttendanceTour, adminExamsTour, adminClassTestsTour, adminFeesTour, adminFeeTypesTour, adminLeaveRequestsTour, adminAcademicYearTour, adminHolidaysTour, adminProfileTour, adminIbadahTour, adminBestPerformanceTour } from "./moduleTours";
 import { adminClassTourActions, adminClassTourSteps, type AdminClassTourStep } from "@/lib/admin-class-tour";
 import { classTourSubtitles } from "./classTourSubtitles";
-import { classTourNarration } from "./classTourNarration";
 import { adminStudentTourActions, adminStudentTourSteps, type AdminStudentTourStep } from "@/lib/admin-student-tour";
 import type { AdminTourDefinition } from "./AdminTour";
 import { studentTourSubtitles } from "./studentTourSubtitles";
-import { studentTourNarration } from "./studentTourNarration";
 
 const assetBase = import.meta.env.BASE_URL;
 export const adminStudentTour: AdminTourDefinition<AdminStudentTourStep> = {
@@ -32,7 +32,7 @@ export const adminStudentTour: AdminTourDefinition<AdminStudentTourStep> = {
         recordingUrl: `${assetBase}tour/admin/${filename}`,
         chapterId: id,
         subtitles: studentTourSubtitles[id],
-        narration: studentTourNarration[id],
+        narration: adminTourNarration[id],
       },
     };
   }),
@@ -54,9 +54,9 @@ export const adminClassTour: AdminTourDefinition<AdminClassTourStep> = {
       recordingUrl: `${assetBase}tour/admin/classes.json`,
       chapterId: id,
       subtitles: classTourSubtitles[id],
-      narration: classTourNarration[id],
+      narration: adminTourNarration[id],
     },
   })),
 };
 
-export const adminTours: readonly AdminTourDefinition<string>[] = [adminStudentTour, adminClassTour, adminSubjectsTour, adminTeachersTour, adminTeacherCheckinTour, adminAttendanceTour, adminExamsTour, adminClassTestsTour, adminFeesTour, adminLeaveRequestsTour, adminIbadahTour, adminBestPerformanceTour];
+export const adminTours: readonly AdminTourDefinition<string>[] = [adminStudentTour, adminClassTour, adminSubjectsTour, adminTeachersTour, adminTeacherCheckinTour, adminAttendanceTour, adminExamsTour, adminClassTestsTour, adminFeesTour, adminFeeTypesTour, adminLeaveRequestsTour, adminAcademicYearTour, adminHolidaysTour, adminProfileTour, adminIbadahTour, adminBestPerformanceTour, adminConfigTour];
